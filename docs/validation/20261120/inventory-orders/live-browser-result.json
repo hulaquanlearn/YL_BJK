@@ -1,0 +1,35 @@
+[
+  {
+    "width": 320,
+    "mobile": true,
+    "requests": 7,
+    "gestures": "real CDP touch: threshold/horizontal/pending/scroll/failure/retry/empty/detail passed",
+    "overflow": {
+      "scroll": 320,
+      "client": 320
+    },
+    "errors": []
+  },
+  {
+    "width": 390,
+    "mobile": true,
+    "requests": 7,
+    "gestures": "real CDP touch: threshold/horizontal/pending/scroll/failure/retry/empty/detail passed",
+    "overflow": {
+      "scroll": 390,
+      "client": 390
+    },
+    "errors": []
+  },
+  {
+    "width": 1440,
+    "mobile": false,
+    "requests": 1,
+    "gestures": "desktop refresh/count retained",
+    "overflow": {
+      "scroll": 1440,
+      "client": 1440
+    },
+    "errors": []
+  }
+]

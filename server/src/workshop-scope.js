@@ -12,11 +12,14 @@ const ROLE_LABELS = Object.freeze({admin:'系统管理员',raw_grain:'原粮车�
 
 function enforceReadOnly(req, _res, next) {
   if (['GET','HEAD','OPTIONS'].includes(req.method) || EDIT_ROLES.has(req.user?.role)) return next();
-  if (req.method === 'POST' && req.path === '/inventory-orders' && req.user?.role === 'viewer'
+  if ((req.method === 'PATCH' && /^\/knowledge\/[1-9]\d*\/fault-content$/.test(req.path) ||
+       req.method === 'POST' && /^\/knowledge\/maintenance-review\/[1-9]\d*$/.test(req.path)) &&
+      require('./knowledge-fault-access').isKnowledgeTechnician(req.user)) return next();
+  if (req.method === 'POST' && ['/inventory-orders','/inventory-card-recognitions'].includes(req.path) && req.user?.role === 'viewer'
     && WORKSHOP_CODES.has(req.user.workshopCode)) return next();
   // Questions produce answers and internal usage records, not business changes.
-  if (req.method === 'POST' && req.path === '/ai/chat') return next();
-  next(new ApiError(403, '权限不足：车间人员可提交所属车间盘点单，但不能修改备件或审批'));
+  if (req.method === 'POST' && ['/ai/chat','/ai/inquiry'].includes(req.path)) return next();
+  next(new ApiError(403, '权限不足：车间人员可提交所属车间盘点单，但不能修改备件'));
 }
 
 function inventoryOrderScope(user, requestedWorkshopCode = '') {
@@ -30,12 +33,14 @@ function inventoryOrderScope(user, requestedWorkshopCode = '') {
   return assigned;
 }
 
-function assertInventoryOrderSubmit(user, workshopCode) {
+function inventoryOrderSubmitScope(user, requestedWorkshopCode) {
   if (require('./raw-staff-access').isRawEmployee(user)) throw new ApiError(403, '原粮车间员工仅可查看备件');
   const assigned = inventoryOrderScope(user);
-  if (assigned && assigned !== normalizeWorkshopCode(workshopCode)) {
+  const requested = normalizeWorkshopCode(requestedWorkshopCode);
+  if (assigned && requested && assigned !== requested) {
     throw new ApiError(403, '只能提交所属车间的盘点单');
   }
+  return assigned || requested;
 }
 
 function normalizeWorkshopCode(value, fallback = '') {
@@ -48,6 +53,14 @@ function normalizeWorkshopCode(value, fallback = '') {
 function workshopForRole(role) {
   const item = WORKSHOPS.find(entry => entry.role === role);
   return item?.code || null;
+}
+
+function partsReadScope(user, requestedWorkshopCode = '') {
+  const isLeader = user?.role === 'viewer' && ['group_leader', 'shift_leader'].includes(user.staffPosition);
+  if (EDIT_ROLES.has(user?.role) || isLeader) return normalizeWorkshopCode(requestedWorkshopCode);
+  const assigned = user?.role === 'viewer' && (user.staffWorkshopCode || user.workshopCode);
+  if (!WORKSHOP_CODES.has(assigned)) throw new ApiError(403, '当前账号未分配车间，无法查看备件');
+  return assigned;
 }
 
 function canWriteWorkshop(user, workshopCode) {
@@ -74,11 +87,12 @@ module.exports = {
   WORKSHOPS,
   normalizeWorkshopCode,
   workshopForRole,
+  partsReadScope,
   canWriteWorkshop,
   assertWorkshopWrite,
   requireAnyWorkshopEditor,
   inventoryOrderScope,
-  assertInventoryOrderSubmit,
+  inventoryOrderSubmitScope,
   ROLE_LABELS,
   enforceReadOnly
 };

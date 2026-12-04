@@ -1,0 +1,16 @@
+{
+  "id": "knowledge-reader-20261118",
+  "status": "deployed-and-verified",
+  "at": "2026-11-18T05:20:57.864Z",
+  "checks": 9393,
+  "webFiles": 1069,
+  "changedWebFiles": 33,
+  "removedObsoleteWebFiles": 32,
+  "apiFiles": 0,
+  "restarted": [],
+  "protectedFiles": 2376,
+  "androidManifestPreserved": true,
+  "indexSha256": "918194b81a03db87e23488f7963feaf8437967906023c14eb9eecc2103979a94",
+  "rollback": "/opt/spare-parts/rollback/knowledge-reader-20261118",
+  "recycledStaging": "/opt/spare-parts/recycle-bin/knowledge-reader-20261118-staging-1794979257864"
+}

@@ -1,0 +1,533 @@
+{
+  "version": "V1.9.10",
+  "auditedKnowledge": 15,
+  "auditedRevisions": 51,
+  "auditedMaintenanceRecords": 14,
+  "knowledgeUpdate": {
+    "status": "applied",
+    "audited": 15,
+    "records": 14,
+    "changed": 11,
+    "netNew": 20,
+    "backup": "/opt/spare-parts/rollback/fault-cause-measures-audit-20261121",
+    "revisions": [
+      [
+        27,
+        6
+      ],
+      [
+        28,
+        5
+      ],
+      [
+        29,
+        6
+      ],
+      [
+        30,
+        5
+      ],
+      [
+        31,
+        6
+      ],
+      [
+        32,
+        4
+      ],
+      [
+        33,
+        6
+      ],
+      [
+        34,
+        6
+      ],
+      [
+        35,
+        6
+      ],
+      [
+        36,
+        6
+      ],
+      [
+        40,
+        6
+      ]
+    ]
+  },
+  "knowledgeEntriesReadBack": 15,
+  "causeCounts": [
+    {
+      "id": 23,
+      "before": 2,
+      "after": 2,
+      "pending": 0
+    },
+    {
+      "id": 27,
+      "before": 8,
+      "after": 8,
+      "pending": 0
+    },
+    {
+      "id": 28,
+      "before": 11,
+      "after": 13,
+      "pending": 2
+    },
+    {
+      "id": 29,
+      "before": 8,
+      "after": 9,
+      "pending": 2
+    },
+    {
+      "id": 30,
+      "before": 6,
+      "after": 11,
+      "pending": 2
+    },
+    {
+      "id": 31,
+      "before": 7,
+      "after": 9,
+      "pending": 2
+    },
+    {
+      "id": 32,
+      "before": 7,
+      "after": 9,
+      "pending": 3
+    },
+    {
+      "id": 33,
+      "before": 6,
+      "after": 8,
+      "pending": 2
+    },
+    {
+      "id": 34,
+      "before": 6,
+      "after": 9,
+      "pending": 1
+    },
+    {
+      "id": 35,
+      "before": 7,
+      "after": 8,
+      "pending": 1
+    },
+    {
+      "id": 36,
+      "before": 5,
+      "after": 6,
+      "pending": 1
+    },
+    {
+      "id": 37,
+      "before": 5,
+      "after": 5,
+      "pending": 1
+    },
+    {
+      "id": 38,
+      "before": 6,
+      "after": 6,
+      "pending": 0
+    },
+    {
+      "id": 39,
+      "before": 4,
+      "after": 4,
+      "pending": 0
+    },
+    {
+      "id": 40,
+      "before": 5,
+      "after": 6,
+      "pending": 2
+    }
+  ],
+  "rolesAndRoutes": [
+    {
+      "surface": "web",
+      "role": "admin",
+      "entry": "/portal",
+      "result": "/portal"
+    },
+    {
+      "surface": "web",
+      "role": "admin",
+      "entry": "/inventory",
+      "result": "/inventory"
+    },
+    {
+      "surface": "web",
+      "role": "admin",
+      "entry": "/replenishment",
+      "result": "/replenishment"
+    },
+    {
+      "surface": "web",
+      "role": "admin",
+      "entry": "/movements",
+      "result": "/movements"
+    },
+    {
+      "surface": "web",
+      "role": "admin",
+      "entry": "/check",
+      "result": "/check"
+    },
+    {
+      "surface": "web",
+      "role": "admin",
+      "entry": "/statistics",
+      "result": "/statistics"
+    },
+    {
+      "surface": "web",
+      "role": "admin",
+      "entry": "/data-quality",
+      "result": "/data-quality"
+    },
+    {
+      "surface": "web",
+      "role": "admin",
+      "entry": "/model-library",
+      "result": "/model-library"
+    },
+    {
+      "surface": "web",
+      "role": "admin",
+      "entry": "/warehouse-3d",
+      "result": "/warehouse-3d"
+    },
+    {
+      "surface": "web",
+      "role": "admin",
+      "entry": "/knowledge",
+      "result": "/knowledge"
+    },
+    {
+      "surface": "web",
+      "role": "admin",
+      "entry": "/robot-program",
+      "result": "/robot-program"
+    },
+    {
+      "surface": "web",
+      "role": "admin",
+      "entry": "/maintenance-records",
+      "result": "/maintenance-records"
+    },
+    {
+      "surface": "web",
+      "role": "admin",
+      "entry": "/professional-inspection",
+      "result": "/professional-inspection"
+    },
+    {
+      "surface": "web",
+      "role": "admin",
+      "entry": "/fire-inspection",
+      "result": "/fire-inspection"
+    },
+    {
+      "surface": "web",
+      "role": "admin",
+      "entry": "/agv-vehicles",
+      "result": "/agv-vehicles"
+    },
+    {
+      "surface": "web",
+      "role": "admin",
+      "entry": "/control-passwords",
+      "result": "/control-passwords"
+    },
+    {
+      "surface": "web",
+      "role": "admin",
+      "entry": "/account",
+      "result": "/account"
+    },
+    {
+      "surface": "web",
+      "role": "admin",
+      "entry": "/account?tab=users",
+      "result": "/account"
+    },
+    {
+      "surface": "web",
+      "role": "admin",
+      "entry": "/account?tab=storage",
+      "result": "/account"
+    },
+    {
+      "surface": "web",
+      "role": "admin",
+      "entry": "/account?tab=usage",
+      "result": "/account"
+    },
+    {
+      "surface": "web",
+      "role": "admin",
+      "entry": "/app-download",
+      "result": "/app-download"
+    },
+    {
+      "surface": "app",
+      "role": "admin",
+      "entry": "/portal",
+      "result": "/portal"
+    },
+    {
+      "surface": "app",
+      "role": "admin",
+      "entry": "/inventory",
+      "result": "/inventory"
+    },
+    {
+      "surface": "app",
+      "role": "admin",
+      "entry": "/replenishment",
+      "result": "/replenishment"
+    },
+    {
+      "surface": "app",
+      "role": "admin",
+      "entry": "/movements",
+      "result": "/movements"
+    },
+    {
+      "surface": "app",
+      "role": "admin",
+      "entry": "/inventory-count",
+      "result": "/inventory-count"
+    },
+    {
+      "surface": "app",
+      "role": "admin",
+      "entry": "/check",
+      "result": "/check"
+    },
+    {
+      "surface": "app",
+      "role": "admin",
+      "entry": "/warehouse-3d",
+      "result": "/warehouse-3d"
+    },
+    {
+      "surface": "app",
+      "role": "admin",
+      "entry": "/knowledge",
+      "result": "/knowledge"
+    },
+    {
+      "surface": "app",
+      "role": "admin",
+      "entry": "/maintenance-records",
+      "result": "/maintenance-records"
+    },
+    {
+      "surface": "app",
+      "role": "admin",
+      "entry": "/professional-inspection",
+      "result": "/professional-inspection"
+    },
+    {
+      "surface": "app",
+      "role": "admin",
+      "entry": "/fire-inspection",
+      "result": "/fire-inspection"
+    },
+    {
+      "surface": "app",
+      "role": "admin",
+      "entry": "/agv-vehicles",
+      "result": "/agv-vehicles"
+    },
+    {
+      "surface": "app",
+      "role": "admin",
+      "entry": "/control-passwords",
+      "result": "/control-passwords"
+    },
+    {
+      "surface": "app",
+      "role": "admin",
+      "entry": "/account",
+      "result": "/account"
+    },
+    {
+      "surface": "app",
+      "role": "qu_maintenance",
+      "entry": "/portal",
+      "result": "/portal"
+    },
+    {
+      "surface": "app",
+      "role": "qu_maintenance",
+      "entry": "/maintenance-records",
+      "result": "/maintenance-records"
+    },
+    {
+      "surface": "app",
+      "role": "qu_maintenance",
+      "entry": "/professional-inspection",
+      "result": "/professional-inspection"
+    },
+    {
+      "surface": "app",
+      "role": "qu_maintenance",
+      "entry": "/knowledge",
+      "result": "/knowledge"
+    },
+    {
+      "surface": "app",
+      "role": "qu_maintenance",
+      "entry": "/inventory",
+      "result": "/inventory"
+    },
+    {
+      "surface": "app",
+      "role": "qu_maintenance",
+      "entry": "/control-passwords",
+      "result": "/control-passwords"
+    },
+    {
+      "surface": "web",
+      "role": "raw_grain",
+      "entry": "/portal",
+      "result": "/portal"
+    },
+    {
+      "surface": "web",
+      "role": "raw_grain",
+      "entry": "/warehouse-3d",
+      "result": "/warehouse-3d"
+    },
+    {
+      "surface": "web",
+      "role": "raw_grain",
+      "entry": "/maintenance-records",
+      "result": "/maintenance-records"
+    },
+    {
+      "surface": "web",
+      "role": "raw_grain",
+      "entry": "/professional-inspection",
+      "result": "/portal"
+    },
+    {
+      "surface": "web",
+      "role": "raw_grain",
+      "entry": "/knowledge",
+      "result": "/knowledge"
+    }
+  ],
+  "workflows": [
+    {
+      "label": "库存明细",
+      "passed": true
+    },
+    {
+      "label": "库存统计切换周期",
+      "passed": true
+    },
+    {
+      "label": "盘点管理打开明细",
+      "passed": true
+    },
+    {
+      "label": "消防点检切换器材台账与记录",
+      "passed": true
+    },
+    {
+      "label": "中控室切换电脑",
+      "passed": true
+    },
+    {
+      "label": "账号管理打开新增表单",
+      "passed": true
+    },
+    {
+      "label": "备件盘点填数并保存",
+      "passed": true
+    },
+    {
+      "label": "维修上报与当日详情",
+      "passed": true
+    },
+    {
+      "label": "专业点检上报与照片详情",
+      "passed": true
+    }
+  ],
+  "referenceBrowser": {
+    "usedProductionReadback": true,
+    "results": [
+      {
+        "width": 390,
+        "entries": 15,
+        "checks": 197
+      },
+      {
+        "width": 1440,
+        "entries": 15,
+        "checks": 178
+      }
+    ]
+  },
+  "mobileHeaders": [
+    {
+      "surface": "已安装 Android",
+      "checks": 7
+    },
+    {
+      "surface": "新版 Android 页面导航",
+      "checks": 7
+    },
+    {
+      "surface": "iOS 尺寸 App 页面",
+      "checks": 7
+    },
+    {
+      "surface": "普通手机网页",
+      "checks": 7
+    }
+  ],
+  "android15Instrumentation": {
+    "navigation": 50,
+    "login-layout": 6,
+    "fire": 17,
+    "updates": 44,
+    "all": 47,
+    "business-audit": 34,
+    "startup": 71
+  },
+  "webTests": 815,
+  "apiTests": 526,
+  "deployment": {
+    "id": "web-app-navigation-audit-20261121",
+    "status": "deployed-and-verified",
+    "at": "2026-11-21T10:07:05.840Z",
+    "checks": 9411,
+    "webFiles": 1075,
+    "changedWebFiles": 35,
+    "removedObsoleteWebFiles": 34,
+    "apiFiles": 0,
+    "protectedFiles": 2386,
+    "indexSha256": "4df5e99b0bef480593ca35bc28c807046fe1a5ccd15526650b6f62adc67f9852",
+    "rollback": "/opt/spare-parts/rollback/web-app-navigation-audit-20261121"
+  },
+  "stagingRecycle": {
+    "original": "/opt/spare-parts/staging/web-app-navigation-audit-20261121",
+    "recycle": "/opt/spare-parts/recycle-bin/web-app-navigation-audit-20261121-staging-1795255648525",
+    "at": "2026-11-21T10:07:28.525Z",
+    "indexSha256": "4df5e99b0bef480593ca35bc28c807046fe1a5ccd15526650b6f62adc67f9852",
+    "restore": "Move this directory back to the original path if needed for deployment verification. Production backups are under /opt/spare-parts/rollback/web-app-navigation-audit-20261121"
+  }
+}

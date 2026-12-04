@@ -45,5 +45,4 @@ test('excerpt is centered around a matched token and remains bounded', () => {
 test('evidence links use stable record identifiers', () => {
   assert.equal(evidenceLink('knowledge', 12), '/knowledge?entryId=12');
   assert.equal(evidenceLink('part', 34), '/inventory?inventoryId=34');
-  assert.equal(citationLabel('equipment', 56), '设备型号#56');
 });

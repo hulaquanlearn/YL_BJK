@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { canReadFeature, preferredWorkPath, staffPositionLabel } from '../src/utils/feature-access.mjs'
+import { canReadFeature, preferredEngineeringPath, preferredWorkPath, showWorkbenchFeature, staffPositionLabel } from '../src/utils/feature-access.mjs'
 import { createWritePermissionDirective } from '../src/utils/write-permission.mjs'
 
 test('原粮员工仅显示备件查询和库位，工段长与其他车间班长使用同一岗位标识', () => {
@@ -24,18 +24,31 @@ test('visible work entrances do not grant unassigned or other-workshop staff dat
   }
   assert.equal(canReadFeature({role:'viewer'}, '/work'), false)
   assert.equal(canReadFeature(null, '/inventory'), false)
-  for(const role of ['admin','viewer','raw_grain','qu_making','brewing'])assert.equal(canReadFeature({role},'/robot-program'),true)
-  assert.equal(canReadFeature(null,'/robot-program'),false)
-  for (const role of ['admin','raw_grain']) assert.equal(canReadFeature({role}, '/raw-duties'), true)
-  assert.equal(canReadFeature({role:'viewer',staffWorkshopCode:'raw_grain',staffPosition:'shift_leader'}, '/raw-duties'), true)
+  for (const role of ['admin','raw_grain']) assert.equal(canReadFeature({role}, '/raw-duties'), false)
+  assert.equal(canReadFeature({role:'viewer',staffWorkshopCode:'raw_grain',staffPosition:'shift_leader'}, '/raw-duties'), false)
   for (const role of ['qu_making','brewing','viewer']) assert.equal(canReadFeature({role}, '/raw-duties'), false)
   assert.equal(canReadFeature({role:'viewer',staffWorkshopCode:'qu_making'}, '/raw-duties'), false)
-  assert.equal(preferredWorkPath({role:'raw_grain'}), '/raw-duties')
+  assert.equal(preferredWorkPath({role:'raw_grain'}), '/fire-inspection')
   assert.equal(preferredWorkPath({role:'viewer',staffWorkshopCode:'raw_grain'}), '/fire-inspection')
-  assert.equal(preferredWorkPath({role:'qu_making'}), '/agv-vehicles')
+  assert.equal(preferredWorkPath({role:'qu_making'}), '/maintenance-records')
   assert.equal(canReadFeature({role:'qu_making'}, '/agv-repairs'), false)
   for(const staffPosition of ['shift_leader'])assert.equal(canReadFeature({role:'viewer',staffWorkshopCode:'raw_grain',staffPosition},'/attendance'),false)
   for(const user of [{role:'viewer',staffWorkshopCode:'raw_grain'},{role:'viewer',staffWorkshopCode:'qu_making',staffPosition:'shift_leader'},{role:'brewing'}])assert.equal(canReadFeature(user,'/attendance'),false)
+})
+
+test('制曲继续使用文字库位，机器人程序按独立车间权限开放', () => {
+  for (const qu of [{ role: 'qu_making' }, { role: 'viewer', staffWorkshopCode: 'qu_making' }]) {
+    assert.equal(preferredEngineeringPath(qu), '/robot-program')
+    for (const path of ['/warehouse-3d', '/model-library']) {
+      assert.equal(showWorkbenchFeature(qu, path), false, path)
+      assert.equal(canReadFeature(qu, path), true, path)
+      assert.equal(showWorkbenchFeature({ role: 'raw_grain' }, path), true, path)
+    }
+    for (const path of ['/inventory', '/knowledge', '/maintenance-records', '/agv-vehicles', '/control-passwords', '/robot-program']) {
+      assert.equal(showWorkbenchFeature(qu, path), true, path)
+    }
+  }
+  assert.equal(preferredEngineeringPath({ role: 'raw_grain' }), '/knowledge')
 })
 
 test('an editor cannot trigger another workshop control and updated scopes are enforced', () => {

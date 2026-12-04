@@ -2,11 +2,13 @@ const express = require('express');
 const multer = require('multer');
 const sharp = require('sharp');
 const crypto = require('node:crypto');
-const Excel = require('exceljs');
 const { asyncHandler, parseJson } = require('../utils');
 const F = require('../fire-inspection');
 const S = require('../fire-store');
 const Q = require('../fire-query');
+const { recordsWorkbook, issuesWorkbook, createWorkbookCache } = require('../fire-records-export');
+const { XLSX, exportEquipmentLedger, retireLedgerAssets } = require('../fire-equipment-ledger');
+const { compareBusinessNames } = require('../business-order');
 const R = require('../fire-recognition');
 const { ensureCurrentPeriod } = require('../fire-period');
 const { processPhoto } = require('../fire-photo-workflow');
@@ -16,7 +18,7 @@ function createRouter(pool = require('../db').pool, { recognize = R.recognizePho
  const audit = (db,user,action,detail)=>db.query('INSERT INTO fire_admin_events(actor_id,action,detail_json) VALUES(?,?,?)',[user.id,action,JSON.stringify(detail)]);
  router.use(asyncHandler(async(req,res,next)=>{
   res.set('Cache-Control','no-store'); req.fireAccess=await F.loadFireAccess(req.user,pool);
-  if(!req.fireAccess.canRead)F.fail(403,'当前账号未授权消防点检，请联系系统管理员分配区域'); next();
+  if(!req.fireAccess.canRead)F.fail(403,'当前账号未授权消防点检'); next();
  }));
  router.get('/bootstrap',asyncHandler(async(req,res)=>{
   const selectedPeriod=await currentPeriod(pool,req.user,req.fireAccess,now());
@@ -24,14 +26,10 @@ function createRouter(pool = require('../db').pool, { recognize = R.recognizePho
   const cycleArgs=[],[cycles]=await pool.query(`SELECT DISTINCT c.* FROM fire_cycles c JOIN fire_cycle_points cp ON cp.cycle_id=c.id WHERE ${S.scope(req.fireAccess,'cp.area_id',cycleArgs)} ORDER BY c.id DESC LIMIT 100`,cycleArgs);
   const periods=[selectedPeriod,...cycles.filter(c=>Number(c.id)!==selectedPeriod.id).map(Q.cycleView)];
   const sectionArgs=[],[sectionRows]=await pool.query(`SELECT DISTINCT section_name FROM fire_points WHERE active=1 AND section_name<>'' AND ${S.scope(req.fireAccess,'area_id',sectionArgs)} ORDER BY section_name`,sectionArgs);
-  const result={sections:sectionRows.map(r=>r.section_name),areas:areas.map(a=>({id:Number(a.id),name:a.name})),cycles:periods,currentPeriod:selectedPeriod,selectedCycleId:selectedPeriod.id,permissions:req.fireAccess,photoRecognition:R.capability(now(),photoConfig())};
+  const result={sections:sectionRows.map(r=>r.section_name).sort(compareBusinessNames),areas:areas.map(a=>({id:Number(a.id),name:a.name})).sort((a,b)=>compareBusinessNames(a.name,b.name)||a.id-b.id),cycles:periods,currentPeriod:selectedPeriod,selectedCycleId:selectedPeriod.id,permissions:req.fireAccess,photoRecognition:R.capability(now(),photoConfig())};
   if(req.fireAccess.canManage){
-   const [users]=await pool.query('SELECT id,username,display_name,enabled,role,staff_workshop_code,staff_position FROM app_users ORDER BY display_name,id');
-   const [members]=await pool.query('SELECT user_id,area_id FROM fire_members ORDER BY user_id,area_id'),group=new Map();
-   for(const m of members){if(!group.has(Number(m.user_id)))group.set(Number(m.user_id),[]);group.get(Number(m.user_id)).push(Number(m.area_id));}
    const [pendingImports]=await pool.query("SELECT id,filename,preview_json,created_at,expires_at FROM fire_imports WHERE status='pending' AND expires_at>UTC_TIMESTAMP() ORDER BY created_at DESC LIMIT 8");
    result.pendingImports=pendingImports.map(p=>({id:p.id,previewId:p.id,filename:p.filename,counts:parseJson(p.preview_json,{}).counts,createdAt:F.isoTime(p.created_at),expiresAt:F.isoTime(p.expires_at)}));
-   result.members=[...group].map(([userId,areaIds])=>({userId,areaIds}));result.users=users.map(u=>({id:Number(u.id),username:u.username,displayName:u.display_name,enabled:!!u.enabled,role:u.role,staffWorkshopCode:u.staff_workshop_code,staffPosition:u.staff_position}));
   }
   ok(res,result);
  }));
@@ -39,6 +37,13 @@ function createRouter(pool = require('../db').pool, { recognize = R.recognizePho
  router.get('/records',asyncHandler(async(req,res)=>ok(res,await Q.records(pool,req.fireAccess,req.query))));
  router.get('/issues',asyncHandler(async(req,res)=>ok(res,await Q.issues(pool,req.fireAccess,req.query))));
  router.get('/points',asyncHandler(async(req,res)=>ok(res,await S.points(pool,req.fireAccess,req.query))));
+ router.get('/ledger/export',asyncHandler(async(req,res)=>{
+  const workbook = await exportEquipmentLedger(pool, req.fireAccess, req.query);
+  res.set('Content-Disposition','attachment; filename="fire-inspection-ledger.xlsx"').type(XLSX).send(workbook);
+ }));
+ router.post('/ledger/batch-delete',asyncHandler(async(req,res)=>{
+  ok(res,await retireLedgerAssets(pool,req.user,req.body?.assetIds,now()));
+ }));
  async function issuesForPoint(db,access,pointId){
   const args=[pointId],[issues]=await db.query(`SELECT i.*,JSON_CONTAINS_PATH(r.point_snapshot,'one','$.recognition') AS has_recognition FROM fire_issues i JOIN fire_records r ON r.id=i.record_id WHERE i.point_id=? AND ${S.scope(access,'i.area_id',args)} ORDER BY i.id DESC`,args);
   const out=[];
@@ -50,7 +55,7 @@ function createRouter(pool = require('../db').pool, { recognize = R.recognizePho
   if(!cycleId&&targetAssetId)cycleId=(await currentPeriod(pool,req.user,req.fireAccess,now())).id;
   if(cycleId){
    const [matching]=await pool.query('SELECT cp.*,c.status AS cycle_status,c.name AS cycle_name,c.deadline,c.inspection_month,c.created_at AS cycle_created_at FROM fire_cycle_points cp JOIN fire_cycles c ON c.id=cp.cycle_id WHERE cp.cycle_id=? AND cp.point_id=?',[cycleId,pointId]);
-   if(matching.length){const cp=matching[0];F.assertArea(req.fireAccess,cp.area_id);point=S.inspectionPoint(parseJson(cp.snapshot_json,{}),await S.assetMappings(pool,cycleId,pointId));cycle=Q.cycleView({id:cycleId,name:cp.cycle_name,deadline:cp.deadline,status:cp.cycle_status,inspection_month:cp.inspection_month,created_at:cp.cycle_created_at});assigned=cp.cycle_status==='open';const [[r]]=await pool.query('SELECT r.id,r.result,r.actor_name,r.actual_checked_at FROM fire_records r WHERE r.cycle_id=? AND r.point_id=? ORDER BY r.id DESC LIMIT 1',[cycleId,pointId]);Object.assign(point,{recordId:r?Number(r.id):null,lastResult:r?.result||null,lastCheckedAt:F.isoTime(r?.actual_checked_at),lastCheckedBy:r?.actor_name||''});}
+   if(matching.length){const cp=matching[0];F.assertArea(req.fireAccess,cp.area_id);point=S.inspectionPoint(parseJson(cp.snapshot_json,{}),await S.assetMappings(pool,cycleId,pointId));cycle=Q.cycleView({id:cycleId,name:cp.cycle_name,deadline:cp.deadline,status:cp.cycle_status,inspection_month:cp.inspection_month,created_at:cp.cycle_created_at});assigned=cp.cycle_status==='open';const [[r]]=await pool.query('SELECT r.id,r.result,r.actor_name,r.actual_checked_at FROM fire_records r WHERE r.cycle_id=? AND r.point_id=? AND r.archived_at IS NULL ORDER BY r.id DESC LIMIT 1',[cycleId,pointId]);Object.assign(point,{recordId:r?Number(r.id):null,lastResult:r?.result||null,lastCheckedAt:F.isoTime(r?.actual_checked_at),lastCheckedBy:r?.actor_name||''});}
    else {if(!req.fireAccess.canManage){const args=[cycleId],[visible]=await pool.query(`SELECT point_id FROM fire_cycle_points WHERE cycle_id=? AND ${S.scope(req.fireAccess,'area_id',args)} LIMIT 1`,args);if(!visible.length)F.fail(404,'盘点周期不存在');}}
   }
   if(!point){point=S.inspectionPoint(await S.activePoint(pool,pointId));F.assertArea(req.fireAccess,point.areaId);}
@@ -59,7 +64,7 @@ function createRouter(pool = require('../db').pool, { recognize = R.recognizePho
    if(Number(asset.active)!==1&&!req.fireAccess.canManage){const args=[pointId,targetAssetId],[past]=await pool.query(`SELECT cp.snapshot_json FROM fire_cycle_points cp WHERE cp.point_id=? AND JSON_CONTAINS(cp.snapshot_json,JSON_OBJECT('id',?),'$.assets') AND ${S.scope(req.fireAccess,'cp.area_id',args)} ORDER BY cp.cycle_id DESC LIMIT 1`,args);if(!past.length)F.fail(404,'二维码器材不在授权范围');targetAsset=parseJson(past[0].snapshot_json,{}).assets?.find(a=>Number(a.id)===targetAssetId);}else targetAsset=F.assetRow(asset);
    targetAsset={...targetAsset,status:Number(asset.active)===0?'retired':targetAsset.status,inspectionStatus:'pending'};assigned=false;
   }
-  const args=[pointId],recordConditions=['point_id=?',S.scope(req.fireAccess,'area_id',args)];if(targetAssetId){recordConditions.push('id IN (SELECT record_id FROM fire_record_assets WHERE asset_id=?)');args.push(targetAssetId);}
+  const args=[pointId],recordConditions=['point_id=?','archived_at IS NULL',S.scope(req.fireAccess,'area_id',args)];if(targetAssetId){recordConditions.push('id IN (SELECT record_id FROM fire_record_assets WHERE asset_id=?)');args.push(targetAssetId);}
   const [records]=await pool.query(`SELECT id FROM fire_records WHERE ${recordConditions.join(' AND ')} ORDER BY id DESC LIMIT 100`,args);
   const [[current]]=await pool.query('SELECT area_id,section_name FROM fire_points WHERE id=?',[pointId]);
   point.sectionName=point.sectionName||current?.section_name||'';
@@ -68,21 +73,12 @@ function createRouter(pool = require('../db').pool, { recognize = R.recognizePho
   const [drafts]=canReadDrafts?await pool.query(`SELECT id,asset_id,mime,filename,created_at FROM fire_photos WHERE point_id=? AND owner_id=? AND ${targetAssetId?'asset_id=?':'asset_id IS NULL'} AND record_id IS NULL AND issue_id IS NULL AND discarded_at IS NULL ORDER BY id`,draftArgs):[[]];
   const issues=await issuesForPoint(pool,req.fireAccess,pointId);point.openIssueCount=issues.filter(i=>i.status!=='closed').length;point.hasIssue=point.openIssueCount>0;
   const workOrder=assigned&&(!targetAssetId||point.assets.some(a=>Number(a.id)===targetAssetId))?{cycleId,cycleName:cycle.name,inspectionMonth:cycle.inspectionMonth,inspectionMonthSource:cycle.inspectionMonthSource,pointId,assetId:targetAssetId,status:targetAsset?targetAsset.inspectionStatus:point.status,asset:targetAsset,deadline:cycle.deadline}:null;
-  ok(res,{point,assets:point.assets,targetAssetId,targetAsset,workOrder,dispatchStatus:workOrder?'assigned':'unassigned',cycleId,records:await Promise.all(records.map(r=>S.record(pool,r.id))),issues,draftPhotos:drafts.map(F.photoRow)});
+  const history=(await Promise.all(records.map(r=>S.record(pool,r.id,{includeArchived:false})))).filter(Boolean);
+  ok(res,{point,assets:point.assets,targetAssetId,targetAsset,workOrder,dispatchStatus:workOrder?'assigned':'unassigned',cycleId,records:history,issues,draftPhotos:drafts.map(F.photoRow)});
  }));
  router.post('/areas',asyncHandler(async(req,res)=>{
   F.assertManager(req.fireAccess);const name=F.text(req.body.name,120);if(!name)F.fail(400,'请填写消防区域名称');
   const data=await F.transaction(pool,async db=>{const [r]=await db.query('INSERT INTO fire_areas(name) VALUES(?)',[name]);await audit(db,req.user,'area_created',{areaId:Number(r.insertId),name});return{id:Number(r.insertId),name};});ok(res,data,201);
- }));
- router.put('/members/:userId',asyncHandler(async(req,res)=>{
-  F.assertManager(req.fireAccess);const userId=F.id(req.params.userId),areaIds=F.ids(req.body.areaIds);
-  await F.transaction(pool,async db=>{
-   const [[user]]=await db.query('SELECT id,enabled FROM app_users WHERE id=? FOR UPDATE',[userId]);if(!user||!user.enabled)F.fail(400,'请选择已启用账号');
-   if(areaIds.length){const[areas]=await db.query(`SELECT id FROM fire_areas WHERE active=1 AND id IN (${areaIds.map(()=>'?').join(',')})`,areaIds);if(areas.length!==areaIds.length)F.fail(400,'区域不存在或已停用');}
-   const [previous]=await db.query('SELECT area_id FROM fire_members WHERE user_id=?',[userId]);
-   await db.query('DELETE FROM fire_members WHERE user_id=?',[userId]);for(const areaId of areaIds)await db.query('INSERT INTO fire_members(user_id,area_id,created_by) VALUES(?,?,?)',[userId,areaId,req.user.id]);
-   await audit(db,req.user,'member_changed',{userId,before:previous.map(x=>Number(x.area_id)),areaIds});
-  });ok(res,{userId,areaIds});
  }));
  router.post('/points',asyncHandler(async(req,res)=>{
   F.assertManager(req.fireAccess);const point=await F.transaction(pool,async db=>{const point=await S.savePoint(db,req.user,req.body);await audit(db,req.user,'point_created',{point});return point;});ok(res,point,201);
@@ -184,15 +180,51 @@ function createRouter(pool = require('../db').pool, { recognize = R.recognizePho
    await db.query("UPDATE fire_imports SET status=?,result_json=? WHERE id=?",[summary.remainingRows?'pending':'committed',JSON.stringify(summary),previewId]);return summary;
   },{serializeImport:true});ok(res,result,201);
  }));
- router.get('/records/export',asyncHandler(async(req,res)=>{
-  const args=[],conditions=Q.recordFilters(req.fireAccess,req.query,'r',args);
-  const {sectionExpression}=require('../fire-section');
-  const [rows]=await pool.query(`SELECT r.*,c.name AS cycle_name,${sectionExpression('r.point_id','r.point_snapshot')} AS section_name,(SELECT COUNT(*) FROM fire_photos p WHERE p.record_id=r.id) AS photo_count FROM fire_records r JOIN fire_cycles c ON c.id=r.cycle_id WHERE ${conditions.join(' AND ')} ORDER BY r.id DESC LIMIT 10001`,args);if(rows.length>10000)F.fail(400,'导出超过10000条，请按周期、工段或区域筛选');
-  const workbook=new Excel.Workbook(),sheet=workbook.addWorksheet('消防点检记录');sheet.addRow(['周期','点位编号','区域','工段','点位','位置','结果','点检人','实际点检时间（北京时间）','提交时间（北京时间）','补录原因','说明','照片数','器材明细']);
-  const localTime=value=>F.isoTime(value)?new Date(F.isoTime(value)).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false}):'';
-  for(const r of rows){const point=parseJson(r.point_snapshot,{}),items=parseJson(r.items_json,[]);sheet.addRow([r.cycle_name,point.code,point.areaName,r.section_name||'',point.name,point.location,r.result==='normal'?'正常':'异常',r.actor_name,localTime(r.actual_checked_at),localTime(r.submitted_at),r.backfill_reason,r.remark,Number(r.photo_count),items.map(i=>`${i.assetSnapshot?.code||i.assetSnapshot?.name}：${({normal:'正常',abnormal:'异常',missing:'缺失'})[i.result]} ${i.remark}`).join('\n')]);}
-  sheet.views=[{state:'frozen',ySplit:1}];sheet.getRow(1).font={bold:true};sheet.columns.forEach((c,i)=>{c.width=i===13?60:[5,11].includes(i)?35:22;});sheet.eachRow(r=>r.alignment={vertical:'top',wrapText:true});
-  res.set('Content-Disposition','attachment; filename="fire-inspection-records.xlsx"').type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet').send(Buffer.from(await workbook.xlsx.writeBuffer()));
+ let activeFireExports = 0;
+ const fireExportCache = createWorkbookCache();
+ function exportWorkbook({filename, readRows, readPhotoIndex, streamPhotos, buildWorkbook, canCache}) {
+  return asyncHandler(async(req,res)=>{
+  if (res.destroyed) return;
+  const controller = new AbortController(), { signal } = controller;
+  const disconnect = () => controller.abort();
+  res.once('close', disconnect);
+  let active = false;
+  try {
+   const rows = await readRows(pool, req.fireAccess, req.query, signal);
+   signal.throwIfAborted();
+   const photos = await readPhotoIndex(pool, req.fireAccess, rows, signal);
+   signal.throwIfAborted();
+   const cacheable = canCache(rows, photos);
+   const scope = req.fireAccess.canManage ? 'all' : [...req.fireAccess.areaIds].sort((a,b)=>a-b);
+   const key = cacheable ? crypto.createHash('sha256').update(JSON.stringify([filename,scope,rows,photos])).digest('hex') : '';
+   let workbook = cacheable && fireExportCache.get(key);
+   if (!workbook) {
+    if (activeFireExports >= 2) F.fail(429,'有其他消防点检表格正在生成，请稍后重试');
+    activeFireExports++;
+    active = true;
+    const stats = {};
+    workbook = await buildWorkbook(rows, streamPhotos(pool, req.fireAccess, rows, signal, photos), signal, stats);
+    signal.throwIfAborted();
+    if (cacheable && !stats.unreadablePhotos) fireExportCache.set(key,workbook);
+   }
+   signal.throwIfAborted();
+   res.set('Content-Disposition',`attachment; filename="${filename}"`).type(XLSX).send(workbook);
+  } catch (error) {
+   if (!signal.aborted) throw error;
+  } finally {
+   if (active) activeFireExports--;
+   res.off('close', disconnect);
+  }
+  });
+ }
+ router.get('/records/export', exportWorkbook({
+  filename:'fire-inspection-records.xlsx', readRows:Q.recordsForExport, readPhotoIndex:Q.listRecordPhotosForExport,
+  streamPhotos:Q.recordPhotosForExport, buildWorkbook:recordsWorkbook,
+  canCache:(rows,photos)=>photos.length > 0 && photos.length === rows.reduce((sum,record)=>sum+record.photoCount,0)
+ }));
+ router.get('/issues/export', exportWorkbook({
+  filename:'fire-rectification-records.xlsx', readRows:Q.issuesForExport, readPhotoIndex:Q.listIssuePhotosForExport,
+  streamPhotos:Q.issuePhotosForExport, buildWorkbook:issuesWorkbook, canCache:(_rows,photos)=>photos.length > 0
  }));
  return router;
 }

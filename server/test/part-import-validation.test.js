@@ -3,7 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const ExcelJS = require('exceljs');
-const { duplicateLocationErrors } = require('../src/part-import-validation');
+const { duplicateLocationErrors, quLedgerErrors } = require('../src/part-import-validation');
 const { makePartsErrorWorkbook } = require('../src/import-workbook');
 
 test('duplicate locations inside one workbook reject every conflicting row', () => {
@@ -68,4 +68,15 @@ test('free-text duplicate material/area/note is rejected but different storage n
   assert.equal(duplicateLocationErrors(rows).length,0);
   const errors = duplicateLocationErrors([...rows,{...rows[0],sourceRow:4}]);
   assert.deepEqual(errors.map(error=>error.row),[2,4]);
+});
+
+test('Qu ledger validates a single whole-unit stock row per material and rejects physical bins', () => {
+  const valid = {sourceRow:2,materialCode:'502006618',unit:'个',totalStock:0,maxStock:0,reorderPoint:0,locationNote:'东侧柜'};
+  assert.deepEqual(quLedgerErrors([valid]), []);
+  const errors = quLedgerErrors([valid,{...valid,sourceRow:3,locationCode:'011101',totalStock:1.5,unit:'套'}]);
+  assert.equal(errors.filter(row=>row.field==='物料编码').length,2);
+  assert.ok(errors.some(row=>row.field==='存放位置'));
+  assert.ok(errors.some(row=>row.field==='库存量'));
+  assert.ok(errors.some(row=>row.field==='单位'));
+  assert.equal(quLedgerErrors([valid], new Set([valid.materialCode]))[0].row,2);
 });

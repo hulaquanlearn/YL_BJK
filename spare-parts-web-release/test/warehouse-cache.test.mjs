@@ -11,14 +11,16 @@ const ref=value=>({value})
 function harness(){
  let roomDraws=0,modelDraws=0,shelfDraws=0
  const layout={shelves:[{id:1,shelfNo:1}]},rows=[{_id:'1',locationCode:'011101',totalStock:3}]
- const s={sceneActive:true,loading:ref(false),partsLoading:ref(false),modelsPreparing:ref(false),refreshing:ref(false),refreshError:ref(''),resumeToken:0,workshopCode:ref('raw_grain'),partModelMode:ref('all'),layoutRequestToken:0,partModelsRequestToken:0,shelfPartsRequestToken:0,layout:ref(layout),stagingPoints:ref([]),shelves:ref(layout.shelves),allLocatedParts:ref(rows),workshopOptions:ref([]),selectedShelf:ref(null),shelfParts:ref([]),getParts(){},getWarehouseLayout:async()=>({data:structuredClone(layout)}),getStagingPoints:async()=>({data:[]}),collectParts:async()=>structuredClone(rows),applyPhysicalShelfLayout:x=>x,drawRoom(){roomDraws++},drawShelves(){shelfDraws++},async drawPartModels(){modelDraws++}}
+ const s={sceneActive:true,loading:ref(false),partsLoading:ref(false),modelsPreparing:ref(false),refreshing:ref(false),quietRefresh:ref(false),refreshError:ref(''),resumeToken:0,workshopCode:ref('raw_grain'),partModelMode:ref('all'),layoutRequestToken:0,partModelsRequestToken:0,shelfPartsRequestToken:0,layout:ref(layout),stagingPoints:ref([]),shelves:ref(layout.shelves),allLocatedParts:ref(rows),workshopOptions:ref([]),selectedShelf:ref(null),shelfParts:ref([]),getParts(){},getWarehouseLayout:async()=>({data:structuredClone(layout)}),getStagingPoints:async()=>({data:[]}),collectParts:async()=>structuredClone(rows),applyPhysicalShelfLayout:x=>x,drawRoom(){roomDraws++},drawShelves(){shelfDraws++},async drawPartModels(){modelDraws++}}
  s.selectedPart=ref(null);s.clearPart=()=>{s.selectedPart.value=null};s.shelfPartsCache=createShelfPartsCache();s.resolvePartLocation=resolvePartLocation;s.drawPartMarker=()=>{}
  vm.createContext(s);vm.runInContext(refresh,s)
  return {s,draws:()=>({roomDraws,modelDraws,shelfDraws})}
 }
 test('returning to unchanged warehouse does not redraw or download models',async()=>{
- const {s,draws}=harness();await s.refreshCachedWarehouse()
+ const {s,draws}=harness();await s.refreshCachedWarehouse({quiet:true})
  assert.deepEqual(draws(),{roomDraws:0,modelDraws:0,shelfDraws:0});assert.equal(s.refreshing.value,false)
+ assert.equal(s.quietRefresh.value,true)
+ assert.match(source,/useVisiblePageRefresh\(\(\) => refreshCachedWarehouse\(\{quiet:true\}\), \{[\s\S]*?intervalMs: 0/)
 })
 test('changed stock refreshes visible geometry, changed layout refreshes shelves, refresh failure preserves cache',async()=>{
  const {s,draws}=harness();s.selectedPart.value=s.allLocatedParts.value[0];s.collectParts=async()=>[{_id:'1',locationCode:'011101',totalStock:8}]
@@ -62,5 +64,5 @@ test('a cached warehouse is isolated across logout, token replacement and permis
  token='session-b';s.refreshUser();assert.equal(s.cacheEpoch.value,1)
  user={id:1,role:'viewer'};s.refreshUser();assert.equal(s.cacheEpoch.value,2)
  token='';user=null;s.refreshUser();assert.equal(s.cacheEpoch.value,3);assert.equal(s.user.value,null)
- assert.match(app,/<KeepAlive :key="cacheEpoch" include="Warehouse3D"/)
+ assert.match(app,/<KeepAlive :key="cacheEpoch" include="Warehouse3D,IntelligentInquiry"/)
 })

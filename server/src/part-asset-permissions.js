@@ -1,5 +1,6 @@
-const { ApiError } = require('./utils');
-const { workshopForRole } = require('./workshop-scope');
+const path = require('node:path');
+const { ApiError, asyncHandler } = require('./utils');
+const { workshopForRole, partsReadScope } = require('./workshop-scope');
 
 function assertAssetScope(user, workshops) {
   if (user?.role === 'admin') return;
@@ -33,4 +34,31 @@ async function withPartAssetWrite(pool, user, partIds, action, beforeLocks) {
   } finally { connection.release(); }
 }
 
-module.exports = { assertAssetScope, withPartAssetWrite };
+function partAssetReadScope(pool, { bundled = false } = {}) {
+  return asyncHandler(async (req, _res, next) => {
+    const workshop = partsReadScope(req.user);
+    if (!workshop) return next();
+
+    let relative;
+    try { relative = decodeURIComponent(req.path); }
+    catch { throw new ApiError(404, '备件资源不存在'); }
+    if (relative.includes('\\') || relative.includes('\0')) throw new ApiError(404, '备件资源不存在');
+    if (bundled && !/\.(?:jpe?g|png|gif|webp|bmp|glb|gltf)$/i.test(relative)) return next();
+    const url = req.baseUrl + path.posix.normalize('/' + relative);
+    const [[result]] = await pool.query(`SELECT COUNT(*) AS referencesFound, MAX(visible) AS visible FROM (
+      SELECT COALESCE(p.active,1)=1 AND EXISTS (SELECT 1 FROM inventory i WHERE i.part_id=p.id
+        AND COALESCE(i.active,1)=1 AND COALESCE(i.workshop_code,'raw_grain')=?) AS visible
+      FROM parts p WHERE BINARY p.image_url=BINARY ?
+      UNION ALL
+      SELECT m.active=1 AND (m.workshop_code IS NULL OR m.workshop_code=? OR EXISTS (
+        SELECT 1 FROM parts p JOIN inventory i ON i.part_id=p.id WHERE p.bound_model_id=m.id
+        AND COALESCE(p.active,1)=1 AND COALESCE(i.active,1)=1 AND COALESCE(i.workshop_code,'raw_grain')=?
+      )) AS visible
+      FROM part_models m WHERE BINARY m.image_url=BINARY ? OR BINARY m.model_url=BINARY ?
+    ) AS reference_records`, [workshop, url, workshop, workshop, url, url]);
+    if (Number(result.visible) || (bundled && !Number(result.referencesFound))) return next();
+    throw new ApiError(404, '备件资源不存在');
+  });
+}
+
+module.exports = { assertAssetScope, withPartAssetWrite, partAssetReadScope };

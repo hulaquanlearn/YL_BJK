@@ -33,4 +33,7 @@ test('App presentation stays independent of desktop window size and mini-program
 test('App routes keep field workflows separate from web management and configuration',()=>{
  for(const path of ['/portal','/inventory?searchKeyword=轴承','/fire-inspection?point=3&asset=7','/robot-program','/knowledge','/agv-vehicles','/account?tab=profile'])assert.equal(appPathAllowed(path),true,path)
  for(const path of ['/account?tab=users','/account?tab=storage','/account?tab=usage','/account?tab=profile&tab=usage','/statistics','/model-library','/equipment','/data-quality'])assert.equal(appPathAllowed(path),false,path)
+ const admin={role:'admin'}
+ for(const path of ['/account?tab=usage','/account?tab=users'])assert.equal(appPathAllowed(path,admin),true,path)
+ for(const path of ['/account?tab=storage','/account?tab=records','/account?tab=','/account?tab=users&tab=users','/account?tab=usage?','/account?tab=usage&other=1'])assert.equal(appPathAllowed(path,admin),false,path)
 })

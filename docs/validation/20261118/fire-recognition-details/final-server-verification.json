@@ -1,0 +1,16 @@
+{
+  "status": "passed",
+  "at": "2026-11-18T01:40:18.535Z",
+  "cleanup": {
+    "at": "2026-11-18T01:40:17.026Z",
+    "action": "moved-to-project-private-recycle",
+    "originalPath": "/opt/spare-parts/staging/fire-recognition-details-20261118",
+    "target": "/opt/spare-parts/recycle-bin/fire-recognition-details-20261118-staging-final",
+    "rollbackPreserved": "/opt/spare-parts/rollback/fire-recognition-details-20261118/web-dist-before",
+    "restore": "After checking this project and no path collision, rename target back to originalPath. This restores staging only, not the live website."
+  },
+  "webFiles": 1066,
+  "apiFiles": 119,
+  "protectedOriginalFiles": 2347,
+  "processesPreserved": true
+}

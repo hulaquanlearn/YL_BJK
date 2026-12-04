@@ -5,7 +5,7 @@ const itemId = item => String(item?.inventoryId ?? item?.partId ?? '').trim();
 const different = (snapshot, actual) => Math.abs(snapshot - actual) > 1e-9;
 
 // A read-only projection of the original count. Never consult current inventory:
-// approval may already have changed it to the physical count.
+// saving a count may already have changed it to the physical count.
 function inventoryOrderView(row, frozenItems = []) {
   const order = toInventoryOrder(row);
   if (!order) return null;
@@ -20,11 +20,12 @@ function inventoryOrderView(row, frozenItems = []) {
     if (frozen) actual = frozen.actual_quantity == null && Number(frozen.is_abnormal) === 0 ? snapshot : quantity(frozen.actual_quantity);
     else if (marked) actual = quantity(marked.actualStock);
     else actual = item.actualStock === undefined ? snapshot : quantity(item.actualStock);
-    const quantityStatus = snapshot === null || actual === null ? 'unverified' : different(snapshot, actual) ? 'difference' : 'normal';
-    return { ...item, snapshotStock: snapshot, sysStockNum: snapshot, actualStock: actual, quantityStatus, quantitySource: frozen ? 'frozen_items' : 'stored_snapshot' };
+    const bookStock = order.workshopCode === 'qu_making' && order.filterParams?.quLedger === true ? quantity(item.bookStock) : snapshot;
+    const quantityStatus = bookStock === null || actual === null ? 'unverified' : different(bookStock, actual) ? 'difference' : 'normal';
+    return { ...item, snapshotStock: snapshot, sysStockNum: snapshot, bookStock, actualStock: actual, quantityStatus, quantitySource: frozen ? 'frozen_items' : 'stored_snapshot' };
   });
   const abnormalList = inventoryAllList.filter(item => item.quantityStatus === 'difference').map(item => ({ ...markedById.get(itemId(item)), ...item }));
-  return { ...order, inventoryAllList, abnormalList, recordedAbnormalList: recorded, differenceCount: abnormalList.length, unverifiedCount: inventoryAllList.filter(item => item.quantityStatus === 'unverified').length };
+  return { ...order, approveStatus: ['已完成','已通过'].includes(order.approveStatus) ? '已完成' : '历史未生效', inventoryAllList, abnormalList, recordedAbnormalList: recorded, differenceCount: abnormalList.length, unverifiedCount: inventoryAllList.filter(item => item.quantityStatus === 'unverified').length };
 }
 
 async function inventoryOrderViews(pool, rows) {

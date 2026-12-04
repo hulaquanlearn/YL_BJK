@@ -3,19 +3,21 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import vm from 'node:vm'
 import { collectParts } from '../src/utils/collect-parts.mjs'
-import { inventoryScope, inventoryRouteQuery } from '../src/utils/inventory-scope.mjs'
+import * as inventoryScopes from '../src/utils/inventory-scope.mjs'
+import * as inventoryPresentation from '../src/utils/inventory-presentation.mjs'
 import * as navigation from '../src/utils/list-view-state.mjs'
 import * as inventoryCounting from '../src/utils/inventory-count.mjs'
 function subject(view, names, mocks = {}) {
   const saved = [], messages = [], mounted = [], guards = [], scroll = []
+  const routeQuery = view === 'InventoryCount' ? { workshopCode: 'raw_grain' } : {}
   const context = {
-    isAppSurface:()=>false,navigator:{userAgent:'Mozilla Windows Chrome'},
-    console, Promise, Date, Number, JSON, Set, Map, collectParts, inventoryScope, inventoryRouteQuery, ...navigation, ...inventoryCounting,
-    ref: value => ({ value }), reactive: value => value, computed: get => ({ get value() { return get() } }), nextTick: async () => {},
+    isAppSurface:()=>false,useAppPullRefresh(){},navigator:{userAgent:'Mozilla Windows Chrome'},
+    console, Promise, Date, Number, JSON, Set, Map, collectParts, ...inventoryScopes, ...inventoryPresentation, ...navigation, ...inventoryCounting,
+    ref: value => ({ value }), shallowRef: value => ({ value }), watch(){}, getToken:()=>'test-token', reactive: value => value, computed: get => ({ get value() { return get() } }), nextTick: async () => {},
     onMounted: fn => mounted.push(fn), onBeforeUnmount() {}, onBeforeRouteLeave: fn => guards.push(fn),
-    useRoute: () => ({ query: {} }), useRouter: () => ({ push() {}, replace() {} }),
+    useRoute: () => ({ query: routeQuery }), useRouter: () => ({ push() {}, replace() {} }),
     getUser: () => ({ id: 1, role: 'admin', displayName: '管理员' }), canEditAnyWorkshop: () => true, userWorkshopCode: () => '',
-    window: { scrollY: 55, scrollTo: (...args) => scroll.push(args), addEventListener() {}, removeEventListener() {} },
+    window: { matchMedia:()=>({matches:false,addEventListener(){},removeEventListener(){}}), scrollY: 55, scrollTo: (...args) => scroll.push(args), addEventListener() {}, removeEventListener() {} },
     createListViewState: () => ({ read: () => null, save: value => saved.push(value) }),
     ElMessage: Object.fromEntries(['warning', 'success', 'error', 'info'].map(name => [name, text => messages.push([name, text])])),
     ElMessageBox: { confirm: async () => {}, prompt: async () => ({ value: '' }) },
@@ -49,34 +51,133 @@ test('movement failures cannot appear as empty success or overwrite a later succ
   const failed = subject('Movements', 'load,list,total,loadError', { getStockMovements: async () => { throw Error('offline') } })
   failed.list.value = [{ id: 9 }]; await failed.load(); assert.equal(failed.list.value.length, 0); assert.match(failed.loadError.value, /读取失败/)
 })
+test('Qu movement scope drops stale warehouse filters and opens the exact stock row', async () => {
+  const calls = [], paths = []
+  const s = subject('Movements', 'query,load,reset,locateMovement,movementHasLocationLink', {
+    useRoute: () => ({ query: { workshopCode: 'qu_making', warehouseAreaName: '旧货区' } }),
+    useRouter: () => ({ push: value => paths.push(value) }),
+    getStockMovements: async query => { calls.push({ ...query }); return { data: [], total: 0 } }
+  })
+  await s.load()
+  await s.reset()
+  assert.deepEqual(calls.map(({workshopCode,warehouseAreaName})=>[workshopCode,warehouseAreaName]), [['qu_making',''],['qu_making','']])
+  const rows = [
+    {workshopCode:'qu_making',inventoryId:'42',materialCode:'505123456'},
+    {workshopCode:'raw_grain',inventoryId:'52',materialCode:'505123456',locationCode:'011101'},
+    {workshopCode:'brewing',inventoryId:'63',materialCode:'505123456',locationCode:'021101'}
+  ]
+  rows.forEach(row => { assert.equal(s.movementHasLocationLink(row),true); s.locateMovement(row) })
+  assert.deepEqual(JSON.parse(JSON.stringify(paths)), [
+    {path:'/inventory',query:{scope:'1',workshopCode:'qu_making',inventoryId:'42',searchKeyword:'505123456'}},
+    {path:'/warehouse-3d',query:{partId:'52',workshopCode:'raw_grain'}},
+    {path:'/warehouse-3d',query:{partId:'63',workshopCode:'brewing'}}
+  ])
+})
+test('statistics drill-down ignores the synthetic Qu warehouse and retains a real raw warehouse', async () => {
+  const source = fs.readFileSync(new URL('../src/views/Statistics.vue', import.meta.url), 'utf8')
+  const method = source.slice(source.indexOf('function showTypeDetails('), source.indexOf('\nasync function loadDetails('))
+  const calls = []
+  const context = {
+    usesTextPartLocation:inventoryPresentation.usesTextPartLocation,
+    scope:{warehouseAreaName:'继承货区',searchKeyword:'传感器'},workshopCode:{value:''},
+    detailsType:{value:''},detailsScope:{value:{}},detailsPage:{value:9},detailRows:{value:[]},detailsVisible:{value:false},
+    loadDetails:async()=>calls.push({...context.detailsScope.value})
+  }
+  vm.runInNewContext(method+'\nthis.open=showTypeDetails',context)
+  await context.open({workshopCode:'qu_making',warehouseAreaName:'未指定货区',partType:'易损件'})
+  await context.open({workshopCode:'raw_grain',warehouseAreaName:'货架房间',partType:'易损件'})
+  assert.deepEqual(calls.map(({workshopCode,warehouseAreaName})=>[workshopCode,warehouseAreaName]),[['qu_making',''],['raw_grain','货架房间']])
+  assert.equal(context.detailsPage.value,1)
+  assert.match(source,/v-else label="存放位置"[^>]*><template #default="\{row\}">\{\{ textPartLocation\(row\)/)
+})
+test('statistics quietly refreshes the displayed scope and discards an older response after a filter change', async () => {
+  const source = fs.readFileSync(new URL('../src/views/Statistics.vue', import.meta.url), 'utf8')
+  const method = source.slice(source.indexOf('async function load('), source.indexOf('\nuseVisiblePageRefresh('))
+  const ref = value => ({value})
+  const data = {summary:{inventoryRecords:3}, movementTrend:[], scopeBreakdown:[]}
+  const requests = [], renders = []
+  let respond = async () => ({data:structuredClone(data)})
+  const context = {
+    data, loadToken:0, loading:ref(false), loadError:ref(''), loaded:ref(true), detailsVisible:ref(false),
+    scope:{warehouseAreaName:'现有货区'}, days:ref(7), workshopCode:ref('raw_grain'),
+    areas:ref(['现有货区']), partTypes:ref([]), usesArea:ref(true),
+    getStats:params=>{requests.push(params);return respond()},
+    getFilters:async()=>({data:{areas:['现有货区'],partTypes:[]}}),
+    renderCharts:async ({trend,health})=>{if(trend||health)renders.push({trend,health})},
+  }
+  vm.runInNewContext(method+'\nthis.update=load',context)
+  const summary = data.summary
+  const areas = context.areas.value
+  await context.update({background:true})
+  assert.equal(context.loading.value,false)
+  assert.equal(data.summary,summary)
+  assert.equal(context.areas.value,areas)
+  assert.deepEqual(renders,[])
+  assert.equal(requests.at(-1).workshopCode,'raw_grain')
+  assert.equal(requests.at(-1).warehouseAreaName,'现有货区')
+  assert.equal(requests.at(-1).days,7)
+
+  let release
+  respond = () => new Promise(resolve=>{release=resolve})
+  const older = context.update({background:true})
+  context.scope.warehouseAreaName = '新货区'
+  respond = async () => ({data:{...data,summary:{inventoryRecords:8}}})
+  await context.update()
+  release({data:{...data,summary:{inventoryRecords:20}}})
+  await older
+  assert.equal(requests.at(-1).warehouseAreaName,'新货区')
+  assert.equal(data.summary.inventoryRecords,8)
+  assert.deepEqual(renders,[{trend:true,health:true}])
+})
+test('3D deep links for Qu inventory fall back to text inventory before any layout query', async () => {
+  const source = fs.readFileSync(new URL('../src/views/Warehouse3D.vue', import.meta.url), 'utf8')
+  const layout = source.slice(source.indexOf('function openTextInventory('),source.indexOf('\nasync function searchParts('))
+  const locate = source.slice(source.indexOf('async function locatePart('),source.indexOf('\nasync function locatePartById('))
+  const paths = []
+  const context = {
+    usesTextPartLocation:inventoryPresentation.usesTextPartLocation,
+    inventoryRouteQuery:inventoryScopes.inventoryRouteQuery,
+    canSwitchStockWorkshop:inventoryScopes.canReadAllStockWorkshops({ role:'admin' }),
+    router:{replace:value=>paths.push(value)},workshopCode:{value:'qu_making'},route:{query:{partId:'42'}},
+    getWarehouseLayout(){assert.fail('Qu must not query a 3D layout')}
+  }
+  vm.runInNewContext(layout+'\n'+locate+'\nthis.open=loadLayout;this.locate=locatePart',context)
+  await context.open()
+  context.route.query.partId=['42','43']
+  await context.open()
+  await context.locate({_id:'54',workshopCode:'qu_making'},1)
+  assert.deepEqual(JSON.parse(JSON.stringify(paths)), [
+    {path:'/inventory',query:{scope:'1',workshopCode:'qu_making',inventoryId:'42'}},
+    {path:'/inventory',query:{scope:'1',workshopCode:'qu_making'}},
+    {path:'/inventory',query:{scope:'1',workshopCode:'qu_making',inventoryId:'54'}}
+  ])
+})
 test('blank actual inventory counts are blocked before payload creation; explicit zero remains valid', async () => {
   const payloads = []
-  const s = subject('Check', 'form,selectedParts,submitOrder', { createInventoryOrder: async payload => payloads.push(payload) })
-  s.form.inventoryUser = '管理员'; s.form.inventoryDate = '2026-10-24'
-  const part = { _id: 'a', materialDesc: '轴承', totalStock: 5, actualStock: null }
-  s.selectedParts.value = [part]
-  for (const invalid of [null, undefined, '', ' ', NaN, Infinity, -1]) { part.actualStock = invalid; await s.submitOrder() }
-  assert.equal(payloads.length, 0); assert.match(s.messages.at(-1)[1], /明确输入 0/)
-  part.actualStock = 0; await s.submitOrder()
+  const s = subject('InventoryCount', 'draft,save,saveError', { createInventoryOrder: async payload => payloads.push(payload) })
+  const part = { _id: 1, materialDesc: '轴承', totalStock: 5, actualStock: null }
+  s.draft.set('1',part)
+  for (const invalid of [null, undefined, '', ' ', NaN, Infinity, -1]) { part.actualStock = invalid; await s.save() }
+  assert.equal(payloads.length, 0); assert.match(s.saveError.value, /填 0/)
+  part.actualStock = 0; await s.save()
   assert.equal(payloads.length, 1); assert.equal(payloads[0].abnormalList[0].actualStock, 0)
 })
-test('closing or navigating away from dirty inventory preserves inputs unless discard is confirmed; submitting cannot close twice', async () => {
+test('leaving a dirty count keeps the draft unless discard is confirmed, and ongoing saves block navigation', async () => {
   let allow = false
-  const s = subject('Check', 'openCreate,closeCreate,createVisible,selectedParts,submitting', { ElMessageBox: { confirm: async () => { if (!allow) throw Error('cancel') } } })
-  await s.openCreate(); s.selectedParts.value = [{ _id: 1, actualStock: 2 }]
-  await s.closeCreate(); assert.equal(s.createVisible.value, true); assert.equal(s.selectedParts.value.length, 1)
-  assert.equal(await s.guards[0](), false)
-  allow = true; s.submitting.value = true; await s.closeCreate(); assert.equal(s.createVisible.value, true)
-  s.submitting.value = false; await s.closeCreate(); assert.equal(s.createVisible.value, false)
+  const s = subject('InventoryCount','draft,saving',{ ElMessageBox: { confirm: async () => { if (!allow) throw Error('cancel') } } })
+  s.draft.set('1',{actualStock:2})
+  assert.equal(await s.guards[0](),false); assert.equal(s.draft.size,1)
+  allow=true; s.saving.value=true; assert.equal(await s.guards[0](),false)
+  s.saving.value=false; assert.equal(await s.guards[0](),true)
 })
 test('repeated inventory submit clicks cannot create two orders while the first request is pending', async () => {
   const pending = deferred(); let submissions = 0
-  const s = subject('Check', 'form,selectedParts,submitOrder,submitting', { createInventoryOrder: () => { submissions++; return pending.promise } })
-  s.form.inventoryUser = '管理员'; s.form.inventoryDate = '2026-10-24'; s.selectedParts.value = [{ _id: 1, totalStock: 2, actualStock: 1 }]
-  const first = s.submitOrder(); await s.submitOrder()
-  assert.equal(submissions, 1); assert.equal(s.submitting.value, true)
-  pending.resolve({ success: true }); await first
-  assert.equal(s.submitting.value, false)
+  const s = subject('InventoryCount','draft,save,saving',{ createInventoryOrder: () => { submissions++; return pending.promise } })
+  s.draft.set('1',{_id:1,totalStock:2,actualStock:1})
+  const first=s.save(); await s.save()
+  assert.equal(submissions,1); assert.equal(s.saving.value,true)
+  pending.resolve({success:true}); await first
+  assert.equal(s.saving.value,false); assert.equal(s.draft.size,0)
 })
 test('replenishment restores filters and page but rehydrates selected IDs with current server quantities', async () => {
   const requests = [], selected = []
@@ -110,34 +211,28 @@ test('a shrinking last page moves back once, and inconsistent empty pages cannot
     assert.deepEqual(requests, [5, 2], view); assert.equal(s.query.page, 2, view); assert.match(s.loadError.value, /暂未同步/, view)
   }
 })
-test('count scope and workshop changes retain entered counts when cancelled, and only confirmed switches clear them', async () => {
-  let allow = false
-  const s = subject('Check', 'openCreate,scopeChanged,workshopChanged,form,selectedParts', { ElMessageBox: { confirm: async () => { if (!allow) throw Error('cancel') } } })
-  await s.openCreate(); s.selectedParts.value = [{ _id: 1, actualStock: .5 }]
-  await s.scopeChanged('area'); assert.equal(s.form.scopeType, 'all'); assert.equal(s.selectedParts.value[0].actualStock, .5)
-  await s.workshopChanged('brewing'); assert.equal(s.form.workshopCode, 'raw_grain'); assert.equal(s.selectedParts.value.length, 1)
-  allow = true; await s.scopeChanged('area'); assert.equal(s.form.scopeType, 'area'); assert.equal(s.selectedParts.value.length, 0)
-  s.selectedParts.value = [{ _id: 2, actualStock: 3 }]; await s.workshopChanged('brewing')
-  assert.equal(s.form.workshopCode, 'brewing'); assert.equal(s.selectedParts.value.length, 0)
+test('count scope and workshop changes keep drafts when cancelled and clear only on confirmation', async () => {
+  let allow=false
+  const s=subject('InventoryCount','changeScope,form,draft',{ElMessageBox:{confirm:async()=>{if(!allow)throw Error('cancel')}}})
+  s.draft.set('1',{actualStock:.5})
+  await s.changeScope('area','一区',{shelves:[]}); assert.equal(s.form.area,''); assert.equal(s.draft.get('1').actualStock,.5)
+  allow=true; await s.changeScope('workshop','brewing',{area:'',shelves:[]})
+  assert.equal(s.form.workshop,'brewing'); assert.equal(s.draft.size,0)
 })
 test('switching count workshops invalidates old candidate requests before new scope choices have loaded', async () => {
-  const oldCandidates = deferred(), newScope = deferred()
-  let partCalls = 0, scopeCalls = 0
-  const s = subject('Check', 'openCreate,loadCandidates,workshopChanged,candidates,form', {
-    getFilters: () => ++scopeCalls === 1 ? Promise.resolve({ data: {} }) : newScope.promise,
-    getParts: () => ++partCalls === 2 ? oldCandidates.promise : Promise.resolve({ data: [], total: 0 })
-  })
-  await s.openCreate(); const oldLoad = s.loadCandidates(); const change = s.workshopChanged('brewing'); await Promise.resolve()
-  oldCandidates.resolve({ data: [{ _id: 'old', materialDesc: '原车间备件' }], total: 1 }); await oldLoad
-  assert.equal(s.form.workshopCode, 'brewing'); assert.equal(s.candidates.value.length, 0)
-  newScope.resolve({ data: {} }); await change
-  assert.equal(s.candidates.value.length, 0)
+  const old=deferred(),scope=deferred(); let calls=0
+  const s=subject('InventoryCount','loadParts,changeScope,parts,form',{getFilters:()=>scope.promise,getParts:()=>++calls===1?old.promise:Promise.resolve({data:[],total:0})})
+  const oldLoad=s.loadParts();const switching=s.changeScope('workshop','brewing',{area:'',shelves:[]})
+  old.resolve({data:[{_id:'old'}],total:1});await oldLoad
+  assert.equal(s.form.workshop,'brewing');assert.equal(s.parts.value.length,0)
+  scope.resolve({data:{}});await switching
+  assert.equal(s.parts.value.length,0)
 })
-test('closing a count editor before its scope choices return does not start another hidden candidate read', async () => {
-  const scope = deferred(); let partCalls = 0
-  const s = subject('Check', 'openCreate,closeCreate', { getFilters: () => scope.promise, getParts: async () => { partCalls++; return { data: [], total: 0 } } })
-  const opening = s.openCreate(); await s.closeCreate(); scope.resolve({ data: {} }); await opening
-  assert.equal(partCalls, 0)
+test('leaving the count page discards late lookup responses', async () => {
+  const lookup=deferred();let dispose
+  const s=subject('InventoryCount','loadParts,parts',{onBeforeUnmount:fn=>{dispose=fn},getParts:()=>lookup.promise})
+  const pending=s.loadParts(); dispose(); lookup.resolve({data:[{_id:'late'}],total:1}); await pending
+  assert.equal(s.parts.value.length,0)
 })
 test('replenishment checkboxes stay unavailable while fresh quantities are loading or have failed', async () => {
   const pending = deferred()

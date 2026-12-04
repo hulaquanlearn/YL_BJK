@@ -35,14 +35,32 @@ function normalizeUploadFilename(value) {
   return original;
 }
 
+const AGV_KNOWLEDGE_TERMS = 'AGV|潜伏车|背负车|翻曲车|平衡重';
+const agvKnowledgeTerms = new RegExp(AGV_KNOWLEDGE_TERMS, 'i');
+
+function faultCategory(category, title, equipmentName) {
+  if (category === 'AGV' || category === 'AGV维修') return 'AGV';
+  if (category === '工作站' || category === '电气维修') return '工作站';
+  return agvKnowledgeTerms.test([category, title, equipmentName].join(' ')) ? 'AGV' : '工作站';
+}
+
+function knowledgeProcessStage(workshop, entryType, category, stage) {
+  if (workshop !== 'qu_making') return stage;
+  if (entryType === 'fault') return category;
+  return stage === 'AGV运维' ? 'AGV' : stage;
+}
+
 function knowledgePayload(body = {}) {
   const entryType = body.entryType === 'fault' ? 'fault' : 'document';
+  const title = cleanText(body.title, 200);
+  const equipmentName = cleanText(body.equipmentName, 150);
+  const category = cleanText(body.category, 80);
   return {
     entryType,
-    title: cleanText(body.title, 200),
-    category: cleanText(body.category, 80),
+    title,
+    category: entryType === 'fault' && category ? faultCategory(category, title, equipmentName) : category,
     processStage: cleanText(body.processStage, 80),
-    equipmentName: cleanText(body.equipmentName, 150),
+    equipmentName,
     summary: cleanText(body.summary, 1000),
     faultSymptom: cleanText(body.faultSymptom, 4000),
     faultCause: cleanText(body.faultCause, 4000),
@@ -50,8 +68,8 @@ function knowledgePayload(body = {}) {
     preventiveAction: cleanText(body.preventiveAction, 4000),
     contentText: cleanText(body.contentText, 50000),
     tags: normalizeTags(body.tags),
-    referenceMetadata: body.category === '备件资料' ? require('./knowledge-reference').referenceMetadata(body.referenceMetadata, { strict:true }) : null
+    referenceMetadata: entryType === 'document' && body.category === '备件资料' ? require('./knowledge-reference').referenceMetadata(body.referenceMetadata, { strict:true }) : null
   };
 }
 
-module.exports = { ALLOWED_EXTENSIONS, cleanText, normalizeTags, safeExtension, normalizeUploadFilename, knowledgePayload };
+module.exports = { ALLOWED_EXTENSIONS, AGV_KNOWLEDGE_TERMS, faultCategory, knowledgeProcessStage, cleanText, normalizeTags, safeExtension, normalizeUploadFilename, knowledgePayload };

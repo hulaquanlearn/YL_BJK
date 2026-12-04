@@ -1,4 +1,5 @@
 const crypto = require('crypto');
+const { compareBusinessNames } = require('../business-order');
 const fs = require('fs');
 const path = require('path');
 const express = require('express');
@@ -9,11 +10,17 @@ const { pool } = require('../db');
 const { requireRole } = require('../auth');
 const { WORKSHOPS, normalizeWorkshopCode, canWriteWorkshop, assertWorkshopWrite, requireAnyWorkshopEditor } = require('../workshop-scope');
 const { ApiError, asyncHandler, positiveInt } = require('../utils');
-const { cleanText, knowledgePayload, safeExtension, normalizeUploadFilename } = require('../knowledge-utils');
+const { cleanText, faultCategory, knowledgeProcessStage, knowledgePayload, safeExtension, normalizeUploadFilename } = require('../knowledge-utils');
 const { referenceMetadata, metadataWithFileHash } = require('../knowledge-reference');
 const { extractDocumentText, getDocumentCapabilities, previewDocument } = require('../document-service');
+const { canEditFault, isOwnWorkshopFaultReader } = require('../knowledge-fault-access');
+const { createFeedbackStore } = require('../maintenance-knowledge-feedback');
+const { maintenanceSearch, maintenancePreview } = require('../knowledge-maintenance-search');
+
+const ownFaultWhere = "workshop_code='raw_grain' AND entry_type='fault' AND (category IS NULL OR category<>'备件资料')";
 
 const router = express.Router();
+const feedback = createFeedbackStore(pool, snapshotEntry);
 const uploadDir = config.knowledge.uploadDir;
 fs.mkdirSync(uploadDir, { recursive: true });
 
@@ -135,7 +142,7 @@ function toEntry(row, user) {
     mimeType: row.mimeType,
     fileSize: Number(row.fileSize) || 0,
     hasFile: Boolean(row.storedFilename),
-    uploadedByName: row.uploadedByName,
+    uploadedByName: row.uploadedBy ? row.uploadedByName : '',
     viewCount: Number(row.viewCount) || 0,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
@@ -144,6 +151,7 @@ function toEntry(row, user) {
     indexMessage: row.indexMessage || '',
     referenceMetadata: referenceMetadata(row.referenceMetadata),
     indexedAt: row.indexedAt || null,
+    canEditFault: canEditFault(row, user),
     canEdit: canManageEntry(row, user),
     canDelete: canManageEntry(row, user)
   };
@@ -172,6 +180,10 @@ const ENTRY_LIST_SELECT = `
 
 async function requireActiveProcessStage(name, workshopCode, database = pool) {
   if (!name) return;
+  if (workshopCode === 'qu_making') {
+    if (name === 'AGV' || name === '工作站') return;
+    throw new ApiError(400, '请选择 AGV 或工作站');
+  }
   const [rows] = await database.query(
     "SELECT id FROM knowledge_process_stages WHERE name=? AND workshop_code=? AND status='active' LIMIT 1",
     [name, workshopCode]
@@ -224,22 +236,35 @@ async function sendDocumentPreview(res, fullPath, originalFilename) {
   res.send(preview.body ?? '');
 }
 
+function libraryWhere(query) {
+  // Older clients select spare documents by category without a library parameter.
+  const library = query.library || (query.category === '备件资料' ? 'parts' : 'engineering');
+  if (!['engineering', 'parts', 'equipment', 'maintenance'].includes(library)) throw new ApiError(400, '资料库类型无效');
+  if (library === 'parts') return "category='备件资料'";
+  const engineering = "(category IS NULL OR category<>'备件资料')";
+  if (library === 'equipment') return engineering + " AND entry_type='document'";
+  if (library === 'maintenance') return engineering + " AND entry_type='fault'";
+  return engineering;
+}
+
 router.get('/knowledge/stats', asyncHandler(async (req, res) => {
   const workshopCode = req.query.workshopCode ? normalizeWorkshopCode(req.query.workshopCode) : '';
   const workshopWhere = workshopCode ? " AND (workshop_code=? OR (category='备件资料' AND JSON_UNQUOTE(JSON_EXTRACT(reference_metadata,'$.applicability'))='shared'))" : '';
   const workshopParams = workshopCode ? [workshopCode] : [];
+  const ownWhere = isOwnWorkshopFaultReader(req.user) ? ` AND ${ownFaultWhere}` : '';
+  const scopeWhere = ` AND ${libraryWhere(req.query)}${workshopWhere}${ownWhere}`;
   const [countResult, categoryResult, stageResult, tagResult] = await Promise.all([
     pool.query(`SELECT COUNT(*) AS total,
       SUM(entry_type='document') AS documents,
       SUM(entry_type='fault') AS faults,
       COALESCE(SUM(view_count),0) AS views
-      FROM fermentation_knowledge_entries WHERE status='active'${workshopWhere}`, workshopParams),
+      FROM fermentation_knowledge_entries WHERE status='active'${scopeWhere}`, workshopParams),
     pool.query(`SELECT category, COUNT(*) AS total FROM fermentation_knowledge_entries
-      WHERE status='active'${workshopWhere} GROUP BY category ORDER BY total DESC, category ASC`, workshopParams),
+      WHERE status='active'${scopeWhere} GROUP BY category ORDER BY total DESC, category ASC`, workshopParams),
     pool.query(`SELECT process_stage AS processStage, COUNT(*) AS total FROM fermentation_knowledge_entries
-      WHERE status='active'${workshopWhere} AND process_stage IS NOT NULL AND process_stage<>''
+      WHERE status='active'${scopeWhere} AND process_stage IS NOT NULL AND process_stage<>''
       GROUP BY process_stage ORDER BY total DESC, process_stage ASC`, workshopParams),
-    pool.query(`SELECT tags FROM fermentation_knowledge_entries WHERE status='active'${workshopWhere} AND tags IS NOT NULL AND tags<>''`, workshopParams)
+    pool.query(`SELECT tags FROM fermentation_knowledge_entries WHERE status='active'${scopeWhere} AND tags IS NOT NULL AND tags<>''`, workshopParams)
   ]);
   const counts = countResult[0][0] || {};
   const categories = categoryResult[0];
@@ -255,7 +280,7 @@ router.get('/knowledge/stats', asyncHandler(async (req, res) => {
       views: Number(counts.views) || 0,
       categories: categories.map(item => ({ ...item, total: Number(item.total) || 0 })),
       stages: stages.map(item => ({ ...item, total: Number(item.total) || 0 })),
-      tags: [...tagSet].sort()
+      tags: [...tagSet].sort(compareBusinessNames)
     }
   });
 }));
@@ -273,7 +298,9 @@ router.get('/knowledge/process-stages', asyncHandler(async (req, res) => {
        WHERE k2.process_stage=knowledge_process_stages.name
          AND k2.workshop_code=knowledge_process_stages.workshop_code
          AND k2.status='active') AS usageCount
-     FROM knowledge_process_stages WHERE workshop_code=? ${includeDisabled ? '' : "AND status='active'"}
+     FROM knowledge_process_stages WHERE workshop_code=?
+     ${workshopCode === 'qu_making' ? "AND name IN ('AGV','工作站')" : ''}
+     ${includeDisabled ? '' : "AND status='active'"}
      ORDER BY status='active' DESC,sort_order ASC,id ASC`
     , [workshopCode]
   );
@@ -319,9 +346,14 @@ router.delete('/knowledge/tags/:id', requireAnyWorkshopEditor, asyncHandler(asyn
   res.json({ success: true, msg: '标签已从可选项中删除；已有知识上的标签文字会保留' });
 }));
 
+function assertEditableProcessStages(workshopCode) {
+  if (workshopCode === 'qu_making') throw new ApiError(400, '制曲车间按 AGV 和工作站归类');
+}
+
 router.post('/knowledge/process-stages', requireAnyWorkshopEditor, asyncHandler(async (req, res) => {
   const workshopCode = normalizeWorkshopCode(req.body?.workshopCode, 'raw_grain');
   assertWorkshopWrite(req.user, workshopCode);
+  assertEditableProcessStages(workshopCode);
   const name = cleanText(req.body?.name, 80);
   const sortOrder = Math.min(Math.max(Number(req.body?.sortOrder) || 100, 0), 99999);
   if (!name) throw new ApiError(400, '请填写工序/区域名称');
@@ -349,6 +381,7 @@ router.patch('/knowledge/process-stages/:id', requireAnyWorkshopEditor, asyncHan
     const [[stage]] = await pool.query('SELECT workshop_code AS workshopCode FROM knowledge_process_stages WHERE id=? LIMIT 1', [id]);
     if (!stage) throw new ApiError(404, '工序/区域不存在');
     assertWorkshopWrite(req.user, stage.workshopCode);
+    assertEditableProcessStages(stage.workshopCode);
     const [result] = await pool.query(
       'UPDATE knowledge_process_stages SET name=?,sort_order=?,status=? WHERE id=?',
       [name, sortOrder, status, id]
@@ -367,6 +400,7 @@ router.delete('/knowledge/process-stages/:id', requireAnyWorkshopEditor, asyncHa
   const [[stage]] = await pool.query('SELECT name,workshop_code AS workshopCode FROM knowledge_process_stages WHERE id=? LIMIT 1', [id]);
   if (!stage) throw new ApiError(404, '工序/区域不存在');
   assertWorkshopWrite(req.user, stage.workshopCode);
+  assertEditableProcessStages(stage.workshopCode);
   await pool.query(
     'UPDATE fermentation_knowledge_entries SET process_stage=NULL WHERE process_stage=? AND workshop_code=?',
     [stage.name, stage.workshopCode]
@@ -378,6 +412,7 @@ router.delete('/knowledge/process-stages/:id', requireAnyWorkshopEditor, asyncHa
 router.put('/knowledge/process-stages', requireAnyWorkshopEditor, asyncHandler(async (req, res) => {
   const workshopCode = normalizeWorkshopCode(req.body?.workshopCode, 'raw_grain');
   assertWorkshopWrite(req.user, workshopCode);
+  assertEditableProcessStages(workshopCode);
   const items = Array.isArray(req.body?.items) ? req.body.items : [];
   if (!items.length) throw new ApiError(400, '没有需要保存的工序/区域');
   const connection = await pool.getConnection();
@@ -407,7 +442,19 @@ router.put('/knowledge/process-stages', requireAnyWorkshopEditor, asyncHandler(a
 router.get('/knowledge/reference-facets', asyncHandler(async (_req,res) => {
   const [rows]=await pool.query("SELECT DISTINCT JSON_UNQUOTE(JSON_EXTRACT(reference_metadata,'$.manufacturer')) AS manufacturer FROM fermentation_knowledge_entries WHERE status='active' AND category='备件资料' AND reference_metadata IS NOT NULL ORDER BY manufacturer");
   const {FAMILIES,KINDS}=require('../knowledge-reference');
-  res.json({success:true,data:{families:FAMILIES,kinds:KINDS,manufacturers:rows.map(row=>row.manufacturer).filter(Boolean)}});
+  res.json({success:true,data:{families:FAMILIES,kinds:KINDS,manufacturers:rows.map(row=>row.manufacturer).filter(Boolean).sort(compareBusinessNames)}});
+}));
+
+router.get('/knowledge/maintenance-review', asyncHandler(async (req, res) => {
+  const page = positiveInt(req.query.page, 1, 100000);
+  const state = req.query.state === 'reviewed' ? 'reviewed' : 'pending';
+  res.set('Cache-Control', 'private, no-store').json({ success: true, data: await feedback.list(req.user, { state, page }) });
+}));
+
+router.post('/knowledge/maintenance-review/:id', asyncHandler(async (req, res) => {
+  const id = require('../maintenance-records').id(req.params.id);
+  const data = await feedback.decide(req.user, id, req.body);
+  res.json({ success: true, data });
 }));
 
 router.get('/knowledge', asyncHandler(async (req, res) => {
@@ -417,7 +464,9 @@ router.get('/knowledge', asyncHandler(async (req, res) => {
   const category = cleanText(req.query.category, 80);
   const stage = cleanText(req.query.processStage, 80);
   const search = require('../agv-terms').normalizeAgvTerms(cleanText(req.query.search, 100));
-  const conditions = ["k.status='active'"];
+  const faultSearch = req.query.library === 'maintenance';
+  const conditions = ["k.status='active'", libraryWhere(req.query)];
+  if (isOwnWorkshopFaultReader(req.user)) conditions.push(ownFaultWhere.replace('workshop_code', 'k.workshop_code'));
   const params = [];
   if (req.query.workshopCode) { conditions.push("(k.workshop_code=? OR (category='备件资料' AND JSON_UNQUOTE(JSON_EXTRACT(k.reference_metadata,'$.applicability'))='shared'))"); params.push(normalizeWorkshopCode(req.query.workshopCode)); }
   if (type) { conditions.push('entry_type=?'); params.push(type); }
@@ -427,26 +476,36 @@ router.get('/knowledge', asyncHandler(async (req, res) => {
     const value=cleanText(req.query[queryKey],100);
     if(value){conditions.push("category='备件资料' AND JSON_UNQUOTE(JSON_EXTRACT(k.reference_metadata,'$."+field+"'))=?");params.push(value);}
   }
-  if (search) {
+  if (faultSearch && search) {
+    const filter=maintenanceSearch(search,req.query.faultField);
+    conditions.push(filter.condition);
+    params.push(...filter.params);
+  } else if (search) {
     conditions.push('('+['title','summary','equipment_name','fault_symptom','fault_cause','solution','content_text','tags','CAST(k.reference_metadata AS CHAR)'].map(field=>`REPLACE(REPLACE(${field},'背负式AGV','潜伏式AGV'),'背负式 AGV','潜伏式AGV') LIKE ?`).join(' OR ')+')');
     const keyword = `%${search}%`;
     params.push(keyword, keyword, keyword, keyword, keyword, keyword, keyword, keyword, keyword);
   }
   const where = `WHERE ${conditions.join(' AND ')}`;
+  const select = faultSearch ? ENTRY_LIST_SELECT.replace('LEFT(fault_symptom, 350) AS faultSymptom,',
+    'LEFT(fault_symptom,350) AS faultSymptom,k.fault_symptom AS searchFault,k.fault_cause AS searchCause,k.solution AS searchSolution,') : ENTRY_LIST_SELECT;
   const [countResult, listResult] = await Promise.all([
     pool.query(`SELECT COUNT(*) AS total FROM fermentation_knowledge_entries k ${where}`, params),
-    pool.query(`${ENTRY_LIST_SELECT} ${where} ORDER BY k.created_at DESC, k.id DESC LIMIT ? OFFSET ?`,
+    pool.query(`${select} ${where} ORDER BY k.created_at DESC, k.id DESC LIMIT ? OFFSET ?`,
       [...params, pageSize, (page - 1) * pageSize])
   ]);
   const countRow = countResult[0][0] || {};
   const rows = listResult[0];
-  res.json({ success: true, data: rows.map(row => toEntry(row, req.user)), total: Number(countRow.total) || 0, page, pageSize });
+  res.json({ success: true, data: rows.map(row => ({
+    ...toEntry(row, req.user),
+    ...(faultSearch ? {faultPreview:maintenancePreview(row,search,req.query.faultField)} : {})
+  })), total: Number(countRow.total) || 0, page, pageSize });
 }));
 
 router.get('/knowledge/:id', asyncHandler(async (req, res) => {
   const id = positiveInt(req.params.id, 0, Number.MAX_SAFE_INTEGER);
   if (!id) throw new ApiError(400, '知识条目ID无效');
-  const [rows] = await pool.query(`${ENTRY_SELECT} WHERE k.id=? AND k.status='active' LIMIT 1`, [id]);
+  const ownWhere = isOwnWorkshopFaultReader(req.user) ? ` AND ${ownFaultWhere.replace('workshop_code', 'k.workshop_code')}` : '';
+  const [rows] = await pool.query(`${ENTRY_SELECT} WHERE k.id=? AND k.status='active'${ownWhere} LIMIT 1`, [id]);
   if (!rows.length) throw new ApiError(404, '知识条目不存在或已删除');
   await pool.query('UPDATE fermentation_knowledge_entries SET view_count=view_count+1 WHERE id=?', [id]);
   rows[0].viewCount = Number(rows[0].viewCount) + 1;
@@ -456,13 +515,14 @@ router.get('/knowledge/:id', asyncHandler(async (req, res) => {
 router.get('/knowledge/:id/revisions', asyncHandler(async (req, res) => {
   const id = positiveInt(req.params.id, 0, Number.MAX_SAFE_INTEGER);
   if (!id) throw new ApiError(400, '知识条目ID无效');
-  const [[entry]] = await pool.query("SELECT id,revision_no AS revisionNo FROM fermentation_knowledge_entries WHERE id=? AND status='active' LIMIT 1", [id]);
+  const ownWhere = isOwnWorkshopFaultReader(req.user) ? ` AND ${ownFaultWhere}` : '';
+  const [[entry]] = await pool.query(`SELECT id,revision_no AS revisionNo FROM fermentation_knowledge_entries WHERE id=? AND status='active'${ownWhere} LIMIT 1`, [id]);
   if (!entry) throw new ApiError(404, '知识条目不存在或已删除');
   const [rows] = await pool.query(
     `SELECT revision_no AS revisionNo,title,original_filename AS originalFilename,file_size AS fileSize,
             index_status AS indexStatus,change_kind AS changeKind,change_summary AS changeSummary,
             reference_metadata AS referenceMetadata,created_by_name AS createdByName,created_at AS createdAt
-     FROM knowledge_entry_revisions WHERE entry_id=? ORDER BY revision_no DESC`,
+     FROM knowledge_entry_revisions WHERE entry_id=?${ownWhere} ORDER BY revision_no DESC`,
     [id]
   );
   res.json({
@@ -501,6 +561,42 @@ router.get('/knowledge/:id/revisions/:revisionNo', asyncHandler(async (req, res)
   } });
 }));
 
+router.patch('/knowledge/:id/fault-content', asyncHandler(async (req, res) => {
+  const id = positiveInt(req.params.id, 0, Number.MAX_SAFE_INTEGER);
+  const { revisionNo, faultCause, solution } = req.body || {};
+  if (!id || !Number.isSafeInteger(revisionNo) || revisionNo < 1 ||
+      typeof faultCause !== 'string' || !faultCause.trim() || faultCause.length > 4000 ||
+      typeof solution !== 'string' || !solution.trim() || solution.length > 20000) {
+    throw new ApiError(400, '请填写故障原因和维修措施，并核对版本及内容长度');
+  }
+  const cause = cleanText(faultCause, 4000), action = cleanText(solution, 20000);
+  if (!cause || !action) throw new ApiError(400, '请填写故障原因和维修措施');
+  const connection = await pool.getConnection();
+  try {
+    await connection.beginTransaction();
+    const [[row]] = await connection.query(`SELECT workshop_code AS workshopCode,entry_type AS entryType,
+      category,revision_no AS revisionNo,fault_cause AS cause,solution AS action
+      FROM fermentation_knowledge_entries WHERE id=? AND status='active' FOR UPDATE`, [id]);
+    if (!row) throw new ApiError(404, '故障知识不存在或已删除');
+    if (!canEditFault(row, req.user)) throw new ApiError(403, '只能修订本车间的故障原因和维修措施');
+    const revision = Number(row.revisionNo);
+    if (revision !== revisionNo) throw new ApiError(409, '知识已更新，请重新打开详情核对最新内容');
+    const fields = [cause !== row.cause && '故障原因', action !== row.action && '维修措施'].filter(Boolean);
+    if (fields.length) {
+      await snapshotEntry(connection, id, revision, req.user, 'edit', `修订${fields.join('、')}`);
+      await connection.query(`UPDATE fermentation_knowledge_entries
+        SET fault_cause=?,solution=?,revision_no=revision_no+1 WHERE id=?`, [cause, action, id]);
+    }
+    await connection.commit();
+    res.json({ success: true, data: { revisionNo: revision + Number(Boolean(fields.length)), faultCause: cause, solution: action } });
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
+  }
+}));
+
 router.put('/knowledge/:id', authorizeKnowledgeManage, uploadLimiter, receiveUpload, asyncHandler(async (req, res) => {
   const id = positiveInt(req.params.id, 0, Number.MAX_SAFE_INTEGER);
   if (!id) { removeUploadedFile(req.file); throw new ApiError(400, '知识条目ID无效'); }
@@ -531,6 +627,7 @@ router.put('/knowledge/:id', authorizeKnowledgeManage, uploadLimiter, receiveUpl
     if (payload.entryType === 'fault' && (!payload.faultSymptom || !payload.solution)) {
       throw new ApiError(400, '故障知识必须填写故障现象和处理方法');
     }
+    payload.processStage = knowledgeProcessStage(workshopCode, payload.entryType, payload.category, payload.processStage);
     await requireActiveProcessStage(payload.processStage, workshopCode, connection);
     const fallbackName = req.file?.originalname || current.originalFilename || '';
     const requestedName = Object.prototype.hasOwnProperty.call(req.body || {}, 'originalFilename')
@@ -618,13 +715,17 @@ router.post('/knowledge/:id/revisions/:revisionNo/restore', asyncHandler(async (
     );
     if (!revision) throw new ApiError(404, '该历史版本不存在');
     const nextRevision = (Number(current.revisionNo) || 1) + 1;
+    const category = revision.entry_type === 'fault'
+      ? faultCategory(revision.category, revision.title, revision.equipment_name)
+      : revision.category;
+    const processStage = knowledgeProcessStage(revision.workshop_code, revision.entry_type, category, revision.process_stage);
     await snapshotEntry(connection, id, Number(current.revisionNo) || 1, req.user, 'restore', `恢复 V${revisionNo} 前的快照`);
     await connection.query(
       `UPDATE fermentation_knowledge_entries SET workshop_code=?,entry_type=?,title=?,category=?,process_stage=?,
        equipment_name=?,summary=?,fault_symptom=?,fault_cause=?,solution=?,preventive_action=?,content_text=?,tags=?,
        original_filename=?,stored_filename=?,mime_type=?,file_size=?,revision_no=?,index_status=?,index_message=?,indexed_at=?,reference_metadata=?
        WHERE id=?`,
-      [revision.workshop_code, revision.entry_type, revision.title, revision.category, revision.process_stage,
+      [revision.workshop_code, revision.entry_type, revision.title, category, processStage,
         revision.equipment_name, revision.summary, revision.fault_symptom, revision.fault_cause, revision.solution,
         revision.preventive_action, revision.content_text, revision.tags, revision.original_filename,
         revision.stored_filename, revision.mime_type, revision.file_size, nextRevision, revision.index_status,
@@ -649,6 +750,7 @@ router.post('/knowledge', requireAnyWorkshopEditor, uploadLimiter, receiveUpload
     if (payload.entryType === 'fault' && (!payload.faultSymptom || !payload.solution)) {
       throw new ApiError(400, '故障知识必须填写故障现象和处理方法');
     }
+    payload.processStage = knowledgeProcessStage(workshopCode, payload.entryType, payload.category, payload.processStage);
     await requireActiveProcessStage(payload.processStage, workshopCode);
 
     const indexResult = await buildIndexResult(req.file, payload.contentText);

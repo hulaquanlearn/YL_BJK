@@ -101,16 +101,20 @@ if(androidManifest){
  for(const doc of ['README.md','VALIDATION.md'])if(!files.has(folder+'/android-app/'+doc))throw new Error('Missing Android guide '+doc)
  console.log('Android APK, update metadata, checksums and release source verified')
 }
+if(files.has(folder+'/docs/DUTY_RETIREMENT_20261118.md')){
+ const forbidden=/(?:\/server\/src\/(?:raw-dut|routes\/raw-dut|work-storage|calendar-date)|\/server\/sql\/migration_(?:raw_dut|storage_audit)|\/miniprogram\/packages\/work\/|\/web-dist\/assets\/RawDuties-)/;
+ for(const name of files.keys())if(forbidden.test(name))throw new Error('Retired foreman assessment packaged '+name);
+}
 const retiredWork=files.has(folder+'/docs/RETIRED_FEATURES_20261018.md')
 if(retiredWork){
  const forbidden=/\/server\/(?:src\/(?:routes\/(?:work|plc|plc-agent)\.js|work-(?!storage)[^/]+\.js|plc-[^/]+\.js|production-report-export\.js|category-model-matching\.js)|sql\/migration_(?:work_(?:assessment|flow|documents|score_jobs|teams)|plc_|program_analysis_|remove_procurement_suppliers_|v1_5_0\.sql))|\/web-dist\/assets\/(?:WorkAssessment|PlcAnalysis)-|\/plc-agent\//;
  for(const name of files.keys())if(forbidden.test(name))throw new Error('Retired implementation packaged '+name);
  const app=files.get(folder+'/server/src/app.js').toString('utf8'),db=files.get(folder+'/server/src/db.js').toString('utf8');
  if(/routes\/(?:work|plc(?:-agent)?)['"]|work-score-scheduler/.test(app)||/migration_work_|work-score-scheduler|plc_projects/.test(db))throw new Error('Retired feature startup remains');
- for(const required of ['server/src/calendar-date.js','docs/RETIRED_FEATURES_20261018.md'])if(!files.has(folder+'/'+required))throw new Error('Missing cleanup release file '+required);
+ for(const required of ['docs/RETIRED_FEATURES_20261018.md'])if(!files.has(folder+'/'+required))throw new Error('Missing cleanup release file '+required);
 }
 if(files.has(folder+'/server/src/ai-call-audit.js')){
- for(const required of ['server/src/knowledge-usage.js','server/src/robot-usage.js','server/src/ai-call-audit.js','server/src/personal-usage.js','server/src/codex-usage.js','server/src/hunyuan-usage.js','server/src/routes/personal-usage.js','server/src/routes/ai-call-logs.js'])if(!files.has(folder+'/'+required))throw new Error('Missing current AI/admin release file '+required);
+ for(const required of ['server/src/knowledge-usage.js','server/src/robot-usage.js','server/src/ai-call-audit.js','server/src/personal-usage.js','server/src/codex-usage.js','server/src/routes/personal-usage.js','server/src/routes/ai-call-logs.js'])if(!files.has(folder+'/'+required))throw new Error('Missing current AI/admin release file '+required);
  for(const name of files.keys())if(/(?:^|\/)(?:project\.private\.config\.json|\.env(?:\..+)?|[^/]*dify[^/]*|[^/]*credentials?[^/]*\.(?:csv|json)|[^/]+\.pem)$/i.test(name)&&!name.endsWith('/server/.env.example'))throw new Error('Private/retired file packaged '+name);
  for(const page of ['Account','Knowledge','RobotProgram'])if(![...files.keys()].some(n=>n.includes('/web-dist/assets/'+page+'-')&&n.endsWith('.js')))throw new Error('Missing compiled current page '+page);
  const deps=JSON.parse(files.get(folder+'/server/package.json'));
@@ -186,9 +190,13 @@ if(files.has(folder+'/server/src/raw-staff-access.js')){
  const app=files.get(folder+'/server/src/app.js').toString('utf8')
  const guard=app.indexOf("app.use('/api', require('./raw-staff-access').enforceRawEmployeeAccess)")
  // The early authenticated JSON size parser is not the business router mount.
- const work=app.indexOf(retiredWork?"app.use('/api/raw-duties', require('./routes/raw-duties')":"app.use('/api/work',")
+ const work=app.indexOf(retiredWork?"app.use('/api/data-management',":"app.use('/api/work',")
  if(guard<0||work<0||guard>work)throw new Error('Raw employee guard must precede business routes')
- for(const required of ['server/src/staff-identity.js','miniprogram/services/auth.js','miniprogram/services/work-features.js','miniprogram/pages/users/users.js']){
+ const miniApp=JSON.parse(files.get(folder+'/miniprogram/app.json').toString('utf8'))
+ const miniEntryFiles=miniApp.pages.includes('pages/portal/portal')
+  ? ['miniprogram/services/work-features.js']
+  : ['miniprogram/pages/login/login.js','miniprogram/pages/home/home.js','miniprogram/pages/account/account.js']
+ for(const required of ['server/src/staff-identity.js','miniprogram/services/auth.js','miniprogram/pages/users/users.js',...miniEntryFiles]){
   if(!files.has(folder+'/'+required))throw new Error('Missing raw staff permission file '+required)
  }
  if(!files.get(folder+'/miniprogram/pages/users/users.js').toString('utf8').includes("name:'工段长'"))throw new Error('Missing raw-grain foreman position selector')
@@ -210,32 +218,17 @@ if(!retiredWork&&['V1.9.7','V1.9.8','V1.9.9','V1.9.10'].includes(releaseVersion)
 }
 for(const file of ['server.js','package.json','package-lock.json'])if(!files.has(folder+'/web-runtime/'+file))throw new Error('Missing web runtime '+file)
 if(!deployGuide.includes('web-dist/')||!deployGuide.includes('/opt/spare-parts/web/dist/')||!deployGuide.includes('test -f /opt/spare-parts/web/dist/index.html'))throw new Error('Deployment guide must name the web dist source, target, and preflight check')
-if(files.has(folder+'/server/src/raw-duties.js')){
- const miniServiceRoot=files.has(folder+'/miniprogram/packages/work/services/raw-duties.js')?'miniprogram/packages/work/services':'miniprogram/services'
- for(const required of ['server/src/routes/raw-duties.js','server/src/raw-duty-store.js','server/src/raw-duty-progress.js','server/src/raw-duty-export.js','server/sql/migration_raw_duties_20261015.sql',miniServiceRoot+'/raw-duties.js',miniServiceRoot+'/raw-duty-progress.js','miniprogram/packages/work/pages/home/home.js','miniprogram/packages/work/pages/detail/detail.js'])if(!files.has(folder+'/'+required))throw new Error('Missing raw duty release file '+required)
- if(miniServiceRoot==='miniprogram/packages/work/services'){
-  for(const name of ['raw-duties','raw-duty-progress','raw-duty-cadence-summary','raw-duty-week-table']){
-   if(!files.has(folder+'/'+miniServiceRoot+'/'+name+'.js'))throw new Error('Missing subpackage helper '+name)
-   if(files.has(folder+'/miniprogram/services/'+name+'.js'))throw new Error('Subpackage-only helper duplicated in main package '+name)
-  }
- }
- if(![...files.keys()].some(n=>/\/web-dist\/assets\/RawDuties-[^/]+\.js$/.test(n)))throw new Error('Missing compiled raw duty page')
- const app=files.get(folder+'/server/src/app.js').toString('utf8'),db=files.get(folder+'/server/src/db.js').toString('utf8')
- if(!app.includes("'/api/raw-duties'")||!db.includes('migration_raw_duties_20261015.sql'))throw new Error('Missing raw duty route/migration')
- const mini=JSON.parse(files.get(folder+'/miniprogram/app.json'))
- if(!(mini.subPackages||mini.subpackages||[]).some(p=>p.root==='packages/work'))throw new Error('Raw duty mini-program package not registered')
-}
 
 if(releaseVersion==='V1.9.10'){
- for(const required of ['server/src/routes/work-storage.js','server/src/work-storage.js','server/src/warehouse-areas.js','server/sql/migration_storage_audit_20261028.sql'])if(!files.has(folder+'/'+required))throw new Error('Missing combined release file '+required)
+ for(const required of ['server/src/routes/data-management.js','server/src/data-management.js','server/src/warehouse-areas.js'])if(!files.has(folder+'/'+required))throw new Error('Missing combined release file '+required)
  for(const page of ['WorkStorage']){
   const standalone=[...files.keys()].some(n=>n.includes('/web-dist/assets/'+page+'-')&&n.endsWith('.js'));
   // Storage now lives in Account and is statically bundled with that page.
-  const embedded=page==='WorkStorage'&&[...files].some(([name,bytes])=>/\/web-dist\/assets\/Account-[^/]+\.js$/.test(name)&&['资料管理','数据管理'].some(label=>bytes.toString('utf8').includes(label))&&bytes.toString('utf8').includes('一键清理'));
+  const embedded=page==='WorkStorage'&&[...files].some(([name,bytes])=>/\/web-dist\/assets\/Account-[^/]+\.js$/.test(name)&&['资料管理','数据管理'].some(label=>bytes.toString('utf8').includes(label))&&bytes.toString('utf8').includes('/data-management'));
   if(!standalone&&!embedded)throw new Error('Missing compiled '+page);
  }
  const app=files.get(folder+'/server/src/app.js').toString('utf8'),db=files.get(folder+'/server/src/db.js').toString('utf8')
- if(!app.includes("'/api/work-storage'")||!db.includes('migration_storage_audit_20261028.sql'))throw new Error('Work center routes/schema not mounted')
+ if(!app.includes("'/api/data-management'")||app.includes("'/api/raw-duties'"))throw new Error('Data management routes not updated')
  if((ledgerCatalog.supplements||[]).find(batch=>batch.version==='missing-five-20261009-v1')?.models.length!==5)throw new Error('Missing five supplemental models')
  if((ledgerCatalog.supplements||[]).find(batch=>batch.version==='pending-ledger-20261009-v1')?.models.length!==131)throw new Error('Missing pending ledger models')
  if(ledgerCatalog.supplements.find(batch=>batch.version==='pending-ledger-20261009-v1').bindByCode!==false)throw new Error('Per-code batch must preserve named bindings')

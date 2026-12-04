@@ -21,6 +21,35 @@ export const controlDesks = Object.freeze([
 ])
 export const controlRoomLayout = Object.freeze({ width: 13.6, depth: 17.2, centerZ: -2, rearZ: -10.6, screenZ: -10.35, airConditioners: [-1.8,-4.8] })
 
+export function controlRoomGeometryPoints(root) {
+  const points = []
+  root.updateMatrixWorld(true)
+  root.traverse(object => {
+    if (!object.isMesh) return
+    object.geometry.computeBoundingBox()
+    const bounds = object.geometry.boundingBox
+    for (const x of [bounds.min.x, bounds.max.x]) for (const y of [bounds.min.y, bounds.max.y]) for (const z of [bounds.min.z, bounds.max.z]) {
+      points.push(new THREE.Vector3(x, y, z).applyMatrix4(object.matrixWorld))
+    }
+  })
+  return points
+}
+
+export function centerDesktopControlRoom(camera, points, width, height) {
+  const edgeSpace = 48
+  if (width <= edgeSpace || height <= edgeSpace) return
+  const bounds = new THREE.Box2()
+  const projected = new THREE.Vector3()
+  camera.updateMatrixWorld()
+  for (const point of points) bounds.expandByPoint(projected.copy(point).project(camera))
+  const size = bounds.getSize(new THREE.Vector2())
+  const center = bounds.getCenter(new THREE.Vector2())
+  const zoom = Math.min((width - edgeSpace) / (width * size.x / 2), (height - edgeSpace) / (height * size.y / 2))
+  camera.zoom = zoom
+  // Offset the optical center in canvas pixels while leaving the orbit target in the room.
+  camera.setViewOffset(width, height, center.x * zoom * width / 2, -center.y * zoom * height / 2, width, height)
+}
+
 export function layoutControlLabels(input, {width,height,size=36,gap=4}) {
   const output={},placed=[],margin=size/2+3,spacing=size+gap
   for(const [id,point] of Object.entries(input).sort((a,b)=>a[1].y-b[1].y||a[1].x-b[1].x)) {

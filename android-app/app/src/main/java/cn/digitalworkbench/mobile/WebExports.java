@@ -36,7 +36,7 @@ final class WebExports {
     private boolean current(String expected) { return busy && !closed && expected != null && expected.equals(job); }
     void prepare() {
         if (!trusted()) return;
-        web.evaluateJavascript("(()=>{if(window.__wbExportReady)return;window.__wbExportReady=true;const revoke=URL.revokeObjectURL.bind(URL);URL.revokeObjectURL=u=>setTimeout(()=>revoke(u),60000);document.addEventListener('click',e=>{const a=e.target.closest?.('a[download]');if(a)window.__wbExportName=a.download},true)})()", null);
+        web.evaluateJavascript("(()=>{if(window.__wbExportReady)return;window.__wbExportReady=true;const create=URL.createObjectURL.bind(URL),revoke=URL.revokeObjectURL.bind(URL),blobs=window.__workbenchExportBlobs=window.__workbenchExportBlobs||new Map();URL.createObjectURL=b=>{const u=create(b);if(b instanceof Blob)blobs.set(u,b);return u};URL.revokeObjectURL=u=>setTimeout(()=>{blobs.delete(u);revoke(u)},60000);window.addEventListener('auth-changed',()=>blobs.clear());document.addEventListener('click',e=>{const a=e.target.closest?.('a[download]');if(a)window.__wbExportName=a.download},true)})()", null);
     }
     void download(String url, String disposition, String type) {
         if (!trusted() || busy) { toast("请等待当前文件保存完成"); return; }
@@ -47,7 +47,7 @@ final class WebExports {
         progress = new ProgressDialog(activity); progress.setTitle("准备导出文件"); progress.setMessage("请稍候，文件准备好后可选择保存位置"); progress.setCanceledOnTouchOutside(false); progress.setOnCancelListener(d -> { if (current(expected)) fail(null); }); progress.show();
         String script = "(()=>{const key=" + JSONObject.quote(expected) + ";window.__wbExports=window.__wbExports||{};const s=window.__wbExports[key]={ready:false};(async()=>{try{const u=" + JSONObject.quote(url)
             + ";const h={};if(!u.startsWith('blob:')&&new URL(u).pathname.startsWith('/api/')){const t=localStorage.getItem('spare_parts_auth_token');if(t)h.Authorization='Bearer '+t}"
-            + "const r=await fetch(u,{credentials:'same-origin',headers:h,redirect:'error'});if(!r.ok)throw Error();const b=await r.blob();if(b.size>" + MAX + ")throw Error('large');"
+            + "let b=u.startsWith('blob:')?window.__workbenchExportBlobs?.get(u):null;if(!(b instanceof Blob)){const r=await fetch(u,{credentials:'same-origin',headers:h,redirect:'error'});if(!r.ok)throw Error();b=await r.blob()}if(b.size>" + MAX + ")throw Error('large');"
             + "s.size=b.size;s.name=window.__wbExportName||'导出文件';s.mime=b.type||'application/octet-stream';s.blob=b;s.count=Math.ceil(b.size/24576);s.ready=true}catch(e){s.error=e.message==='large'?'文件超过500MB，请分批导出':'文件准备失败，请重新导出'}})()})()";
         web.evaluateJavascript(script, ignored -> poll(expected, 0));
     }

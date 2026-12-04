@@ -5,24 +5,60 @@ import vm from 'node:vm'
 import * as helpers from '../src/utils/fire-inspection.mjs'
 
 const source=fs.readFileSync(new URL('../src/utils/fire-inspection-controller.mjs',import.meta.url),'utf8')
-function subject({photo=async()=>({id:31,url:'/api/fire-inspection/photos/31'}),record=async()=>({id:1}),confirm=async()=>{},discard=async()=>({discarded:true}),getPoint,recognize=async()=>({status:'needs_review',message:'编码不清楚'}),getPoints,getIssues=async()=>({items:[],total:0}),getUser=()=>({id:12,role:'viewer',username:'tester'}),execution=true,bootstrapData}={}){
+function subject({photo=async()=>({id:31,url:'/api/fire-inspection/photos/31'}),record=async()=>({id:1}),confirm=async()=>{},discard=async()=>({discarded:true}),getPoint,recognize=async()=>({status:'needs_review',message:'编码不清楚'}),getPoints,getPhotoBlob=async()=>new Blob(['image']),getIssues=async()=>({items:[],total:0}),getRecords=async()=>({items:[],total:0}),getUser=()=>({id:12,role:'viewer',username:'tester'}),execution=true,installedApp=execution,bootstrapData,getIssueExport=async()=>new Blob(['workbook'])}={}){
   const calls=[],storage=new Map(),events=new Map();let leave,mount,unmount
   const point={id:4,areaId:2,status:'pending',assets:[{id:7,name:'灭火器',type:'extinguisher',quantity:2,status:'active'}]}
   const context=vm.createContext({
     ...helpers,ref:value=>({value}),reactive:value=>value,computed:fn=>({get value(){return fn()}}),watch(){},onMounted:fn=>mount=fn,onBeforeUnmount:fn=>unmount=fn,onBeforeRouteLeave:fn=>leave=fn,
-    useRoute:()=>({path:'/fire-inspection',query:{}}),useRouter:()=>({replace(){}}),getUser,
+    useRoute:()=>({path:'/fire-inspection',query:{}}),useRouter:()=>({replace(){}}),getUser,getToken:()=> 'fixture-token',
+    isInstalledRecordApp:()=>installedApp,maintenanceDay:()=>({from:'2026-11-28'}),downloadRecordWorkbook:(_blob,name)=>calls.push({download:name}),clearTimeout,
     navigator:{userAgent:'DigitalWorkbenchAndroid/1.9.10-android.7'},window:{location:{origin:'https://czsdsg.cn'},addEventListener:(name,fn)=>events.set(name,fn),removeEventListener:name=>events.delete(name)},
     localStorage:{getItem:key=>storage.get(key),setItem:(key,value)=>storage.set(key,value),removeItem:key=>storage.delete(key)},
-    URL:{createObjectURL:()=>`blob:photo`,revokeObjectURL(){}},Blob,Set,Map,Intl,setTimeout,setInterval:()=>1,clearInterval(){},document:{visibilityState:"visible",addEventListener(){},removeEventListener(){}},QRCode:{},
+    URL:{createObjectURL:()=>`blob:photo`,revokeObjectURL:url=>calls.push({revoked:url})},Blob,AbortController,Set,Map,Intl,setTimeout,setInterval:()=>1,clearInterval(){},document:{visibilityState:"visible",addEventListener(){},removeEventListener(){}},QRCode:{},
     ElMessage:{success:message=>calls.push({success:message}),error:message=>calls.push({error:message})},ElMessageBox:{confirm},
-    fireApi:{issues:async query=>{calls.push({issues:query});return getIssues(query)},bootstrap:async()=>bootstrapData?bootstrapData():({areas:[{id:2,name:'测试区域'}],cycles:[{id:3,status:'open',inspectionMonth:'2026-10'}],selectedCycleId:3,permissions:{canRead:true,canManage:false,areaIds:[2]},photoRecognition:{enabled:true,periodMonth:'2026-10'}}),photo:async(...args)=>{calls.push({photo:args});return photo(...args)},photoBlob:async()=>new Blob(['image']),record:async(...args)=>{calls.push({record:args});return record(...args)},discardPhoto:async id=>{calls.push({discard:id});return discard(id)},recognize:async(...args)=>{calls.push({recognize:args});return recognize(...args)},dashboard:async()=>({cycle:{id:3},overall:{totalAssets:2,checkedAssets:1,pendingAssets:1,progress:50},areas:[]}),points:async()=>getPoints?getPoints():({items:[point],stats:{total:1}}),point:async(...args)=>{calls.push({point:args});return getPoint?getPoint(...args):{point:{...point,status:'checked'},assets:point.assets,records:[],issues:[],draftPhotos:[]}}}
+    fireApi:{issues:async query=>{calls.push({issues:query});return getIssues(query)},bootstrap:async()=>bootstrapData?bootstrapData():({areas:[{id:2,name:'测试区域'}],cycles:[{id:3,status:'open',inspectionMonth:'2026-10'}],selectedCycleId:3,permissions:{canRead:true,canManage:false,areaIds:[2]},photoRecognition:{enabled:true,periodMonth:'2026-10'}}),photo:async(...args)=>{calls.push({photo:args});return photo(...args)},photoBlob:async(...args)=>{calls.push({photoBlob:args});return getPhotoBlob(...args)},record:async(...args)=>{calls.push({record:args});return record(...args)},discardPhoto:async id=>{calls.push({discard:id});return discard(id)},recognize:async(...args)=>{calls.push({recognize:args});return recognize(...args)},dashboard:async()=>({cycle:{id:3},overall:{totalAssets:2,checkedAssets:1,pendingAssets:1,progress:50},areas:[]}),points:async()=>getPoints?getPoints():({items:[point],stats:{total:1}}),point:async(...args)=>{calls.push({point:args});return getPoint?getPoint(...args):{point:{...point,status:'checked'},assets:point.assets,records:[],issues:[],draftPhotos:[]}}}
   })
+  context.fireApi.records=query=>{calls.push({records:query});return getRecords(query)}
+  context.fireApi.exportIssues=(filters,options)=>{calls.push({exportIssues:filters});return getIssueExport(options)}
   const script=source.replace(/^import .+$/gm,'').replace('export function useFireInspection','function useFireInspection')
   vm.runInContext(script+'\nthis.subjectState=useFireInspection({value:'+String(execution)+'});',context)
   const s=context.subjectState;s.permissions.value={canRead:true,canManage:false,areaIds:[2]};s.cycles.value=[{id:3,status:'open'}];s.query.cycleId=3;s.activePointId.value=4;s.detailVisible.value=true;s.detail.value={point,assets:point.assets,draftPhotos:[],records:[],issues:[]};s.photoRecognition.value={enabled:true,periodMonth:'2026-10'}
 
   return {s,calls,leave:()=>leave(),storage,mount:()=>mount(),unmount:()=>unmount(),events}
 }
+
+test('desktop rectification export shares issue filters without adding month or pagination',async()=>{
+ const page=subject({execution:false});
+ Object.assign(page.s.query,{cycleId:3,sectionName:'输送工段'});
+ Object.assign(page.s.issueQuery,{areaId:2,status:'pending',q:'压力',page:8,pageSize:30});
+ await page.s.changeWebTab('issues');
+ await page.s.exportIssues();
+ const list=page.calls.find(call=>call.issues).issues;
+ const {page:_,pageSize,...filters}=list;
+ assert.equal(pageSize,30);
+ assert.deepEqual({...page.calls.find(call=>call.exportIssues).exportIssues},filters);
+ assert.equal(filters.cycleId,undefined);
+ assert.equal(page.calls.find(call=>call.download).download,'消防异常整改记录-2026-11-28.xlsx');
+ assert.equal(page.s.exportPhase.value,'download');
+ page.unmount();
+});
+
+test('leaving the rectification tab aborts its export; App keeps its existing inspection export',async()=>{
+ let finish,signal;
+ const page=subject({execution:false,getIssueExport:options=>{signal=options.signal;return new Promise(resolve=>finish=resolve)}});
+ await page.s.changeWebTab('issues');
+ const exporting=page.s.exportIssues();
+ assert.equal(page.s.exportPhase.value,'generating');
+ await page.s.changeWebTab('park');
+ assert.equal(signal.aborted,true);
+ finish(new Blob(['workbook']));
+ await exporting;
+ assert.equal(page.calls.some(call=>call.download),false);
+ assert.equal(page.s.exportPhase.value,'');
+ const app=subject();
+ await app.s.exportIssues();
+ assert.equal(app.calls.some(call=>call.exportIssues),false);
+});
 
 
 
@@ -49,6 +85,123 @@ test('a reusable asset QR resolves its own latest open cycle instead of borrowin
   await selected.s.openPoint(4,undefined,7)
   assert.equal(selected.calls.find(c=>c.point).point[1],3,'an explicit period must stay explicit')
   assert.equal(selected.s.query.cycleId,3)
+})
+
+test('desktop background refresh retains submitted filters, pagination and last results on failure',async()=>{
+  let failing=false,result='initial'
+  const page=subject({execution:false,getIssues:async()=>{
+    if(failing)throw Error('background failure')
+    return {items:[{id:result}],total:90}
+  }})
+  const f=page.s
+  f.detailVisible.value=false
+  await page.mount()
+  Object.assign(f.issueQuery,{page:3,q:'submitted'})
+  await f.changeWebTab('issues')
+  const issueCalls=()=>page.calls.filter(call=>call.issues)
+  const originalCall=issueCalls().at(-1).issues
+  assert.equal(f.issueRows.value[0].id,'initial')
+  f.issueQuery.q='unsubmitted'
+  await f.refreshDesktop(()=>true)
+  assert.equal(issueCalls().length,1)
+  f.issueQuery.q='submitted'
+  await f.refreshDesktop(()=>false)
+  assert.equal(issueCalls().length,1)
+  failing=true
+  await f.refreshDesktop(()=>true)
+  assert.equal(f.issueRows.value[0].id,'initial')
+  assert.equal(f.issuesError.value,'')
+  failing=false;result='updated'
+  await f.refreshDesktop(()=>true)
+  assert.deepEqual(issueCalls().at(-1).issues,originalCall)
+  assert.equal(f.issueQuery.page,3)
+  assert.equal(f.issueRows.value[0].id,'updated')
+  await f.changeWebTab('park')
+  await f.refreshDesktop(()=>true)
+  assert.equal(issueCalls().length,3)
+})
+
+test('desktop background response is ignored when details open before it returns',async()=>{
+  let resolvePending
+  const page=subject({execution:false,getIssues:async()=>{
+    if(!resolvePending)return {items:[{id:'initial'}],total:1}
+    return resolvePending.promise
+  }})
+  const f=page.s
+  f.detailVisible.value=false
+  await page.mount()
+  await f.changeWebTab('issues')
+  resolvePending=Promise.withResolvers()
+  const refresh=f.refreshDesktop(()=>true)
+  assert.equal(f.issuesLoading.value,false)
+  f.detailVisible.value=true
+  resolvePending.resolve({items:[{id:'late'}],total:1})
+  await refresh
+  assert.equal(f.issueRows.value[0].id,'initial')
+})
+
+test('desktop records and issues quietly return to the last valid page when their totals shrink',async()=>{
+  for (const [tab,load,query,rows,total,loading] of [
+    ['records','getRecords','recordQuery','recordRows','recordTotal','recordsLoading'],
+    ['issues','getIssues','issueQuery','issueRows','issueTotal','issuesLoading'],
+  ]) {
+    let shrunk=false
+    const page=subject({execution:false,[load]:async ({page})=>shrunk
+      ? {items:page===1?[{id:'last valid'}]:[],total:30}
+      : {items:[{id:'initial'}],total:90}})
+    const f=page.s
+    f.detailVisible.value=false
+    await page.mount()
+    Object.assign(f[query],{page:3,areaId:2,q:'已提交'})
+    f.recordDates.value=['2026-10-01','2026-10-28']
+    await f.changeWebTab(tab)
+    shrunk=true
+    await f.refreshDesktop(()=>true)
+    const requested=page.calls.filter(call=>call[tab]).map(call=>call[tab])
+    assert.deepEqual(requested.map(params=>params.page),[3,3,1])
+    assert.deepEqual({...requested[2]},{...requested[1],page:1})
+    assert.equal(f[query].page,1)
+    assert.equal(f[total].value,30)
+    assert.equal(f[rows].value[0].id,'last valid')
+    assert.equal(f[loading].value,false)
+    await f.refreshDesktop(()=>true)
+    assert.equal(page.calls.filter(call=>call[tab]).at(-1)[tab].page,1)
+    assert.equal(page.calls.filter(call=>call[tab]).length,4)
+  }
+})
+
+test('desktop fallback rejects an unsubmitted date change and never follows a second shrinking page',async()=>{
+  let refresh=false
+  const pending=Promise.withResolvers(),started=Promise.withResolvers()
+  const page=subject({execution:false,getRecords:async ({page})=>{
+    if(!refresh)return {items:[{id:'initial'}],total:90}
+    if(page===3)return {items:[],total:31}
+    started.resolve()
+    return pending.promise
+  },getIssues:async ({page})=>refresh?{items:[],total:page===3?31:30}:{items:[{id:'initial'}],total:90}})
+  const f=page.s
+  f.detailVisible.value=false
+  await page.mount()
+  f.recordQuery.page=3
+  f.recordDates.value=['2026-10-01','2026-10-28']
+  await f.changeWebTab('records')
+  refresh=true
+  const inFlight=f.refreshDesktop(()=>true)
+  await started.promise
+  f.recordDates.value=['2026-10-15','2026-10-28']
+  pending.resolve({items:[{id:'old date'}],total:31})
+  await inFlight
+  assert.equal(f.recordQuery.page,3)
+  assert.equal(f.recordRows.value[0].id,'initial')
+
+  refresh=false
+  f.issueQuery.page=3
+  await f.changeWebTab('issues')
+  refresh=true
+  await f.refreshDesktop(()=>true)
+  assert.deepEqual(page.calls.filter(call=>call.issues).map(call=>call.issues.page),[3,3,2])
+  assert.equal(f.issueQuery.page,3)
+  assert.equal(f.issueRows.value[0].id,'initial')
 })
 
 test('a retired item QR retains its real target and history without inventing a current work order',async()=>{
@@ -161,21 +314,79 @@ test('desktop users cannot perform automatic or manual field inspection',async()
   assert.equal(app.calls.filter(c=>c.record).length,0)
 })
 
-test('web and App issue views retain unclosed earlier-cycle issues when a new inspection cycle is selected',async()=>{
-  const issues=[{id:71,cycleId:1,areaId:2,status:'open'},{id:72,cycleId:3,areaId:2,status:'resolved'},{id:73,cycleId:1,areaId:2,status:'closed'}]
-  for(const execution of [false,true]){
-    const app=subject({execution,getIssues:async query=>{const items=issues.filter(i=>(!query.cycleId||i.cycleId===query.cycleId)&&(!query.areaId||i.areaId===query.areaId)&&(query.status==='all'||i.status!=='closed'));return{items,total:items.length}}})
-    app.s.query.cycleId=3;app.s.issueQuery.areaId=2
-    if(execution)await app.s.setStatus('abnormal');else await app.s.changeWebTab('issues')
-    const request=app.calls.find(c=>c.issues).issues
-    assert.equal(Object.hasOwn(request,'cycleId'),false,'the selected current inspection cycle must not hide earlier unresolved issues')
-    assert.equal(request.areaId,2)
-    assert.equal(request.status,execution?'all':'pending')
-    assert.deepEqual(Array.from(app.s.issueRows.value,i=>i.id),execution?[71,72,73]:[71,72])
-    assert.equal(app.s.issueTotal.value,execution?3:2)
-    app.s.issueQuery.status='all';await app.s.loadIssues(true)
-    assert.deepEqual(Array.from(app.s.issueRows.value,i=>i.id),[71,72,73],'closed historical issues remain available through the explicit all-status filter')
+const monthIssues = [
+  { id: 71, cycleId: 1, areaId: 2, status: 'open' },
+  { id: 72, cycleId: 3, areaId: 2, status: 'resolved' },
+  { id: 73, cycleId: 1, areaId: 2, status: 'closed' },
+  { id: 74, cycleId: 3, areaId: 2, status: 'closed' }
+]
+async function getMonthIssues(query) {
+  const items = monthIssues.filter(issue => (!query.cycleId || issue.cycleId === query.cycleId) &&
+    (!query.areaId || issue.areaId === query.areaId) && (query.status === 'all' || issue.status !== 'closed'))
+  return { items, total: items.length }
+}
+
+test('installed App fetches and counts current-cycle issues, while desktop and mobile web retain history', async () => {
+  for (const [execution, installedApp, expected] of [[true, true, [72, 74]], [false, false, [71, 72]], [true, false, [71, 72, 73, 74]]]) {
+    const app = subject({ execution, installedApp, getIssues: getMonthIssues })
+    app.s.issueQuery.areaId = 2
+    if (execution) await app.s.setStatus('abnormal')
+    else await app.s.changeWebTab('issues')
+    const request = app.calls.find(call => call.issues).issues
+    assert.equal(request.cycleId, installedApp ? 3 : undefined)
+    assert.equal(request.areaId, 2)
+    assert.equal(request.status, execution ? 'all' : 'pending')
+    assert.deepEqual(Array.from(app.s.issueRows.value, issue => issue.id), expected)
+    assert.equal(app.s.issueTotal.value, expected.length)
+    if (!execution) {
+      app.s.issueQuery.status = 'all'
+      await app.s.loadIssues(true)
+      assert.deepEqual(Array.from(app.s.issueRows.value, issue => issue.id), [71, 72, 73, 74])
+    }
   }
+})
+
+test('point detail and its photo loads use only the current cycle in the App', async () => {
+  const asset = { id: 7, inspectionStatus: 'checked' }
+  const photo = id => ({ id, url: `/api/fire-inspection/photos/${id}` })
+  const records = [savedRecord({ id: 81, cycleId: 1, photos: [photo(801)] }), savedRecord({ photos: [photo(901)] })]
+  const issues = monthIssues.map(issue => ({ ...issue, photos: [photo(issue.id)] }))
+  const getPoint = async () => ({ point: { id: 4, areaId: 2 }, targetAsset: asset, assets: [asset], records, issues })
+  for (const installedApp of [true, false]) {
+    const app = subject({ execution: installedApp, installedApp, getPoint })
+    await app.s.openPoint(4, 'history', 7)
+    assert.deepEqual(Array.from(app.s.visibleRecords.value, record => record.id), installedApp ? [91] : [81, 91])
+    assert.deepEqual(app.calls.filter(call => call.photoBlob).map(call => call.photoBlob[0]),
+      (installedApp ? [901] : [801, 901]).map(id => photo(id).url))
+    app.calls.length = 0
+    await app.s.openPoint(4, 'issues', 7)
+    assert.deepEqual(Array.from(app.s.detail.value.issues, issue => issue.id), installedApp ? [72, 74] : [71, 72, 73, 74])
+    assert.deepEqual(app.calls.filter(call => call.photoBlob).map(call => call.photoBlob[0]),
+      (installedApp ? [72, 74] : [71, 72, 73, 74]).map(id => photo(id).url))
+  }
+})
+
+test('App month rollover resets issue pagination and discards an in-flight response for the previous month', async () => {
+  let finishPrevious
+  const app = subject({
+    bootstrapData: () => ({ selectedCycleId: 4, cycles: [{ id: 4, inspectionMonth: '2026-11' }], photoRecognition: { periodMonth: '2026-11' } }),
+    getIssues: query => query.cycleId === 3 ? new Promise(resolve => { finishPrevious = resolve }) : getMonthIssues(query)
+  })
+  app.s.query.cycleId = ''
+  await app.s.loadIssues()
+  assert.equal(app.calls.some(call => call.issues), false)
+  app.s.query.cycleId = 3
+  app.s.issueQuery.page = 3
+  const previous = app.s.loadIssues()
+  await app.s.reload()
+  finishPrevious({ items: [monthIssues[1]], total: 65 })
+  await previous
+  const request = app.calls.filter(call => call.issues).at(-1).issues
+  assert.equal(request.cycleId, 4)
+  assert.equal(request.page, 1)
+  assert.equal(app.s.issueTotal.value, 0)
+  assert.equal(app.s.issueRows.value.length, 0)
+  assert.equal(app.s.detailVisible.value, false)
 })
 
 test('a confirmed saved record marks only its own device complete when list refresh fails',async()=>{
@@ -290,3 +501,72 @@ test('general photography automatically matches a confident unique code without 
  const app=subject({recognize:async()=>({status:'awaiting_confirmation',confirmationToken:'auto-ticket',recognition:{deviceCode:'005',evidence:{codeConfidence:.99},checks:[]},candidates:[{assetId:7,deviceCode:'005',location:'东门'},{assetId:8,deviceCode:'006',location:'西门'}]})});
  await app.s.chooseRecognition(cameraEvent());assert.equal(app.s.recognitionDraft.assetId,7);assert.equal(app.s.recognitionDraft.location,'东门');assert.equal(app.s.recognitionChoosingAsset.value,false);
 });
+
+const tick=()=>new Promise(resolve=>setImmediate(resolve))
+test('slow history photos do not block device details and closing aborts queued photos',async()=>{
+ const pending=[];const asset={id:7,inspectionStatus:'checked'}
+ const app=subject({getPoint:async()=>({point:{id:4},assets:[asset],targetAsset:asset,records:[savedRecord({photos:Array.from({length:9},(_,i)=>({id:i+1,url:'/api/fire-inspection/photos/'+(i+1)}))})],issues:[]}),getPhotoBlob:(_url,options)=>new Promise(resolve=>pending.push({resolve,options}))})
+ const opening=app.s.openPoint(4,'history',7);await tick()
+ assert.equal(app.s.detailLoading.value,false,'the JSON detail is ready even while photos stall')
+ assert.equal(app.s.detail.value.targetAsset.id,7)
+ assert.equal(pending.length,4,'photo downloads remain bounded')
+ app.s.detailVisible.value=false;app.s.detailClosed()
+ assert.ok(pending.every(p=>p.options.signal.aborted))
+ for(const p of pending)p.resolve(new Blob(['late image']))
+ await opening;await tick()
+ assert.equal(app.calls.filter(c=>c.photoBlob).length,4,'closing prevents the rest of the queue from starting')
+ assert.deepEqual(Object.keys(app.s.photoUrls.value),[],'late photos cannot refill a closed detail')
+})
+
+test('browsing another device releases previous photo URLs and photo errors cannot leak to it',async()=>{
+ let reject;const app=subject({getPhotoBlob:url=>url.endsWith('/2')?new Promise((_r,j)=>reject=j):Promise.resolve(new Blob(['image']))})
+ await app.s.loadPhoto({id:1,url:'/api/fire-inspection/photos/1'})
+ const old=app.s.loadPhoto({id:2,url:'/api/fire-inspection/photos/2'})
+ await app.s.openPoint(9)
+ assert.equal(app.calls.filter(c=>c.revoked).length,1)
+ assert.deepEqual(Object.keys(app.s.photoUrls.value),[])
+ reject(Error('old device failed'));await old
+ assert.equal(app.s.detailError.value,'')
+})
+
+test('closing a stalled detail aborts its request and ignores a late response',async()=>{
+ let finish,signal;const app=subject({getPoint:(_id,_cycle,_asset,options)=>{signal=options.signal;return new Promise(resolve=>finish=resolve)}})
+ const opening=app.s.openPoint(9);await tick()
+ assert.equal(app.s.detailLoading.value,true)
+ let closed=false;await app.s.closeDetail(()=>{closed=true;app.s.detailVisible.value=false})
+ assert.equal(closed,true)
+ app.s.detailClosed();assert.equal(signal.aborted,true)
+ finish({point:{id:9},assets:[],records:[]});await opening
+ assert.equal(app.s.detail.value,null)
+ assert.equal(app.s.detailLoading.value,false)
+})
+
+test('recognition can stop waiting, retain its photo and request ID, and ignore a late response',async()=>{
+ let finish;const app=subject({recognize:()=>new Promise(resolve=>finish=resolve)})
+ const request=app.s.chooseRecognition(cameraEvent(),4,7);await tick()
+ const first=app.calls.find(c=>c.recognize).recognize
+ assert.equal(app.s.recognitionBusy.value,true)
+ assert.equal(app.s.cancelRecognition(),true)
+ assert.equal(first[2].signal.aborted,true)
+ assert.equal(app.s.recognitionBusy.value,false)
+ assert.equal(app.s.recognitionFile.value.name,'本月检查卡.jpg')
+ finish({status:'awaiting_confirmation',confirmationToken:'late',candidates:[]});await request
+ assert.equal(app.s.recognitionResponse.value,null)
+ const retry=app.s.recognizePhoto();await tick()
+ assert.equal(app.calls.filter(c=>c.recognize).at(-1).recognize[1].requestId,first[1].requestId)
+ app.s.cancelRecognition();finish({status:'needs_review'});await retry
+})
+
+test('saving cannot be cancelled but confirmed completion unlocks before the progress refresh',async()=>{
+ let finishSave,finishPoints;const app=subject({recognize:async(_file,data)=>data.confirmationToken?new Promise(resolve=>finishSave=resolve):({status:'awaiting_confirmation',confirmationToken:'ticket',recognition:{deviceCode:'005',checks:[]},candidates:[{assetId:7,deviceCode:'005',location:'东门'}]}),getPoints:()=>new Promise(resolve=>finishPoints=resolve)})
+ app.s.detailVisible.value=false
+ await app.s.chooseRecognition(cameraEvent(),4,7)
+ const saving=app.s.confirmRecognition();await tick()
+ assert.equal(app.s.recognitionSaving.value,true)
+ assert.equal(app.s.cancelRecognition(),false)
+ finishSave({status:'completed',pointId:4,assetId:7,record:savedRecord()});await tick()
+ assert.equal(app.s.recognitionBusy.value,false,'saved records must not keep navigation locked by a slow refresh')
+ assert.equal(app.s.recognitionSaving.value,false)
+ assert.equal(await app.s.confirmLeaving(),true)
+ finishPoints({items:[]});await saving
+})

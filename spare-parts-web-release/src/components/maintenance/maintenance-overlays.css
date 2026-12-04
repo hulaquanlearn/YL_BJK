@@ -1,0 +1,39 @@
+.mr-overlay-panel{
+ --mr-overlay-gutter:20px;--mr-overlay-radius:17px;--mr-overlay-line:#edf0f3;--mr-overlay-ink:#263448;
+ --el-color-primary:#aa263d;--el-color-primary-light-3:#bd6172;--el-color-primary-dark-2:#8d2034;
+ color:var(--mr-overlay-ink);
+}
+.el-dialog.mr-overlay-panel{padding:0!important;border-radius:var(--mr-overlay-radius)!important;overflow:hidden}
+.el-dialog.mr-overlay-panel.is-align-center{
+ display:flex;flex-direction:column;margin:auto!important;max-height:calc(100dvh - 28px)
+}
+.el-drawer.mr-overlay-panel,body .el-dialog.mr-overlay-panel.mr-reference-mobile{
+ border-radius:var(--mr-overlay-radius) var(--mr-overlay-radius) 0 0!important;
+}
+.el-dialog.mr-overlay-panel .el-dialog__header{
+ margin:0;padding:8px 56px 8px var(--mr-overlay-gutter)!important;border:0;flex:none;
+ min-height:44px;display:flex;align-items:center;
+}
+.el-dialog.mr-overlay-panel .el-dialog__headerbtn{top:8px;right:6px;width:44px;height:44px;font-size:18px}
+.el-dialog.mr-overlay-panel .el-dialog__title,.el-drawer.mr-overlay-panel .el-drawer__title{
+ color:var(--mr-overlay-ink);font-size:18px!important;font-weight:650;line-height:1.35
+}
+.el-dialog.mr-overlay-panel.is-align-center .el-dialog__body{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain}
+.el-dialog.mr-overlay-panel .el-dialog__footer,.el-drawer.mr-overlay-panel .el-drawer__footer,.mr-overlay-panel .mr-reference-footer{
+ flex:none;border-top:1px solid var(--mr-overlay-line);background:#fff;
+ padding:9px var(--mr-overlay-gutter) max(9px,env(safe-area-inset-bottom))!important;
+}
+.el-drawer.mr-overlay-panel .el-drawer__header{
+ color:var(--mr-overlay-ink);margin:0;padding:8px 6px 8px var(--mr-overlay-gutter);border:0;
+}
+.el-drawer.mr-overlay-panel .el-drawer__close-btn{width:44px;height:44px;padding:0;font-size:18px}
+.el-dialog.mr-overlay-panel.mr-padded-overlay .el-dialog__body{padding:0 var(--mr-overlay-gutter) var(--mr-overlay-gutter)!important}
+.mr-overlay-panel .el-button:not(.is-text):not(.is-link){border-radius:8px}
+.mr-overlay-panel .el-button--primary:not(.is-plain){
+ --el-button-bg-color:var(--el-color-primary);--el-button-border-color:var(--el-color-primary);
+}
+.el-message-box.mr-overlay-panel{border-radius:var(--mr-overlay-radius);color:var(--mr-overlay-ink)}
+@media(max-width:760px){
+ .mr-overlay-panel{--mr-overlay-gutter:16px}
+ .mr-overlay-panel .el-dialog__footer .el-button,.mr-overlay-panel .el-drawer__footer .el-button{min-height:44px}
+}

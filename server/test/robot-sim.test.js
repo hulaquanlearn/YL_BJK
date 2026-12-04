@@ -403,7 +403,7 @@ test('仿真接口与查看备份同权限、无AI调用、状态不落库',asyn
   const root=await fs.mkdtemp(path.join(os.tmpdir(),'robot-sim-test-'));t.after(()=>fs.rm(root,{recursive:true,force:true}));
   const library=createLibrary(root),saved=await library.upload(await zipFiles({'Backup/RAPID/TASK1/PROGMOD/Main.mod':program,'Backup/SYSPAR/EIO.cfg':config}),'仿真示例.zip');
   let aiCalls=0;
-  const app=express();app.use((req,_res,next)=>{if(req.get('Authorization')==='viewer')req.user={id:2,role:'viewer'};next()});
+  const app=express();app.use((req,_res,next)=>{if(req.get('Authorization')==='viewer')req.user={id:2,role:'viewer',staffWorkshopCode:'brewing'};next()});
   app.use('/api/robot-program',require('../src/routes/robot-program').createRouter({library,config:{enabled:false},analyzeImpl:async()=>{aiCalls++;throw new Error('不应调用AI')}}));
   app.use((error,_req,res,_next)=>res.status(error.status||500).json({msg:error.message}));
   const server=app.listen(0,'127.0.0.1');await new Promise(resolve=>server.once('listening',resolve));t.after(()=>server.close());

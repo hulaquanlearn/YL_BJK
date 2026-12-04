@@ -41,15 +41,19 @@ async function tableExists(tableName) {
 async function ensureSchema() {
   const conn = await pool.getConnection();
   try {
-    const rawDutySql = require('fs').readFileSync(require('path').join(__dirname, '../sql/migration_raw_duties_20261015.sql'), 'utf8');
-    for (const statement of rawDutySql.split(';').map(s => s.trim()).filter(Boolean)) await conn.query(statement);
-    if (!(await columnExists('raw_duty_reports', 'cadence_json'))) await conn.query('ALTER TABLE raw_duty_reports ADD COLUMN cadence_json JSON DEFAULT NULL AFTER checks_json');
+    await require('./session-schema').ensureSessionSchema(conn);
+    await require('./maintenance-records-schema').ensureMaintenanceSchema(conn);
+    await require('./professional-inspection-schema').ensureProfessionalInspectionSchema(conn);
+    await require('./maintenance-inspection-deletion').ensureWorkRecordDeletionSchema(conn);
     await require('./username-schema').ensureUsernameCase(conn);
     if (!(await columnExists('app_users', 'staff_workshop_code'))) {
       await conn.query('ALTER TABLE app_users ADD COLUMN staff_workshop_code VARCHAR(30) NULL AFTER role');
     }
     if (!(await columnExists('app_users', 'staff_position'))) {
       await conn.query('ALTER TABLE app_users ADD COLUMN staff_position VARCHAR(30) NULL AFTER staff_workshop_code');
+    }
+    if (!(await columnExists('app_users', 'inquiry_unlimited'))) {
+      await conn.query('ALTER TABLE app_users ADD COLUMN inquiry_unlimited TINYINT(1) NOT NULL DEFAULT 0');
     }
     await conn.query(`CREATE TABLE IF NOT EXISTS workshops (
       code VARCHAR(30) NOT NULL,
@@ -216,34 +220,10 @@ async function ensureSchema() {
     if (await tableExists('parts') && !(await columnExists('parts', 'model_scale'))) {
       await conn.query(`ALTER TABLE parts ADD COLUMN model_scale DOUBLE DEFAULT 1 AFTER model_url`);
     }
-    await conn.query(`CREATE TABLE IF NOT EXISTS part_category_models (
-      id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-      name VARCHAR(80) NOT NULL,
-      keywords VARCHAR(500) DEFAULT NULL,
-      description VARCHAR(500) DEFAULT NULL,
-      model_url VARCHAR(500) NOT NULL,
-      model_scale DOUBLE NOT NULL DEFAULT 1,
-      built_in TINYINT(1) NOT NULL DEFAULT 0,
-      active TINYINT(1) NOT NULL DEFAULT 1,
-      created_by BIGINT UNSIGNED DEFAULT NULL,
-      created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-      updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-      PRIMARY KEY (id),
-      UNIQUE KEY uk_part_category_model_name (name),
-      KEY idx_part_category_model_active_name (active,name)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci`);
-    if (!(await columnExists('part_category_models', 'image_url'))) {
-      await conn.query('ALTER TABLE part_category_models ADD COLUMN image_url VARCHAR(500) DEFAULT NULL');
+    if (await tableExists('parts')) {
+      await require('./workshop-parts-schema').ensureWorkshopPartsSchema(conn);
+      await ensureModelCatalog(conn);
     }
-    if (!(await columnExists('part_category_models', 'front_rotation_y'))) {
-      await conn.query('ALTER TABLE part_category_models ADD COLUMN front_rotation_y DECIMAL(9,6) NOT NULL DEFAULT 0');
-    }
-    // Legacy catalog remains available for recovery only; never reseed it.
-    if (await tableExists('parts') && !(await columnExists('parts', 'category_model_id'))) {
-      await conn.query(`ALTER TABLE parts ADD COLUMN category_model_id BIGINT UNSIGNED DEFAULT NULL AFTER model_scale`);
-    }
-
-    if (await tableExists('parts')) await ensureModelCatalog(conn);
 
     if (await tableExists('inventory') && !(await columnExists('inventory', 'unit_override'))) {
       await conn.query(`ALTER TABLE inventory ADD COLUMN unit_override VARCHAR(30) DEFAULT NULL AFTER in_transit`);
@@ -272,6 +252,7 @@ async function ensureSchema() {
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci`);
     // Only additive fire_* tables; existing stock, duties and uploads stay intact.
     await require('./fire-schema').initializeFireSchema(conn);
+    await require('./fire-record-archive').initializeFireRecordArchiveSchema(conn);
   } finally {
     conn.release();
   }

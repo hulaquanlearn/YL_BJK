@@ -57,18 +57,9 @@ function movementReasonOptions() {
   ]));
 }
 
-async function assertMovementAssociations(connection, metadata) {
-  if (metadata.equipmentId) {
-    const [rows] = await connection.query('SELECT id FROM workshop_equipment WHERE id = ? LIMIT 1', [metadata.equipmentId]);
-    if (!rows.length) throw new ApiError(400, '关联设备不存在');
-  }
-  if (metadata.maintenanceOrderId) {
-    const [rows] = await connection.query('SELECT equipment_id FROM maintenance_work_orders WHERE id = ? LIMIT 1', [metadata.maintenanceOrderId]);
-    if (!rows.length) throw new ApiError(400, '关联维修工单不存在');
-    if (metadata.equipmentId && Number(rows[0].equipment_id) !== Number(metadata.equipmentId)) {
-      throw new ApiError(400, '维修工单与所选设备不一致');
-    }
-  }
+function assertMovementAssociations(metadata) {
+  if (metadata.equipmentId != null) throw new ApiError(400, '关联设备不存在');
+  if (metadata.maintenanceOrderId != null) throw new ApiError(400, '关联维修工单不存在');
 }
 
 module.exports = { MOVEMENT_REASONS, parseMovementMetadata, movementReasonOptions, assertMovementAssociations };

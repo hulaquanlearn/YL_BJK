@@ -1,0 +1,19 @@
+{
+  "at": "2026-11-17T09:26:00.3693828+08:00",
+  "status": "passed",
+  "method": "Windows Recycle Bin",
+  "recycled": [
+    {
+      "action": "moved-to-system-recycle-bin",
+      "path": "D:\\wx_xiangm\\xiangmu\\.local\\business-order-20261117\\payload",
+      "bytes": 799548
+    },
+    {
+      "action": "moved-to-system-recycle-bin",
+      "path": "D:\\wx_xiangm\\xiangmu\\.local\\business-order-20261117\\payload.tar.gz",
+      "bytes": 272862
+    }
+  ],
+  "bytes": 1072410,
+  "port8534Listening": false
+}

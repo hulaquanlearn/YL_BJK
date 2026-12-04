@@ -1,13 +1,14 @@
 export const PERMISSION_MESSAGE = '当前账号没有此操作权限；车间管理员仅能修改所属车间的数据。'
 export function canSubmitInventoryRequest(method, url, workshopCode) {
   return String(method || '').toUpperCase() === 'POST'
-    && String(url || '').split('?')[0] === '/inventory-orders'
+    && ['/inventory-orders', '/inventory-card-recognitions'].includes(String(url || '').split('?')[0])
     && Boolean(workshopCode)
 }
 export function isBusinessWrite(method, url) {
   if (['GET','HEAD','OPTIONS'].includes(String(method || 'GET').toUpperCase())) return false
   const pathname=String(url || '').split('?')[0]
   if(String(method).toUpperCase()==='POST' && /^\/robot-program\/library\/[a-f0-9]{64}\/simulate$/.test(pathname))return false
+  if (String(method).toUpperCase() === 'POST' && pathname === '/ai/inquiry') return false
   return !['/auth/login','/auth/logout','/auth/change-password','/auth/profile','/ai/chat'].includes(pathname)
 }
 

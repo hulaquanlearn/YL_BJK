@@ -8,8 +8,8 @@
     <template v-if="matchesContext">
       <div v-if="activePreview" class="photo-evidence-strip">
         <div class="evidence-thumbnails"><FirePreviewImage :src="f.recognitionPreview" :preview-src-list="previewUrls" fit="cover" alt="本次现场照片" /><FirePreviewImage v-for="(view,index) in f.recognitionViews" :key="view.url" :src="view.url" :preview-src-list="previewUrls" fit="cover" :alt="'补拍照片'+(index+1)" /></div>
-        <span class="evidence-caption">{{ f.recognitionBusy?'正在处理…':'照片 '+previewUrls.length+' 张' }}</span>
-        <div class="evidence-actions"><el-button text :disabled="!available || f.recognitionBusy" @click="camera?.open()">重拍</el-button><el-button v-if="(f.recognitionViews?.length||0)<2" text :disabled="!available || f.recognitionBusy" title="补拍同一张检查卡的另一侧" @click="sideCamera?.open()">补拍</el-button></div>
+        <span class="evidence-caption">{{ f.recognitionBusy?(f.recognitionSaving?'正在保存…':'正在识别…'):'照片 '+previewUrls.length+' 张' }}</span>
+        <div class="evidence-actions"><el-button v-if="f.recognitionBusy && !f.recognitionSaving" text @click="f.cancelRecognition">停止等待</el-button><template v-else><el-button text :disabled="!available || f.recognitionBusy" @click="camera?.open()">重拍</el-button><el-button v-if="(f.recognitionViews?.length||0)<2" text :disabled="!available || f.recognitionBusy" title="补拍同一张检查卡的另一侧" @click="sideCamera?.open()">补拍</el-button></template></div>
       </div>
       <el-alert v-if="f.recognitionError" :title="f.recognitionError" type="error" :closable="false" />
       <section v-if="f.recognitionResponse?.status==='awaiting_confirmation'" class="recognition-confirm" aria-label="核对本月点检">

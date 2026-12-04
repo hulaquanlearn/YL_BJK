@@ -1,0 +1,61 @@
+{
+  "id": "maintenance-reference-clarity-20261121",
+  "status": "deployed-and-verified",
+  "at": "2026-11-21T08:59:33.946Z",
+  "checks": 9391,
+  "webFiles": 1073,
+  "changedWebFiles": 34,
+  "removedObsoleteWebFiles": 33,
+  "apiFiles": 0,
+  "protectedFiles": 2386,
+  "indexSha256": "3f83cbe141ff1fbb9aa3acb80d28ccfe0bce500a5a7c54a79a567830c8707f09",
+  "rollback": "/opt/spare-parts/rollback/maintenance-reference-clarity-20261121",
+  "knowledge": {
+    "status": "applied",
+    "articles": 10,
+    "revisions": [
+      [
+        27,
+        4
+      ],
+      [
+        29,
+        4
+      ],
+      [
+        31,
+        4
+      ],
+      [
+        33,
+        4
+      ],
+      [
+        34,
+        4
+      ],
+      [
+        35,
+        4
+      ],
+      [
+        36,
+        4
+      ],
+      [
+        37,
+        4
+      ],
+      [
+        39,
+        4
+      ],
+      [
+        40,
+        4
+      ]
+    ],
+    "auditSnapshots": 10,
+    "backup": "/opt/spare-parts/rollback/maintenance-reference-clarity-20261121/knowledge-fault-before.json"
+  }
+}

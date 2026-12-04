@@ -1,7 +1,31 @@
-const auth=require('../../services/auth'),work=require('../../services/work-features'),config=require('../../config');
+const auth=require('../../services/auth'),config=require('../../config');
+const { inventoryWorkshop } = require('../../services/inventory-display');
 Page({
  data:{src:'',error:'',errorDetail:'',domainBlocked:false},
- onLoad(options){if(!auth.requireLogin())return;const f=work.feature(auth.getUser(),options.feature);if(!f?.path){this.setData({error:'当前账号无权访问此功能'});return}const origin=config.apiBaseUrl.replace(/\/api\/?$/,'');if(!/^https:\/\//.test(origin)){this.setData({error:'请配置正式HTTPS服务地址'});return}wx.setNavigationBarTitle({title:f.title});this.setData({src:origin+f.path+'?mini=1'})},
+ onLoad(options = {}) {
+  if (!auth.requireLogin()) return;
+  if (options.feature !== 'warehouse3d') {
+   this.setData({error:'当前账号无权访问此功能'});
+   return;
+  }
+  const origin = config.apiBaseUrl.replace(/\/api\/?$/, '');
+  if (!/^https:\/\//.test(origin)) {
+   this.setData({error:'请配置正式HTTPS服务地址'});
+   return;
+  }
+  const workshopCode = inventoryWorkshop(auth, options.workshopCode);
+  if (!workshopCode) {
+   this.setData({error:'请联系管理员分配所属车间'});
+   return;
+  }
+  if (workshopCode === 'qu_making') {
+   this.setData({error:'制曲车间使用文字库位，请在备件详情查看'});
+   return;
+  }
+  wx.setNavigationBarTitle({title:'3D 库位'});
+  const workshopQuery = '&workshopCode=' + encodeURIComponent(workshopCode);
+  this.setData({src:origin + '/warehouse-3d?mini=1' + workshopQuery,error:'',errorDetail:'',domainBlocked:false});
+ },
  onError(event){
   const detail=event?.detail||{};
   const message=typeof detail.errMsg==='string'?detail.errMsg.slice(0,300):'';

@@ -4,7 +4,7 @@
       <input
         class="search-input"
         type="text"
-        placeholder="名称、编码、规格型号或库位"
+        placeholder="{{usesArea ? '名称、编码、规格型号或库位' : '名称、编码或存放位置'}}"
         bindinput="syncSearchKeyword"
         bindconfirm="onSearch"
         value="{{searchKeyword}}"
@@ -22,7 +22,7 @@
   </view>
 
   <view class="filter-toolbar">
-    <view class="filter-main" bindtap="toggleFilters">
+    <view class="filter-main" wx:if="{{usesArea}}" bindtap="toggleFilters">
       <text class="filter-title">货区：</text>
       <text class="filter-summary">{{filterSummary}}</text>
       <text class="filter-count" wx:if="{{activeFilterCount > 1}}">{{activeFilterCount}}</text>
@@ -37,7 +37,7 @@
     </picker>
   </view>
 
-  <view class="filter-panel" wx:if="{{isFilterExpanded}}">
+  <view class="filter-panel" wx:if="{{usesArea && isFilterExpanded}}">
     <view class="filter-panel-head">
       <text>选择货区</text>
       <text class="filter-close" bindtap="toggleFilters">×</text>
@@ -94,7 +94,7 @@
   <view class="load-error" wx:if="{{loadError}}"><text>{{filteredParts.length ? '数据未更新，当前保留上次结果' : '备件加载失败，请重试'}}</text><button bindtap="retryParts">重新加载</button></view>
   <view class="result-bar">
     <view>
-      <text class="result-title">备件列表</text>
+      <text class="result-title">{{workshopName ? workshopName + '备件' : '备件列表'}}</text>
       <text class="result-total">共 {{totalCount}} 项</text>
     </view>
     <text class="result-count">已显示 {{filteredParts.length}} 项</text>
@@ -137,7 +137,7 @@
         <text class="brand-value">{{item.brandDisplay}}</text>
       </view>
 
-      <view class="part-location-row">
+      <view class="part-location-row" wx:if="{{item.locationDisplay}}">
         <text class="location-label">存放位置</text>
         <text class="part-location">{{item.locationDisplay}}</text>
         <text class="detail-link">详情</text>

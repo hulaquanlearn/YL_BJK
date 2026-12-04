@@ -1,23 +1,24 @@
 <view class="workbench">
+  <picker wx:if="{{canBrowseWorkshops}}" class="workshop-switch" mode="selector" range="{{workshopNames}}" value="{{workshopIndex}}" bindchange="changeWorkshop">
+    <view><text>当前车间</text><text>{{workshopName}} ▾</text></view>
+  </picker>
   <view class="section">
     <view class="section-heading">
-      <view>
-        <text class="section-title">常用功能</text>
-
-      </view>
+      <text class="section-title">常用功能</text>
+      <button class="account-link" bindtap="openAccount">我的账号</button>
     </view>
-    <view class="quick-grid">
+    <view class="quick-grid" wx:if="{{workshopCode}}">
       <view class="quick-item" bindtap="gotoPartList">
         <view class="quick-icon icon-blue"><image src="/images/icons/备件信息.png"></image></view>
         <text class="quick-title">查备件</text>
         <text class="quick-desc">库存与位置</text>
       </view>
-      <view class="quick-item" wx:if="{{!isRawEmployee}}" bindtap="gotoFilter">
+      <view class="quick-item" wx:if="{{canSubmitInventory}}" bindtap="gotoFilter">
         <view class="quick-icon icon-green"><image src="/images/icons/备件盘点.png"></image></view>
-        <text class="quick-title">{{canSubmitInventory ? '去盘点' : '看盘点'}}</text>
-        <text class="quick-desc">{{canSubmitInventory ? '按货区盘点' : '查看盘点记录'}}</text>
+        <text class="quick-title">去盘点</text>
+        <text class="quick-desc">{{usesArea ? '按货区盘点' : '按备件盘点'}}</text>
       </view>
-      <view class="quick-item" wx:if="{{!isRawEmployee}}" bindtap="gotoAddPart">
+      <view class="quick-item" wx:if="{{canEditParts}}" bindtap="gotoAddPart">
         <view class="quick-icon icon-orange"><image src="/images/icons/新增备件.png"></image></view>
         <text class="quick-title">新增备件</text>
         <text class="quick-desc">录入新物料</text>
@@ -28,14 +29,15 @@
         <text class="quick-desc">用自然语言找</text>
       </view>
     </view>
+    <view wx:else class="error-card">请联系管理员分配所属车间。</view>
   </view>
 
+  <block wx:if="{{workshopCode}}">
   <view class="dashboard-heading">
     <view class="dashboard-caption">
       <text class="section-title">库存概况</text>
       <text class="update-time" wx:if="{{lastUpdated}}">{{lastUpdated}} 更新</text>
     </view>
-    <button class="refresh-button" bindtap="retryDashboard" disabled="{{dashboardLoading}}">{{dashboardLoading ? '刷新中' : '刷新'}}</button>
   </view>
   <view class="metric-grid">
     <view class="metric-card" bindtap="gotoPartList">
@@ -53,10 +55,10 @@
       <text class="metric-value">{{dashboardLoading ? '--' : dashboard.lowStock}}</text>
       <text class="metric-label">低库存</text>
     </view>
-    <view class="metric-card" wx:if="{{!isRawEmployee}}" bindtap="gotoApprove">
-      <view class="metric-icon metric-purple">审</view>
-      <text class="metric-value">{{dashboardLoading ? '--' : dashboard.pendingApproval}}</text>
-      <text class="metric-label">{{canApproveInventory ? "盘点审批" : "盘点单查看"}}</text><text class="update-time">{{dashboard.pendingApproval > 0 ? "有待审批盘点单" : "暂无待审批"}}</text>
+    <view class="metric-card" wx:if="{{canSubmitInventory}}" bindtap="gotoCountRecords">
+      <view class="metric-icon metric-purple">盘</view>
+      <text class="metric-value">查看</text>
+      <text class="metric-label">盘点记录</text>
     </view>
   </view>
 
@@ -86,14 +88,15 @@
       >
         <view class="warning-main">
           <text class="warning-name">{{item.materialDesc || '未命名备件'}}</text>
-          <text class="warning-location">{{item.warehouseAreaName || '未分区'}} · {{item.shelf === 0 || item.shelf ? item.shelf : '-'}}号架 · {{item.layer === 0 || item.layer ? item.layer : '-'}}层</text>
+          <text wx:if="{{usesArea}}" class="warning-location">{{item.warehouseAreaName || '未分区'}} · {{item.shelf === 0 || item.shelf ? item.shelf : '-'}}号架 · {{item.layer === 0 || item.layer ? item.layer : '-'}}层</text>
+          <text wx:elif="{{item.textLocation}}" class="warning-location">{{item.textLocation}}</text>
         </view>
         <view class="stock-badge">余 {{item.totalStock || 0}}{{item.unit || ''}}</view>
       </view>
     </view>
   </view>
 
-  <view class="section">
+  <view class="section" wx:if="{{usesArea}}">
     <view class="section-heading">
       <view>
         <text class="section-title">库位帮助</text>
@@ -108,13 +111,14 @@
       </view>
 
 
-<view class="tool-item" bindtap="gotoLocationGuide">
+      <view class="tool-item" wx:if="{{workshopCode === 'raw_grain'}}" bindtap="gotoLocationGuide">
         <view class="tool-icon"><image src="/images/icons/导览.png"></image></view>
         <view class="tool-content"><text class="tool-title">库位说明</text><text class="tool-desc">查看库房示意图和库位规则</text></view>
         <text class="tool-arrow">›</text>
       </view>
     </view>
   </view>
+  </block>
 
 
 </view>

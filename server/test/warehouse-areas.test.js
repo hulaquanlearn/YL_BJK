@@ -36,6 +36,6 @@ test('area options include dictionary and legacy areas, deduplicate names, and r
     return [[{code:'A',name:'空货区'},{code:'B',name:'旧货区'},{code:'C',name:'旧货区'}]];
   }};
   const rows=await listWarehouseAreas(db,'raw_grain');
-  assert.equal(rows.length,2);assert.equal(rows[0].name,'空货区');
+  assert.equal(rows.length,2);assert.deepEqual(rows.map(row=>row.name),['旧货区','空货区']);
   await assert.rejects(listWarehouseAreas(db,''));
 });

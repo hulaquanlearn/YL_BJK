@@ -1,0 +1,24 @@
+{
+  "api": {
+    "passed": 557,
+    "total": 557,
+    "log": "api-tests-final.txt"
+  },
+  "web": {
+    "passed": 820,
+    "total": 820,
+    "initialCommandCwdCorrection": "Initial root-directory invocation passed 818/820. Two path-sensitive tests were rerun from web package directory with their neighboring cases: 4/4 passed; no source fix required.",
+    "log": "web-tests-final.txt",
+    "recheck": "web-cwd-recheck.txt"
+  },
+  "maintenanceApi": {
+    "passed": 14,
+    "total": 14
+  },
+  "webFeature": {
+    "passed": 22,
+    "total": 22,
+    "log": "web-feature-final.txt"
+  },
+  "productionBuild": "build-verified.txt"
+}

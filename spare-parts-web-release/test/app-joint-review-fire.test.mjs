@@ -15,11 +15,13 @@ const executable = compiled.content.replace(/import\s+([\s\S]*?)\s+from\s+(['"])
   return `const ${binding} = modules[${JSON.stringify(specifier)}];\n`
 }).replace('export default', 'return')
 
-function setupFire(overrides = {}) {
+function setupFire(overrides = {}, installedApp = true) {
+  let pullRefresh
   const fire = Vue.reactive({
     dashboardError: '', pageError: '', listError: '', issuesError: '', loading: false, issuesLoading: false,
     query: { cycleId: 'synthetic-cycle', status: 'abnormal', q: '' },
     points: [], issueRows: [], issueTotal: 0, issueQuery: { page: 1, pageSize: 30 },
+    permissions: { canRead: false },
     selectedCycle: { name: '合成点检周期', inspectionMonth: '2026-11' },
     photoRecognition: { periodMonth: '2026-11' },
     issueStatus: value => value, time: value => value,
@@ -37,13 +39,16 @@ function setupFire(overrides = {}) {
   const component = new Function('modules', executable)({
     vue: runtime,
     './AppFireIssueCard.vue': { default: { name: 'AppFireIssueCard' } },
+    './pull-refresh.mjs': { useAppPullRefresh: (refresh, options) => { pullRefresh = { refresh, ...options } } },
     '../utils/fire-inspection.mjs': fireUtilities,
+    '../utils/maintenance-records.mjs': { isInstalledRecordApp: () => installedApp },
+    '../components/fire/FireExportStatus.vue': { default: { name: 'FireExportStatus' } },
     '../components/fire/FirePhotoRecognition.vue': { default: { name: 'FirePhotoRecognition' } },
     '../components/fire/FireSectionFilter.vue': { default: { name: 'FireSectionFilter' } }
   })
   const scope = Vue.effectScope()
   const render = scope.run(() => component.setup({}, { expose() {} }))
-  return { fire, render: () => render({}, []), stop: () => scope.stop() }
+  return { fire, pullRefresh, render: () => render({}, []), stop: () => scope.stop() }
 }
 
 function nodes(tree) {
@@ -59,6 +64,57 @@ function nodes(tree) {
 function alerts(view) { return nodes(view).filter(node => node.type === 'el-alert') }
 function emptyStates(view) { return nodes(view).filter(node => node.type === 'el-empty') }
 
+test('App exports inspection abnormalities only from the authorized abnormal tab', async t => {
+  const requests = []
+  const app = setupFire({
+    permissions: { canRead: true },
+    exportRecords(filters) { requests.push(filters) }
+  })
+  t.after(app.stop)
+  const exportButton = () => nodes(app.render()).find(node => node.props?.['aria-label'] === '导出异常记录（Excel）')
+  const exportStatus = () => nodes(app.render()).find(node => node.type?.name === 'FireExportStatus')
+  const heading = nodes(app.render()).find(node => node.props?.class === 'mobile-list-heading')
+  const headingActions = nodes(heading).filter(node => node.type === 'el-button').map(node => node.props['aria-label'])
+  assert.deepEqual(headingActions, ['导出异常记录（Excel）'])
+  assert.equal(exportStatus(), undefined)
+  exportButton().props.onClick()
+
+  app.fire.exporting = true
+  assert.equal(exportButton().props.loading, true)
+  assert.ok(exportStatus())
+  app.fire.exporting = false
+  app.fire.exportError = '合成导出失败'
+  exportStatus().props.onRetry()
+  assert.deepEqual(requests, [{ result: 'abnormal' }, { result: 'abnormal' }])
+
+  for (const status of ['checked', 'pending']) {
+    app.fire.query.status = status
+    await Vue.nextTick()
+    assert.equal(exportButton(), undefined)
+    assert.equal(exportStatus(), undefined)
+  }
+  app.fire.query.status = 'abnormal'
+  app.fire.permissions.canRead = false
+  assert.equal(exportButton(), undefined)
+  assert.equal(exportStatus(), undefined)
+})
+
+test('Mobile website exports all point-inspection results from the checked tab', t => {
+  const requests = []
+  const web = setupFire({
+    permissions: { canRead: true },
+    exportRecords(filters) { requests.push(filters) }
+  }, false)
+  t.after(web.stop)
+  const exportButton = () => nodes(web.render()).find(node => node.props?.['aria-label'] === '导出点检记录（Excel）')
+  assert.equal(exportButton(), undefined)
+  web.fire.query.status = 'checked'
+  web.fire.query.q = ' X342 '
+  assert.ok(exportButton())
+  exportButton().props.onClick()
+  assert.deepEqual(requests, [{ q: 'X342' }])
+})
+
 test('App abnormal inspections show the request failure instead of claiming there are no issues', t => {
   const app = setupFire({ issuesError: '合成网络中断：异常列表读取失败' })
   t.after(app.stop)
@@ -66,7 +122,7 @@ test('App abnormal inspections show the request failure instead of claiming ther
   assert.equal(emptyStates(app.render()).length, 0)
 })
 
-test('App retry uses the existing refresh action and clears the error only after a successful reload', async t => {
+test('App pull-to-refresh uses the existing reload and recovers list errors', async t => {
   let retries = 0
   const app = setupFire({
     issuesError: '合成超时',
@@ -81,15 +137,29 @@ test('App retry uses the existing refresh action and clears the error only after
   })
   t.after(app.stop)
   assert.ok(alerts(app.render()).some(node => node.props.title === '合成超时'))
-  const refresh = nodes(app.render()).find(node => node.type === 'el-button' && node.props?.['aria-label'] === '刷新点检进度')
-  assert.ok(refresh)
-  // Call the component event handler directly; this is not browser/UI automation.
-  await refresh.props.onClick()
+  assert.equal(app.pullRefresh.enabled(), true)
+  assert.equal(app.pullRefresh.blocked(), false)
+  await app.pullRefresh.refresh()
   await Vue.nextTick()
   assert.equal(retries, 1)
   assert.equal(alerts(app.render()).length, 0)
   assert.equal(emptyStates(app.render()).length, 0)
   assert.equal(nodes(app.render()).filter(node => node.type?.name === 'AppFireIssueCard').length, 1)
+})
+
+test('fire pull refresh is blocked while protecting a draft, saving or exporting', t => {
+  const app = setupFire()
+  t.after(app.stop)
+  for (const name of ['hasUnsubmitted', 'recognitionBusy', 'recognitionSaving', 'issueBusy', 'detailVisible', 'issueVisible', 'loading', 'dashboardLoading', 'issuesLoading', 'exporting']) {
+    app.fire[name] = true
+    assert.equal(app.pullRefresh.blocked(), true, name)
+    app.fire[name] = false
+  }
+  assert.equal(app.pullRefresh.blocked(), false)
+  app.fire.query.cycleId = ''
+  assert.equal(app.pullRefresh.enabled(), false)
+  app.fire.pageError = '合成初始化失败'
+  assert.equal(app.pullRefresh.enabled(), true)
 })
 
 test('App inspection errors are scoped to the currently selected list', async t => {
@@ -108,8 +178,12 @@ test('App inspection errors are scoped to the currently selected list', async t 
 
 test('the real issue-loading controller feeds failure and recovery into the App component', async t => {
   const source = readFileSync(new URL('../src/utils/fire-inspection-controller.mjs', import.meta.url), 'utf8')
+  const scopeSource = source.slice(source.indexOf('function recordsScope('), source.indexOf('function desktopRecordsFilters('))
+  const filterSource = source.slice(source.indexOf('function issueFilters('), source.indexOf('function exportIssues('))
+  const pageSource = source.slice(source.indexOf('async function readFirePage('), source.indexOf('const dashboardParams='))
   const loadSource = source.slice(source.indexOf('async function loadIssues('), source.indexOf('async function changeWebTab('))
   const state = {
+    appMonthOnly: true,
     executionMode: Vue.ref(true),
     query: Vue.reactive({ cycleId:'synthetic-cycle',status:'abnormal',q:'',sectionName: '输送工段' }),
     issueQuery: Vue.reactive({ page: 2, pageSize: 30, status: 'pending', q: 'synthetic-filter' }),
@@ -117,11 +191,11 @@ test('the real issue-loading controller feeds failure and recovery into the App 
   }
   let online = false
   const api = { async issues(query) {
-    assert.deepEqual(query, { page: 2, pageSize: 30, status: 'all', q: 'synthetic-filter', sectionName: '输送工段' })
+    assert.deepEqual(query, { page: 2, pageSize: 30, areaId: undefined, status: 'all', q: 'synthetic-filter', type: undefined, sectionName: '输送工段', cycleId: 'synthetic-cycle' })
     if (!online) throw Error('合成请求失败')
     return { items: [{ id: 'synthetic-row', pointId: 'synthetic-point', status: 'open', remark: '合成异常' }], total: 31 }
   } }
-  const loadIssues = new Function('fireApi', ...Object.keys(state), `let issuesRequest=0,disposed=false;\n${loadSource}\nreturn loadIssues`)(api, ...Object.values(state))
+  const loadIssues = new Function('fireApi', ...Object.keys(state), `let issuesRequest=0,disposed=false;\n${scopeSource}\n${filterSource}\n${pageSource}\n${loadSource}\nreturn loadIssues`)(api, ...Object.values(state))
   const app = setupFire({ ...state, loadIssues, reload: loadIssues })
   t.after(app.stop)
   await app.fire.loadIssues()
@@ -129,7 +203,7 @@ test('the real issue-loading controller feeds failure and recovery into the App 
   assert.deepEqual(alerts(app.render()).map(node => node.props.title), ['合成请求失败'])
   assert.equal(emptyStates(app.render()).length, 0)
   online = true
-  await nodes(app.render()).find(node => node.props?.['aria-label'] === '刷新点检进度').props.onClick()
+  await app.pullRefresh.refresh()
   assert.equal(app.fire.issueQuery.page, 2)
   assert.equal(app.fire.issueTotal, 31)
   assert.equal(app.fire.issueRows.length, 1)

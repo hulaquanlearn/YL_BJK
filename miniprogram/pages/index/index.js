@@ -1,5 +1,6 @@
 const api = require('../../services/api.js');
 const auth = require('../../services/auth.js');
+const { usesTextPartLocation, textPartLocation, inventoryWorkshop, inventoryWorkshopName } = require('../../services/inventory-display.js');
 
 function decodeOption(value) {
   try {
@@ -20,7 +21,8 @@ function stockState(item) {
   return { stockStatus: 'normal', stockStatusText: '库存正常' };
 }
 
-function locationText(item) {
+function locationText(item, workshopCode) {
+  if (usesTextPartLocation(item.workshopCode || workshopCode)) return textPartLocation(item);
   if (item.locationType === 'free_text') {
     return [item.warehouseAreaName, item.locationNote].filter(Boolean).join(' · ') || '位置未登记';
   }
@@ -61,7 +63,6 @@ Page({
     currentPage: 1,
     shelfMap: {},
     layerMap: {},
-    isAdmin: false,
     lowStockOnly: false,
     isFilterExpanded: false,
     activeFilterCount: 0,
@@ -72,8 +73,11 @@ Page({
   onLoad(options = {}) {
     if (!auth.requireLogin()) return;
     this._hasShown = false;
+    const workshopCode = inventoryWorkshop(auth, options.workshopCode);
     this.setData({
-      isAdmin: auth.isAdmin(),
+      workshopCode,
+      workshopName: inventoryWorkshopName(workshopCode),
+      usesArea: !usesTextPartLocation(workshopCode),
       lowStockOnly: options.lowStock === '1',
       searchKeyword: decodeOption(options.keyword)
     });
@@ -103,8 +107,10 @@ Page({
   },
 
   async loadFilters() {
+    const workshopCode = inventoryWorkshop(auth, this.data.workshopCode);
+    if (!workshopCode || usesTextPartLocation(workshopCode)) return;
     try {
-      const res = await api.getFilters();
+      const res = await api.getFilters({ workshopCode });
       if (!res.success) throw new Error(res.msg || '筛选数据加载失败');
       const { areas, shelfMap, layerMap } = res.data || {};
       const validAreas = (areas || []).filter(Boolean);
@@ -247,6 +253,7 @@ Page({
   buildParams(page) {
     const sortMap = ['name', 'stockAsc', 'stockDesc', 'codeAsc', 'codeDesc'];
     const params = {
+      workshopCode: inventoryWorkshop(auth, this.data.workshopCode),
       page,
       pageSize: this.data.pageSize,
       sort: sortMap[this.data.sortIndex] || 'name',
@@ -273,7 +280,7 @@ Page({
       ...stockState(item),
       specDisplay: item.spec || '未登记',
       brandDisplay: item.brand || '',
-      locationDisplay: locationText(item)
+      locationDisplay: locationText(item, this.data.workshopCode || inventoryWorkshop(auth))
     };
   },
 

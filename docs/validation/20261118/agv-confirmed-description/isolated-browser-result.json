@@ -1,0 +1,33 @@
+{
+  "at": "2026-11-18T01:29:56.429Z",
+  "status": "passed",
+  "checks": 100,
+  "cases": [
+    {
+      "mobile": false,
+      "variant": "old",
+      "descriptions": 11,
+      "status": "passed"
+    },
+    {
+      "mobile": false,
+      "variant": "new",
+      "descriptions": 11,
+      "status": "passed"
+    },
+    {
+      "mobile": true,
+      "variant": "old",
+      "descriptions": 11,
+      "status": "passed"
+    },
+    {
+      "mobile": true,
+      "variant": "new",
+      "descriptions": 11,
+      "status": "passed"
+    }
+  ],
+  "errors": [],
+  "method": "Candidate production assets on single 8534 synthetic API preview; desktop and Android touch/App browser emulation; no real phone or production account."
+}

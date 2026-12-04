@@ -1,0 +1,18 @@
+{
+  "id": "qu-inventory-display-20261118",
+  "status": "deployed-and-verified",
+  "at": "2026-11-18T05:52:21.845Z",
+  "checks": 9383,
+  "webFiles": 1067,
+  "changedWebFiles": 31,
+  "removedObsoleteWebFiles": 30,
+  "apiFiles": 2,
+  "restarted": [
+    "spare-parts-api"
+  ],
+  "protectedFiles": 2386,
+  "androidManifestPreserved": true,
+  "indexSha256": "5d58625915a2b15f41c4748cd628cc81d30831b11d4895c2aca9052b6786f0d1",
+  "rollback": "/opt/spare-parts/rollback/qu-inventory-display-20261118",
+  "recycledStaging": "/opt/spare-parts/recycle-bin/qu-inventory-display-20261118-staging-1794981141845"
+}

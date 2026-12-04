@@ -9,7 +9,7 @@ test('daily quota persists across instances/backups, isolates accounts, refunds 
  await assert.rejects(store().execute(manager,{backupId:'a'},async()=>{throw Error('upstream failure')}),/upstream failure/);assert.equal((await store().usage(manager)).remaining,3);
  for(let i=0;i<3;i++)await store().execute(manager,{backupId:'backup-'+i},async()=>i);
  assert.equal((await store().usage(manager)).remaining,0);await assert.rejects(store().execute(manager,{backupId:'other'},async()=>assert.fail('quota must block before upstream')),e=>e.status===429);
- assert.equal((await store().usage({id:3,role:'raw_grain'})).remaining,3);
+ assert.equal((await store().usage({id:3,role:'brewing'})).remaining,3);
  clock=new Date('2026-10-18T16:00:00Z');assert.equal((await store().usage(manager)).remaining,3);await store().execute(manager,{backupId:'a'},async()=>true);assert.equal((await store().usage(manager)).used,1);
  for(let i=0;i<20;i++)await store().execute(admin,{backupId:'a'},async()=>i);assert.equal((await store().usage(admin)).unlimited,true);assert.equal((await store().usage(admin)).limit,null);
 });
@@ -41,12 +41,31 @@ test('HTTP enforces manager quota for questions/modifications and one full run, 
  const archiver=require('archiver'),express=require('express'),{createLibrary}=require('../src/robot-library');
  const root=await fixture(t),library=createLibrary(root),zip=archiver('zip'),chunks=[];const buffer=new Promise((r,e)=>{zip.on('data',c=>chunks.push(c));zip.on('end',()=>r(Buffer.concat(chunks)));zip.on('error',e)});
  zip.append('MODULE Main\nPROC main()\nWaitDI diReady,1;\nENDPROC\n'+'! demonstration\n'.repeat(310)+'ENDMODULE',{name:'RAPID/TASK1/PROGMOD/Main.mod'});await zip.finalize();let current=await library.upload(await buffer,'demo.zip'),calls=0,fail=false,lastQuestion;
- const accounts={admin,manager,raw:{id:3,role:'raw_grain'},brewing:{id:4,role:'brewing'},viewer:{id:5,role:'viewer'}};
+ const accounts={admin,manager,raw:{id:3,role:'raw_grain'},brewing:{id:4,role:'brewing'},
+  viewer:{id:5,role:'viewer',staffWorkshopCode:'qu_making'},brewingViewer:{id:6,role:'viewer',workshopCode:'brewing'},
+  rawLeader:{id:7,role:'viewer',staffWorkshopCode:'raw_grain',staffPosition:'shift_leader',workshopCode:'brewing'},unassigned:{id:8,role:'viewer'}};
  const app=express();app.use((req,_res,next)=>{req.user=accounts[req.get('Authorization')];next()});app.use('/api/robot-program',require('../src/routes/robot-program').createRouter({library,config:{enabled:false},analyzeImpl:async(report,options)=>{calls++;lastQuestion=options.question;if(fail)throw Error('upstream failed');const target=options.target||{fileId:report.files[0].id,startLine:3,endLine:3};return {sourceHash:report.sha256,mode:options.mode,target:options.target,summary:'分析结果',sections:[{title:'依据',content:'示例',refs:[target]}],annotations:[{fileId:target.fileId,line:target.startLine,text:'中文说明'}],changes:[],questions:[]}}}));app.use((e,_req,res,_next)=>res.status(e.status||500).json({msg:e.message}));
  const server=app.listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));t.after(()=>server.close());const base=`http://127.0.0.1:${server.address().port}/api/robot-program`,url=base+'/library/'+current.id;
  const request=(method,uri,role='manager',body)=>fetch(uri,{method,headers:{Authorization:role,'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{})});
- for(const role of ['manager','raw','brewing']){const state=(await(await request('GET',base+'/status',role)).json()).data;assert.equal(state.canInteract,true);assert.equal(state.canManage,false);assert.equal(state.quota.remaining,3);assert.equal(state.issues,undefined);for(const method of ['DELETE','PATCH'])assert.equal((await request(method,url,role,{revision:1,name:'no'})).status,403);assert.equal((await request('POST',base+'/connection-check',role,{})).status,403)}
- assert.equal((await request('POST',url+'/analyze','viewer',{revision:1,question:'no'})).status,403);
+ for(const role of ['manager','brewing']){const state=(await(await request('GET',base+'/status',role)).json()).data;assert.equal(state.canInteract,true);assert.equal(state.canManage,false);assert.equal(state.quota.remaining,3);assert.equal(state.issues,undefined);for(const method of ['DELETE','PATCH'])assert.equal((await request(method,url,role,{revision:1,name:'no'})).status,403);assert.equal((await request('POST',base+'/connection-check',role,{})).status,403)}
+ for (const role of ['viewer','brewingViewer']) {
+  const status=await request('GET',base+'/status',role);
+  assert.equal(status.status,200);
+  const state=(await status.json()).data;
+  assert.equal(state.canInteract,false);
+  assert.equal(state.canManage,false);
+  assert.equal(state.quota,null);
+  for (const endpoint of [base+'/library',url]) assert.equal((await request('GET',endpoint,role)).status,200);
+  assert.equal((await request('POST',url+'/analyze',role,{revision:1,question:'no'})).status,403);
+ }
+ for (const [role,status] of [['',401],['raw',403],['rawLeader',403],['unassigned',403]]) {
+  for (const endpoint of [base+'/status',base+'/library',url,url+'/export',url+'/motion']) {
+   assert.equal((await request('GET',endpoint,role)).status,status);
+  }
+  for (const endpoint of [url+'/simulate',url+'/analyze']) {
+   assert.equal((await request('POST',endpoint,role,{})).status,status);
+  }
+ }
  const beforeDenied=calls;assert.equal((await request('POST',url+'/annotation-run','manager',{revision:current.revision})).status,403);
  assert.equal((await request('POST',url+'/analyze','manager',{revision:current.revision,target:{fileId:current.report.files[0].id,startLine:1,endLine:150}})).status,403);
  assert.equal((await request('POST',url+'/analyze','manager',{revision:current.revision,runId:'old-run'})).status,403);assert.equal(calls,beforeDenied);

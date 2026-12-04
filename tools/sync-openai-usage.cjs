@@ -3,7 +3,10 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),cp=require('node:child_process');
 async function collect({credentialFile,output,keyId}={}){
- const file=path.resolve(credentialFile||process.env.OPENAI_USAGE_CREDENTIAL_FILE||path.join(process.env.USERPROFILE||'','OneDrive/桌面/账号及密码_整理汇总.md'));
+ const desktop=path.join(process.env.USERPROFILE||'','OneDrive/桌面');
+ const original=path.join(desktop,'账号及密码_整理汇总.md');
+ const current=path.join(desktop,'账号及密码.md');
+ const file=path.resolve(credentialFile||process.env.OPENAI_USAGE_CREDENTIAL_FILE||(fs.existsSync(original)?original:current));
  let curl=process.env.OPENAI_USAGE_CURL||(process.platform==='win32'?'curl.exe':'curl');
  if(process.platform==='win32'&&!process.env.OPENAI_USAGE_CURL){try{const git=cp.execFileSync('where.exe',['git'],{encoding:'utf8',windowsHide:true,stdio:['ignore','pipe','ignore']}).trim().split(/\r?\n/)[0],candidate=path.resolve(path.dirname(git),'../mingw64/bin/curl.exe');if(fs.existsSync(candidate))curl=candidate;}catch{}}
  const keys=[...new Set(fs.readFileSync(file,'utf8').match(/sk-admin-[A-Za-z0-9_-]{16,500}/g)||[])];

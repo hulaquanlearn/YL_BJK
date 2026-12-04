@@ -1,0 +1,22 @@
+{
+  "checks": 21,
+  "all": [
+    {
+      "mode": "desktop",
+      "requests": 15,
+      "pageErrors": []
+    },
+    {
+      "mode": "mobile",
+      "requests": 9,
+      "pageErrors": []
+    },
+    {
+      "mode": "app",
+      "requests": 9,
+      "pageErrors": []
+    }
+  ],
+  "synthetic": true,
+  "result": "passed"
+}

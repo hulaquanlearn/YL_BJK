@@ -1,4 +1,5 @@
 'use strict';
+const { compareBusinessNames } = require('./business-order');
 // One definition for overview cards and statistics. Never add different units.
 function summarizeInventory(rows = []) {
   const make = () => ({ ids: new Set(), units: new Map(), inventoryRecords: 0, totalValue: 0, missingPrice: 0, lowStock: 0, zeroStock: 0, lowPositiveStock: 0, healthyStock: 0, unconfiguredStock: 0, missingReorderPoint: 0 });
@@ -29,7 +30,7 @@ function summarizeInventoryScopes(rows = [], workshopNames = {}) {
   const groups = new Map();
   for (const row of rows) {
     const workshopCode = String(row.workshopCode || 'raw_grain');
-    const warehouseAreaName = String(row.warehouseAreaName || '未指定货区');
+    const warehouseAreaName = workshopCode === 'qu_making' ? '' : String(row.warehouseAreaName || '未指定货区');
     const key = `${workshopCode}\u0000${warehouseAreaName}`;
     if (!groups.has(key)) groups.set(key, { workshopCode, warehouseAreaName, rows: [] });
     groups.get(key).rows.push(row);
@@ -39,7 +40,7 @@ function summarizeInventoryScopes(rows = [], workshopNames = {}) {
     workshopName: workshopNames[group.workshopCode] || group.workshopCode,
     warehouseAreaName: group.warehouseAreaName,
     ...summarizeInventory(group.rows)
-  })).sort((a, b) => a.workshopName.localeCompare(b.workshopName, 'zh-CN') || a.warehouseAreaName.localeCompare(b.warehouseAreaName, 'zh-CN'));
+  })).sort((a, b) => compareBusinessNames(a.workshopName,b.workshopName) || compareBusinessNames(a.warehouseAreaName,b.warehouseAreaName));
 }
 
 module.exports = { summarizeInventory, summarizeInventoryScopes };

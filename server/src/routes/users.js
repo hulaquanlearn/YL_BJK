@@ -1,7 +1,7 @@
 const express = require('express');
 const { pool } = require('../db');
 const { ApiError, asyncHandler } = require('../utils');
-const { requireRole } = require('../auth');
+const { requireRole, inquiryUnlimitedFor } = require('../auth');
 const { validateUsername, validatePassword, validateDisplayName } = require('../password-policy');
 const { hashPassword } = require('../password');
 const { WORKSHOPS, ROLE_LABELS, workshopForRole } = require('../workshop-scope');
@@ -15,10 +15,19 @@ router.use((req,res,next) => {
 const ALLOWED_ROLES = new Set(['admin', 'viewer', ...WORKSHOPS.map(item => item.role)]);
 router.get('/roles', (_req, res) => res.json({success:true,data:Object.entries(ROLE_LABELS).map(([value,label])=>({value,label}))}));
 
+function inquiryUnlimitedSetting(req) {
+  const value = req.body?.inquiryUnlimited;
+  if (value === undefined) return undefined;
+  if (req.user.role !== 'admin') throw new ApiError(403, '仅系统管理员可设置智能问询不限次');
+  if (typeof value !== 'boolean') throw new ApiError(400, '智能问询不限次设置无效');
+  return Number(value);
+}
+
 router.get('/', asyncHandler(async (req, res) => {
   const [rows] = await pool.query(
     `SELECT id, username, display_name AS displayName, role,
             staff_workshop_code AS staffWorkshopCode, staff_position AS staffPosition, enabled,
+            inquiry_unlimited AS inquiryUnlimited,
             last_login_at AS lastLoginAt, created_at AS createdAt
      FROM app_users ${workshopForRole(req.user.role)?"WHERE role='viewer' AND staff_workshop_code=?":''} ORDER BY role = 'admin' DESC, username ASC`,
     workshopForRole(req.user.role)?[workshopForRole(req.user.role)]:[]
@@ -27,10 +36,11 @@ router.get('/', asyncHandler(async (req, res) => {
     ? { id:String(row.id), username:row.username, displayName:row.displayName, role:row.role,
       staffWorkshopCode:row.staffWorkshopCode || null, staffPosition:row.staffPosition || null, enabled:Boolean(row.enabled) }
     : { ...row, staffWorkshopCode:row.staffWorkshopCode || null, staffPosition:row.staffPosition || null,
-      id:String(row.id), enabled:Boolean(row.enabled) }) });
+      id:String(row.id), enabled:Boolean(row.enabled), inquiryUnlimited:inquiryUnlimitedFor(row.role, row.inquiryUnlimited) }) });
 }));
 
 router.post('/', asyncHandler(async (req, res) => {
+  const inquiryUnlimited = inquiryUnlimitedSetting(req) ?? 0;
   const username = validateUsername(req.body?.username);
   const password = validatePassword(req.body?.password);
   const displayName = validateDisplayName(req.body?.displayName);
@@ -41,9 +51,9 @@ router.post('/', asyncHandler(async (req, res) => {
   const passwordHash = await hashPassword(password);
   try {
     const [result] = await pool.query(
-      `INSERT INTO app_users (username, password_hash, display_name, role, staff_workshop_code, staff_position)
-       VALUES (?, ?, ?, ?, ?, ?)`,
-      [username, passwordHash, displayName, role, identity.staffWorkshopCode, identity.staffPosition]
+      `INSERT INTO app_users (username, password_hash, display_name, role, staff_workshop_code, staff_position, inquiry_unlimited)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [username, passwordHash, displayName, role, identity.staffWorkshopCode, identity.staffPosition, inquiryUnlimited]
     );
     res.status(201).json({ success: true, msg: '账号创建成功', data: { id: String(result.insertId) } });
   } catch (error) {
@@ -55,6 +65,7 @@ router.post('/', asyncHandler(async (req, res) => {
 router.patch('/:id', asyncHandler(async (req, res) => {
   const id = Number(req.params.id);
   if (!Number.isInteger(id) || id < 1) throw new ApiError(400, '账号ID无效');
+  const inquiryUnlimited = inquiryUnlimitedSetting(req);
   const updates = [];
   const params = [];
   const [existingRows] = await pool.query('SELECT role, staff_workshop_code, staff_position FROM app_users WHERE id=? LIMIT 1', [id]);
@@ -87,6 +98,10 @@ router.patch('/:id', asyncHandler(async (req, res) => {
     updates.push('enabled = ?');
     params.push(enabled ? 1 : 0);
     if (!enabled) updates.push('token_version = token_version + 1');
+  }
+  if (inquiryUnlimited !== undefined) {
+    updates.push('inquiry_unlimited = ?');
+    params.push(inquiryUnlimited);
   }
   if (!updates.length) throw new ApiError(400, '没有可更新的账号信息');
   params.push(id);

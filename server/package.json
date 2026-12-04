@@ -10,9 +10,7 @@
     "test": "node --test",
     "create-admin": "node scripts/create-admin.js",
     "import:qu-making:check": "node scripts/import-qu-making-ledger.js",
-    "import:qu-making": "node scripts/import-qu-making-ledger.js --apply",
-    "import:new-data:check": "node scripts/import-new-data.js",
-    "import:new-data": "node scripts/import-new-data.js --apply"
+    "import:qu-making": "node scripts/import-qu-making-ledger.js --apply"
   },
   "engines": {
     "node": "^22.13.0 || >=24.0.0"

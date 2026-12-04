@@ -1,0 +1,26 @@
+{
+  "synthetic": true,
+  "keyboard": "visualViewport simulation",
+  "results": [
+    {
+      "width": 320,
+      "readOnly": false,
+      "checks": 31
+    },
+    {
+      "width": 390,
+      "readOnly": false,
+      "checks": 31
+    },
+    {
+      "width": 1440,
+      "readOnly": false,
+      "checks": 27
+    },
+    {
+      "width": 390,
+      "readOnly": true,
+      "checks": 2
+    }
+  ]
+}

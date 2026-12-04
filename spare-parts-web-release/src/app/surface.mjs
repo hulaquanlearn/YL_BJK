@@ -9,11 +9,14 @@ export function isAppSurface({userAgent=globalThis.navigator?.userAgent||'',wind
  return Boolean((narrow||standalone)&&(coarse||/Android|iPhone|iPad|iPod|Mobile/i.test(userAgent)))
 }
 
-const appPaths=new Set(['/portal','/account','/inventory','/movements','/replenishment','/warehouse-3d','/check','/robot-program','/knowledge','/raw-duties','/fire-inspection','/agv-vehicles','/control-passwords'])
-export function appPathAllowed(path){
- const [pathname,query='']=String(path).split('?')
+const appPaths=new Set(['/portal','/account','/inventory','/movements','/replenishment','/warehouse-3d','/check','/inventory-count','/robot-program','/knowledge','/intelligent-inquiry','/fire-inspection','/maintenance-records','/professional-inspection','/agv-vehicles','/control-passwords'])
+export function appPathAllowed(path,user){
+ const [pathname,query='',extra]=String(path).split('?')
+ if(extra!==undefined)return false
  if(!appPaths.has(pathname))return false
  if(pathname!=='/account')return true
  const params=new URLSearchParams(query)
- return [...params.keys()].every(key=>key==='tab')&&params.getAll('tab').length<=1&&(!params.has('tab')||params.get('tab')==='profile')
+ if([...params.keys()].some(key=>key!=='tab')||params.getAll('tab').length>1)return false
+ const tab=params.get('tab')
+ return tab===null||tab==='profile'||user?.role==='admin'&&['usage','users'].includes(tab)
 }

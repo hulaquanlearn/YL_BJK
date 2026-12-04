@@ -1,0 +1,16 @@
+{
+  "id": "maintenance-date-export-20261118-r2",
+  "status": "deployed-and-verified",
+  "at": "2026-11-18T05:45:10.499Z",
+  "checks": 9378,
+  "webFiles": 1068,
+  "changedWebFiles": 32,
+  "removedObsoleteWebFiles": 31,
+  "apiFiles": 0,
+  "restarted": [],
+  "protectedFiles": 2386,
+  "androidManifestPreserved": true,
+  "indexSha256": "55e0b57db5dcd82bc4036db180e6a40a6e39548c90e5320b94941a7b3dde580a",
+  "rollback": "/opt/spare-parts/rollback/maintenance-date-export-20261118-r2",
+  "recycledStaging": "/opt/spare-parts/recycle-bin/maintenance-date-export-20261118-r2-staging-1794980710499"
+}

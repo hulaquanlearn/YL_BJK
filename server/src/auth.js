@@ -15,6 +15,10 @@ function setAssetCookie(req, res) {
 }
 function clearAssetCookie(res) { for (const path of ['/uploads','/models']) res.clearCookie(ASSET_COOKIE, assetCookieOptions(path)); }
 
+function inquiryUnlimitedFor(role, value) {
+  return role === 'admin' || Number(value) === 1;
+}
+
 function publicUser(row) {
   return {
     id: String(row.id),
@@ -24,7 +28,8 @@ function publicUser(row) {
     enabled: Boolean(row.enabled),
     workshopCode: workshopForRole(row.role) || row.staff_workshop_code || null,
     staffWorkshopCode: row.staff_workshop_code || null,
-    staffPosition: row.staff_position || null
+    staffPosition: row.staff_position || null,
+    inquiryUnlimited: inquiryUnlimitedFor(row.role, row.inquiry_unlimited)
   };
 }
 
@@ -32,10 +37,14 @@ function hashToken(token) {
   return crypto.createHash('sha256').update(token).digest('hex');
 }
 
-async function createSession(userId, executor = pool) {
+function isNativeApp(req) {
+  return /\bDigitalWorkbench(?:Android|IOS)\//.test(String(req?.get?.('user-agent') || ''));
+}
+
+async function createSession(userId, executor = pool, req) {
   const token = crypto.randomBytes(32).toString('base64url');
   const hours = Math.min(Math.max(Number(config.auth.sessionHours) || 8, 1), 168);
-  const expiresAt = new Date(Date.now() + hours * 60 * 60 * 1000);
+  const expiresAt = isNativeApp(req) ? null : new Date(Date.now() + hours * 60 * 60 * 1000);
   await executor.query('DELETE FROM app_sessions WHERE expires_at <= NOW()');
   await executor.query(
     'INSERT INTO app_sessions (user_id, token_hash, expires_at) VALUES (?, ?, ?)',
@@ -51,15 +60,32 @@ const requireAuth = asyncHandler(async (req, _res, next) => {
 
   const [rows] = await pool.query(
     `SELECT u.id, u.username, u.display_name, u.role, u.staff_workshop_code, u.staff_position,
-            u.enabled, s.id AS session_id
+            u.enabled, u.inquiry_unlimited, s.id AS session_id, s.expires_at AS session_expires_at
      FROM app_sessions s
      INNER JOIN app_users u ON u.id = s.user_id
-     WHERE s.token_hash = ? AND s.expires_at > NOW()
+     WHERE s.token_hash = ? AND (s.expires_at IS NULL OR s.expires_at > NOW())
      LIMIT 1`,
     [hashToken(match[1])]
   );
   const user = rows[0];
   if (!user || !Number(user.enabled)) throw new ApiError(401, '登录已过期，请重新登录');
+  if (isNativeApp(req) && user.session_expires_at != null) {
+    // Upgrade only an existing, still-valid session. Revoked or expired tokens
+    // cannot be resurrected by claiming to be an App client.
+    const [result] = await pool.query(
+      `UPDATE app_sessions s INNER JOIN app_users u ON u.id=s.user_id
+       SET s.expires_at=NULL WHERE s.id=? AND s.token_hash=? AND s.expires_at>NOW() AND u.enabled=1`,
+      [user.session_id, hashToken(match[1])]
+    );
+    if (!result.affectedRows) {
+      const [current] = await pool.query(
+        `SELECT s.id FROM app_sessions s INNER JOIN app_users u ON u.id=s.user_id
+         WHERE s.id=? AND s.token_hash=? AND s.expires_at IS NULL AND u.enabled=1`,
+        [user.session_id, hashToken(match[1])]
+      );
+      if (!current.length) throw new ApiError(401, '登录已过期，请重新登录');
+    }
+  }
   req.user = publicUser(user);
   req.sessionId = user.session_id;
   next();
@@ -93,4 +119,4 @@ function assertAuthConfig() {
   }
 }
 
-module.exports = { publicUser, createSession, requireAuth, requireRole, assertAuthConfig, requireAssetAuth, setAssetCookie, clearAssetCookie };
+module.exports = { publicUser, inquiryUnlimitedFor, createSession, requireAuth, requireRole, assertAuthConfig, requireAssetAuth, setAssetCookie, clearAssetCookie };

@@ -51,7 +51,7 @@ CREATE TABLE IF NOT EXISTS app_sessions (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   user_id BIGINT UNSIGNED NOT NULL,
   token_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
-  expires_at DATETIME NOT NULL,
+  expires_at DATETIME NULL DEFAULT NULL,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   last_used_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
@@ -83,6 +83,7 @@ CREATE TABLE IF NOT EXISTS app_users (
   display_name VARCHAR(50) NOT NULL,
   role ENUM('user', 'admin') NOT NULL DEFAULT 'user',
   enabled TINYINT(1) NOT NULL DEFAULT 1,
+  inquiry_unlimited TINYINT(1) NOT NULL DEFAULT 0,
   token_version INT UNSIGNED NOT NULL DEFAULT 0,
   last_login_at DATETIME DEFAULT NULL,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -158,21 +159,6 @@ SET @sql = IF(
   'SELECT 1'
 );
 PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
-
-CREATE TABLE IF NOT EXISTS spare_parts_import_runs (
-  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-  source_file VARCHAR(255) NOT NULL,
-  source_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
-  expected_records INT UNSIGNED NOT NULL,
-  expected_stock DECIMAL(20,4) NOT NULL,
-  status VARCHAR(20) NOT NULL DEFAULT 'running',
-  summary JSON DEFAULT NULL,
-  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  completed_at DATETIME DEFAULT NULL,
-  PRIMARY KEY (id),
-  KEY idx_spare_parts_import_runs_hash (source_hash),
-  KEY idx_spare_parts_import_runs_status (status, created_at)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 -- 出入库与盘点差异流水。仅新增审计数据结构，不修改现有库存数据。
 CREATE TABLE IF NOT EXISTS stock_movements (

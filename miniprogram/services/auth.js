@@ -18,7 +18,7 @@ function isAdmin() { return getUser()?.role === 'admin'; }
 function isViewer() { return getUser()?.role === 'viewer'; }
 function requireWrite(allowed = canEditAnyWorkshop()) {
   if (allowed) return true;
-  wx.showModal({ title:'权限不足', content:'当前账号不能修改备件或审批盘点单；盘点提交请到盘点页。', showCancel:false });
+  wx.showModal({ title:'权限不足', content:'当前账号不能修改备件；盘点请到盘点页。', showCancel:false });
   return false;
 }
 function userWorkshopCode() {
@@ -35,7 +35,6 @@ function canSubmitInventory() {
   if (isRawEmployee()) return false;
   return canEditAnyWorkshop() || (isViewer() && Boolean(userWorkshopCode()));
 }
-function canApproveInventory() { return canEditAnyWorkshop(); }
 function requireInventorySubmit() {
   if (canSubmitInventory()) return true;
   wx.showModal({ title:'权限不足', content:'请先由管理员分配所属车间，才能提交盘点单。', showCancel:false });
@@ -57,7 +56,7 @@ function requireLogin(options = {}) {
   }
   const pages = typeof getCurrentPages === 'function' ? getCurrentPages() : [];
   const route = pages[pages.length - 1]?.route;
-  if (isRawEmployee() && route && !['pages/login/login','pages/portal/portal','pages/home/home','pages/index/index','pages/detail/detail','pages/locationGuide/locationGuide','pages/webview/webview','pages/account/account'].includes(route)) {
+  if (isRawEmployee() && route && !['pages/login/login','pages/home/home','pages/index/index','pages/detail/detail','pages/locationGuide/locationGuide','pages/webview/webview','pages/account/account'].includes(route)) {
     wx.reLaunch({url:'/pages/home/home'});
     return false;
   }
@@ -96,7 +95,6 @@ module.exports = {
   canEditAnyWorkshop,
   canEditWorkshop,
   canSubmitInventory,
-  canApproveInventory,
   requireInventorySubmit,
   goLogin,
   requireLogin

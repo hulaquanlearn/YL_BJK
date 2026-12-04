@@ -1,0 +1,55 @@
+{
+  "id": "inventory-detail-mobile-20261117",
+  "local": {
+    "rollback": "Complete previous server web retained; local source snapshots, logs, manifests and screenshots retained",
+    "method": "Windows system Recycle Bin",
+    "items": [
+      {
+        "status": "recycled",
+        "bytes": 215950877,
+        "path": "D:\\wx_xiangm\\xiangmu\\.local\\inventory-detail-mobile-20261117\\web-build"
+      },
+      {
+        "status": "recycled",
+        "bytes": 8596579,
+        "path": "D:\\wx_xiangm\\xiangmu\\.local\\inventory-detail-mobile-20261117\\web-dist-isolated"
+      },
+      {
+        "status": "recycled",
+        "bytes": 8594305,
+        "path": "D:\\wx_xiangm\\xiangmu\\.local\\inventory-detail-mobile-20261117\\production-assets"
+      },
+      {
+        "status": "recycled",
+        "bytes": 1516283,
+        "path": "D:\\wx_xiangm\\xiangmu\\.local\\inventory-detail-mobile-20261117\\payload"
+      },
+      {
+        "status": "recycled",
+        "bytes": 2190408,
+        "path": "D:\\wx_xiangm\\xiangmu\\.local\\inventory-detail-mobile-20261117\\temp"
+      },
+      {
+        "status": "recycled",
+        "bytes": 3080620,
+        "path": "D:\\wx_xiangm\\xiangmu\\.local\\inventory-detail-mobile-20261117\\production-assets.tar.gz"
+      },
+      {
+        "status": "recycled",
+        "bytes": 386153,
+        "path": "D:\\wx_xiangm\\xiangmu\\.local\\inventory-detail-mobile-20261117\\payload.tar.gz"
+      }
+    ],
+    "previewPortReleased": true,
+    "permanentDelete": false,
+    "at": "2026-11-17T05:23:20.4784426Z"
+  },
+  "server": {
+    "at": "2026-11-17T05:23:15.557Z",
+    "checks": 3449,
+    "stagingRecycled": "/opt/spare-parts/recycle-bin/inventory-detail-mobile-20261117-staging-final",
+    "rollbackPreserved": true,
+    "privateFilesPreserved": true
+  },
+  "permanentDeletion": false
+}

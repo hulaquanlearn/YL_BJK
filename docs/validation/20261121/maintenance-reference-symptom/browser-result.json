@@ -1,0 +1,18 @@
+{
+  "syntheticRouting": true,
+  "plannedKnowledgeUsed": true,
+  "results": [
+    {
+      "width": 320,
+      "checks": 78
+    },
+    {
+      "width": 390,
+      "checks": 78
+    },
+    {
+      "width": 1440,
+      "checks": 63
+    }
+  ]
+}

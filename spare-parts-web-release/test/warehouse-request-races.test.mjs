@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import vm from 'node:vm'
 import { collectParts } from '../src/utils/collect-parts.mjs'
+import { usesTextPartLocation } from '../src/utils/inventory-presentation.mjs'
 import {createShelfPartsCache} from '../src/utils/shelf-parts-cache.mjs'
 
 const source = fs.readFileSync(new URL('../src/views/Warehouse3D.vue', import.meta.url), 'utf8')
@@ -15,7 +16,7 @@ function layoutHarness(getWarehouseLayout, getStagingPoints = async () => ({ dat
   const state = {
     shelfPartsCache:createShelfPartsCache(),shelfPartsRequestToken:0,sceneReady:ref(false),layoutRequestToken: 0,partModelsRequestToken:0,partModelDrawToken:0,partsLoading:ref(false),modelsPreparing:ref(false),workshopCode: ref('raw_grain'), loading: ref(false), layout: ref(null),loadError:ref(''),loadProgress:ref({phase:'layout'}),
     workshopOptions: ref([]), shelves: ref([]), stagingPoints: ref([]), selectedShelf: ref(null),
-    getWarehouseLayout, getStagingPoints, applyPhysicalShelfLayout: item => item, nextTick: async () => {},
+    getWarehouseLayout, getStagingPoints, usesTextPartLocation, applyPhysicalShelfLayout: item => item, nextTick: async () => {},
     scene: {}, initScene() {}, drawRoom() {}, drawShelves() {}, partModelMode: ref('hidden'), loadPartModels() {}
   }
   vm.createContext(state)
@@ -26,7 +27,7 @@ test('late warehouse response cannot replace the current workshop or stop its lo
   const old = deferred(), current = deferred(), calls = []
   const state = layoutHarness(({ workshopCode }) => { calls.push(workshopCode); return calls.length === 1 ? old.promise : current.promise })
   const first = state.loadLayout()
-  state.workshopCode.value = 'qu_making'
+  state.workshopCode.value = 'brewing'
   const second = state.loadLayout()
   old.resolve({ data: { room: { name: '旧库房' }, shelves: [{ id: 'old' }] } })
   await first
@@ -37,7 +38,7 @@ test('late warehouse response cannot replace the current workshop or stop its lo
   assert.equal(state.layout.value.room.name, '当前库房')
   assert.equal(state.shelves.value[0].id, 'current')
   assert.equal(state.loading.value, false)
-  assert.deepEqual(calls, ['raw_grain', 'qu_making'])
+  assert.deepEqual(calls, ['raw_grain', 'brewing'])
 })
 test('late staging response cannot overwrite a newer layout and disposed page cannot draw', async () => {
   const oldPoints = deferred()
@@ -99,6 +100,7 @@ test('part details open immediately without waiting for a shelf request, and can
   const shelfResponse = deferred()
   let draws = 0
   const state = {
+    usesTextPartLocation, canSwitchStockWorkshop: true,
     partLocationRequestToken: 0, stockDetailToken: 0, stockDetailVisible: ref(false), stockDetailLoading: ref(false),
     selectedPart: ref(null), allLocatedParts: ref([]), selectedPartId: ref(''), partOptions: ref([]),
     workshopCode: ref('raw_grain'), shelves: ref([{ shelfNo: 1 }]), activeGroup: ref(''), panelMode: ref(''),

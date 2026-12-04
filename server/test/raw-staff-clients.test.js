@@ -20,12 +20,10 @@ test('账号创建与编辑随车间切换岗位选项，原粮工段长提交 s
   assert.equal(JSON.stringify(page.data.positionNames),JSON.stringify(['待分配','员工','线长 / 组长','班长 / 工段长','维修人员（车间）','维修人员（厂家）']));
 });
 
-test('小程序员工不能提交盘点且门户仅保留备件',()=>{
-  const work=require('../../miniprogram/services/work-features');
+test('小程序原粮员工与线长不能提交盘点',()=>{
   for(const staffPosition of ['employee','group_leader']) {
     const user={role:'viewer',staffWorkshopCode:'raw_grain',workshopCode:'raw_grain',staffPosition};
     const previous=global.wx;global.wx={getStorageSync:()=>user};
     try {assert.equal(auth.canSubmitInventory(),false);} finally {global.wx=previous;}
-    assert.deepEqual(work.features(user).map(f=>f.id),['spare']);
   }
 });

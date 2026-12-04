@@ -1,0 +1,74 @@
+{
+  "at": "2026-11-18T05:04:46.2523389Z",
+  "count": 12,
+  "bytes": 666842628.0,
+  "items": [
+    {
+      "path": ".local\\inventory-knowledge-fix-20261118\\web-dist-built",
+      "bytes": 215998007,
+      "result": "recycled"
+    },
+    {
+      "path": ".local\\inventory-knowledge-fix-20261118\\web-dist-final",
+      "bytes": 215998345,
+      "result": "recycled"
+    },
+    {
+      "path": ".local\\inventory-knowledge-fix-20261118\\web-dist-approved",
+      "bytes": 215998345,
+      "result": "recycled"
+    },
+    {
+      "path": ".local\\inventory-knowledge-fix-20261118\\web-dist-isolated",
+      "bytes": 8778768,
+      "result": "recycled"
+    },
+    {
+      "path": ".local\\inventory-knowledge-fix-20261118\\payload",
+      "bytes": 3525457,
+      "result": "recycled"
+    },
+    {
+      "path": ".local\\inventory-knowledge-fix-20261118\\payload-final",
+      "bytes": 3478790,
+      "result": "recycled"
+    },
+    {
+      "path": ".local\\inventory-knowledge-fix-20261118\\esbuild-temp",
+      "bytes": 1903996,
+      "result": "recycled"
+    },
+    {
+      "path": ".local\\inventory-knowledge-fix-20261118\\deploy-payload.tar.gz",
+      "bytes": 1069264,
+      "result": "recycled"
+    },
+    {
+      "path": ".local\\inventory-knowledge-fix-20261118\\api-test.tar.gz",
+      "bytes": 35056,
+      "result": "recycled"
+    },
+    {
+      "path": ".local\\inventory-knowledge-fix-20261118\\failure.png",
+      "bytes": 44894,
+      "result": "recycled"
+    },
+    {
+      "path": ".local\\inventory-knowledge-fix-20261118\\inspect-header.cjs",
+      "bytes": 10740,
+      "result": "recycled"
+    },
+    {
+      "path": "miniprogram\\images\\icons\\盘点审批.png",
+      "bytes": 966,
+      "result": "recycled"
+    }
+  ],
+  "previouslyRecycled": [
+    "miniprogram/pages/approve/approve.js",
+    "miniprogram/pages/approve/approve.json",
+    "miniprogram/pages/approve/approve.wxml",
+    "miniprogram/pages/approve/approve.wxss"
+  ],
+  "restore": "使用 Windows 回收站恢复到原路径。保留本地源码备份、生产基线和最终成品。"
+}

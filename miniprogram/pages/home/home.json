@@ -1,5 +1,5 @@
 {
-  "navigationBarTitleText": "备件管理系统", 
+  "navigationBarTitleText": "备件管理",
   "navigationBarBackgroundColor": "#C6000B",  
   "navigationBarTextStyle": "white",
   "enablePullDownRefresh": true,

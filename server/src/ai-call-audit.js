@@ -1,16 +1,18 @@
 const {AsyncLocalStorage}=require('node:async_hooks'),fs=require('node:fs/promises'),path=require('node:path'),crypto=require('node:crypto');
 const {ApiError,asyncHandler}=require('./utils');
 const {providerFetch}=require('./ai-provider-transport');
+const {parseInquiry,questionWithoutWorkshops}=require('./inquiry-intent');
 const context=new AsyncLocalStorage(),stores=new WeakMap();
 const day=value=>new Date(new Date(value).getTime()+8*3600000).toISOString().slice(0,10);
 const clients=['web','miniprogram','android','unknown'];
-const features=['knowledge_chat','gpt_connection','raw_summary','fire_photo_recognition','robot_annotation_start','robot_annotations','robot_question','robot_modify','robot_connection'];
+const features=['knowledge_chat','gpt_connection','raw_summary','fire_photo_recognition','inventory_card_recognition','robot_annotation_start','robot_annotations','robot_question','robot_modify','robot_connection'];
 const outcomes=['pending','success','failed','blocked','fallback','restricted','interrupted'];
 function featureFor(req){
  if(req.method!=='POST')return null;
  if(req.path==='/ai/chat')return 'knowledge_chat';
+ if(req.path==='/ai/inquiry'&&parseInquiry(questionWithoutWorkshops(req.body?.question),req.body?.mode,req.body?.context).kind==='maintenance')return 'knowledge_chat';
  if(req.path==='/fire-inspection/photo-recognitions')return 'fire_photo_recognition';
- if(/^\/raw-duties\/reports\/\d+\/summary$/.test(req.path))return 'raw_summary';
+ if(req.path==='/inventory-card-recognitions')return 'inventory_card_recognition';
  if(req.path==='/robot-program/connection-check')return 'robot_connection';
  if(/^\/robot-program\/library\/[^/]+\/annotation-run$/.test(req.path))return 'robot_annotation_start';
  if(/^\/robot-program\/library\/[^/]+\/analyze$/.test(req.path))return req.body?.target?'robot_annotations':req.body?.mode==='modify'?'robot_modify':'robot_question';

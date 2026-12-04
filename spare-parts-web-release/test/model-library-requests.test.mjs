@@ -3,11 +3,12 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import vm from 'node:vm'
 import {modelRequestFailure} from '../src/utils/model-request-failure.mjs'
+import {stockReadScope} from '../src/utils/inventory-scope.mjs'
 const source=fs.readFileSync(new URL('../src/views/ModelLibrary.vue',import.meta.url),'utf8')
 const deferred=()=>{let resolve,reject;const promise=new Promise((a,b)=>{resolve=a;reject=b});return{resolve,reject,promise}}
 const ref=value=>({value})
 function harness(){
- const s={query:{workshopCode:'raw_grain',search:''},parts:ref([]),catalogParts:ref([]),categoryModels:ref([]),partsError:ref(''),categoryError:ref(''),catalogPartsError:ref(''),loading:ref(false),categoryLoading:ref(false),modelPage:ref(1),selected:new Set(),partsRequest:0,categoryRequest:0,catalogPartsRequest:0,catalogGeneration:0,normalizePartRows:rows=>rows,prepareCategoryCatalog:rows=>rows}
+ const s={stockReadScope,currentUser:{role:'admin'},query:{workshopCode:'raw_grain',search:''},parts:ref([]),catalogParts:ref([]),categoryModels:ref([]),partsError:ref(''),categoryError:ref(''),catalogPartsError:ref(''),loading:ref(false),categoryLoading:ref(false),modelPage:ref(1),selected:new Set(),partsRequest:0,categoryRequest:0,catalogPartsRequest:0,catalogGeneration:0,normalizePartRows:rows=>rows,prepareCategoryCatalog:rows=>rows}
  s.diagnostics=[];s.modelRequestFailure=(error,options)=>modelRequestFailure(error,{...options,logger:(_label,detail)=>s.diagnostics.push(detail)})
  vm.createContext(s)
  vm.runInContext(source.slice(source.indexOf('async function loadParts()'),source.indexOf('\nasync function showModelBindings'))+'\n'+source.slice(source.indexOf('async function loadCategoryModels()'),source.indexOf('\nasync function reloadCurrent()')),s)

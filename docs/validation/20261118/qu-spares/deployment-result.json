@@ -1,0 +1,20 @@
+{
+  "id": "qu-parts-20261118",
+  "status": "deployed-and-verified",
+  "at": "2026-11-18T02:02:03.991Z",
+  "checks": 8179,
+  "quRecords": 263,
+  "quStock": 1759,
+  "unit": "个",
+  "existingDataPreserved": true,
+  "modelsIndependent": true,
+  "webFiles": 1067,
+  "apiFiles": 9,
+  "changedWebFiles": 33,
+  "removedObsoleteWebFiles": 32,
+  "protectedFiles": 2374,
+  "restarted": [
+    "spare-parts-api"
+  ],
+  "rollback": "/opt/spare-parts/rollback/qu-parts-20261118"
+}

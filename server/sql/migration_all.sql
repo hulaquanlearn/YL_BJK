@@ -16,8 +16,4 @@ SOURCE sql/migration_raw_grain_layout_20260828.sql;
 SOURCE sql/migration_raw_grain_shelf_spacing_20260831.sql;
 SOURCE sql/migration_warehouse_3d_orientation_v1_1_3.sql;
 SOURCE sql/migration_knowledge_tags_equipment_scope_20260828.sql;
-SOURCE sql/migration_workshop_import_settings_20260830.sql;
-SOURCE sql/migration_part_category_models_20260831.sql;
-SOURCE sql/migration_v1_4_0.sql;
-
-SOURCE sql/migration_v1_4_1.sql;
+SOURCE sql/migration_knowledge_revisions_search_20260905.sql;

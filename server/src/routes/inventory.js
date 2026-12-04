@@ -1,20 +1,19 @@
 const express = require('express');
 const { pool } = require('../db');
-const { ApiError, asyncHandler, parseJson, positiveInt } = require('../utils');
+const { ApiError, asyncHandler, positiveInt } = require('../utils');
 const { inventoryOrderViews } = require('../inventory-order-view');
+const { freezeQuCount, quCountMonth, orderWorkbookRows, monthlyWorkbookRows } = require('../qu-inventory-count');
+const { makeQuInventoryCountWorkbook } = require('../qu-inventory-count-export');
 const {
   parseInventoryId,
   normalizeInventoryOrderLists,
   assertInventorySnapshots,
-  lockInventoryRows,
-  findPendingInventoryOrder
+  lockInventoryRows
 } = require('../inventory-guards');
-const { requireRole } = require('../auth');
 const {
   normalizeWorkshopCode,
-  assertWorkshopWrite,
   inventoryOrderScope,
-  assertInventoryOrderSubmit
+  inventoryOrderSubmitScope
 } = require('../workshop-scope');
 
 const router = express.Router();
@@ -36,18 +35,11 @@ function requireBoundedText(value, label, maxLength, { allowEmpty = false } = {}
   return text;
 }
 
-function idsFromLegacyOrder(order) {
-  const items = parseJson(order.inventoryAllList, []);
-  if (!Array.isArray(items)) return [];
-  const ids = new Set();
-  for (const item of items) {
-    try {
-      ids.add(parseInventoryId(item?.inventoryId ?? item?.partId));
-    } catch (_) {
-      // 历史数据可能不完整；忽略无法识别的单条，不得用它更新库存。
-    }
-  }
-  return [...ids].sort((a, b) => a - b);
+async function sendQuCountWorkbook(res, rows, name) {
+  const buffer = await makeQuInventoryCountWorkbook(rows);
+  res.set('Cache-Control', 'private, no-store');
+  res.attachment(name+'.xlsx');
+  res.type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet').send(buffer);
 }
 
 router.get('/inventory-orders', asyncHandler(async (req, res) => {
@@ -64,9 +56,10 @@ router.get('/inventory-orders', asyncHandler(async (req, res) => {
   }
   const scopeSql = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
   const [[counts]] = await pool.query(`SELECT COUNT(*) AS total,
-    SUM(approveStatus='待审批') AS pending,SUM(approveStatus='已通过') AS approved,
-    SUM(approveStatus='已驳回') AS rejected FROM inventory_orders ${scopeSql}`, params);
-  if (req.query.status) { conditions.push('approveStatus = ?'); params.push(req.query.status); }
+    SUM(approveStatus IN ('已完成','已通过')) AS completed,
+    SUM(approveStatus NOT IN ('已完成','已通过')) AS legacy FROM inventory_orders ${scopeSql}`, params);
+  if (req.query.status === '已完成') conditions.push("approveStatus IN ('已完成','已通过')");
+  else if (req.query.status === '历史未生效') conditions.push("approveStatus NOT IN ('已完成','已通过')");
   const whereSql = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
   const pageSize = positiveInt(req.query.pageSize ?? req.query.limit, 100, 200);
   const page = positiveInt(req.query.page, 1, 1000000);
@@ -78,6 +71,28 @@ router.get('/inventory-orders', asyncHandler(async (req, res) => {
   res.json({ success: true, data: await inventoryOrderViews(pool, rows), total: Number(totalRows[0].total), page, pageSize, summary });
 }));
 
+router.get('/inventory-orders/export', asyncHandler(async (req, res) => {
+  inventoryOrderScope(req.user, 'qu_making');
+  const { start, end } = quCountMonth(req.query.month);
+  const [orders] = await pool.query(
+    `SELECT * FROM inventory_orders WHERE workshop_code='qu_making' AND inventoryDate>=? AND inventoryDate<?
+       AND approveStatus IN ('已完成','已通过') ORDER BY inventoryDate DESC,createTime DESC,id DESC`,
+    [start, end]
+  );
+  const rows = monthlyWorkbookRows(await inventoryOrderViews(pool, orders));
+  if (!rows.length) throw new ApiError(404, '所选月份暂无制曲盘库记录');
+  await sendQuCountWorkbook(res, rows, 'qu-inventory-count-' + req.query.month);
+}));
+
+router.get('/inventory-orders/:id/export', asyncHandler(async (req, res) => {
+  inventoryOrderScope(req.user, 'qu_making');
+  const orderId = parseInventoryId(req.params.id, '盘点单ID');
+  const [[order]] = await pool.query("SELECT * FROM inventory_orders WHERE id=? AND workshop_code='qu_making' LIMIT 1", [orderId]);
+  if (!order) throw new ApiError(404, '制曲盘点单不存在');
+  const [detail] = await inventoryOrderViews(pool, [order]);
+  await sendQuCountWorkbook(res, orderWorkbookRows(detail), 'qu-inventory-count-' + orderId);
+}));
+
 router.get('/inventory-orders/:id', asyncHandler(async (req, res) => {
   const orderId = parseInventoryId(req.params.id, '盘点单ID');
   const [rows] = await pool.query('SELECT * FROM inventory_orders WHERE id = ? LIMIT 1', [orderId]);
@@ -87,17 +102,21 @@ router.get('/inventory-orders/:id', asyncHandler(async (req, res) => {
 }));
 
 router.post('/inventory-orders', asyncHandler(async (req, res) => {
-  inventoryOrderScope(req.user);
   const data = req.body || {};
+  const filterParams = data.filterParams && typeof data.filterParams === 'object' && !Array.isArray(data.filterParams)
+    ? data.filterParams
+    : {};
+  const requestedWorkshop = normalizeWorkshopCode(data.workshopCode);
+  const filterWorkshop = normalizeWorkshopCode(filterParams.workshopCode);
+  if (requestedWorkshop && filterWorkshop && requestedWorkshop !== filterWorkshop) {
+    throw new ApiError(400, '盘点车间与筛选车间不一致');
+  }
+  const expectedWorkshop = inventoryOrderSubmitScope(req.user, requestedWorkshop || filterWorkshop);
   const inventoryNo = requireBoundedText(data.inventoryNo || `INV-${Date.now()}`, '盘点单号', 100);
   const inventoryDate = requireDate(data.inventoryDate);
   const inventoryUser = requireBoundedText(req.user?.displayName || req.user?.username, '盘点人', 100);
   const inventoryRemark = requireBoundedText(data.inventoryRemark, '盘点说明', 60000, { allowEmpty: true });
-  const approveRemark = requireBoundedText(data.approveRemark, '审批说明', 60000, { allowEmpty: true });
-  const filterParams = data.filterParams && typeof data.filterParams === 'object' && !Array.isArray(data.filterParams)
-    ? data.filterParams
-    : {};
-  const normalized = normalizeInventoryOrderLists(data.inventoryAllList, data.abnormalList || []);
+  let normalized = normalizeInventoryOrderLists(data.inventoryAllList, data.abnormalList || []);
 
   const connection = await pool.getConnection();
   try {
@@ -107,24 +126,26 @@ router.post('/inventory-orders', asyncHandler(async (req, res) => {
     if (inventoryRows.length !== normalized.inventoryIds.length) {
       throw new ApiError(400, '部分盘点备件已不存在，请刷新后重试');
     }
-    assertInventorySnapshots(normalized, inventoryRows);
     const workshopCodes = [...new Set(inventoryRows.map(row => normalizeWorkshopCode(row.workshop_code, 'raw_grain')))];
     if (workshopCodes.length !== 1) {
       throw new ApiError(400, '一次盘点只能选择同一车间的备件');
     }
     const workshopCode = workshopCodes[0];
-    assertInventoryOrderSubmit(req.user, workshopCode);
-
-    const pendingOrder = await findPendingInventoryOrder(connection, normalized.inventoryIds);
-    if (pendingOrder) {
-      throw new ApiError(409, `盘点范围与待审批盘点单${pendingOrder.inventoryNo || pendingOrder.id}重复`);
+    // Older clients may omit the target. The locked inventory rows still establish one workshop.
+    if (expectedWorkshop && workshopCode !== expectedWorkshop) {
+      throw new ApiError(403, '所选备件不属于当前盘点车间');
+    }
+    assertInventorySnapshots(normalized, inventoryRows);
+    if (filterParams.quLedger === true) {
+      if (workshopCode !== 'qu_making') throw new ApiError(400, '盘库清单仅适用于制曲车间');
+      normalized = await freezeQuCount(connection, normalized, data.inventoryAllList);
     }
 
     const [result] = await connection.query(
       `INSERT INTO inventory_orders
        (inventoryNo, workshop_code, inventoryDate, filterParams, inventoryAllList, abnormalList,
-        inventoryUser, inventoryRemark, approveStatus, approveRemark)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, '待审批', ?)`,
+        inventoryUser, inventoryRemark, approveStatus)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, '已完成')`,
       [
         inventoryNo,
         workshopCode,
@@ -133,8 +154,7 @@ router.post('/inventory-orders', asyncHandler(async (req, res) => {
         JSON.stringify(normalized.normalizedAllList),
         JSON.stringify(normalized.normalizedAbnormalList),
         inventoryUser,
-        inventoryRemark,
-        approveRemark
+        inventoryRemark
       ]
     );
 
@@ -158,140 +178,26 @@ router.post('/inventory-orders', asyncHandler(async (req, res) => {
       itemParams
     );
 
+    for (const inventoryId of normalized.inventoryIds) {
+      const before = Number(inventoryRowById.get(inventoryId).quantity);
+      const actual = normalized.actualQuantityById.get(inventoryId);
+      await connection.query(`UPDATE inventory SET quantity=?,last_inventory_no=?,last_inventory_time=NOW(),last_inventory_date=? WHERE id=?`,
+        [actual, inventoryNo, inventoryDate, inventoryId]);
+      if (Math.abs(actual - before) > 1e-9) await connection.query(
+        `INSERT INTO stock_movements (inventory_id,movement_type,quantity,before_quantity,after_quantity,reason,operator_user_id,operator_name,related_order_no)
+         VALUES (?,'inventory_adjustment',?,?,?,?,?,?,?)`,
+        [inventoryId,Math.abs(actual-before),before,actual,'盘点差异调整',req.user.id,inventoryUser,inventoryNo]);
+    }
+
     await connection.commit();
     res.status(201).json({
       success: true,
-      msg: '盘点单已提交，等待审批',
-      data: { _id: String(result.insertId), inventoryNo, approveStatus: '待审批' }
+      msg: '盘点已保存，库存已同步',
+      data: { _id: String(result.insertId), inventoryNo, workshopCode, approveStatus: '已完成' }
     });
   } catch (error) {
     await connection.rollback();
     if (error?.code === 'ER_DUP_ENTRY') throw new ApiError(409, '盘点单号已存在，请刷新后重试');
-    throw error;
-  } finally {
-    connection.release();
-  }
-}));
-
-router.post('/inventory-orders/:id/approve', requireRole('admin', 'raw_grain', 'qu_making', 'brewing'), asyncHandler(async (req, res) => {
-  const orderId = parseInventoryId(req.params.id, '盘点单ID');
-  const status = req.body?.status;
-  if (!['已通过', '已驳回'].includes(status)) throw new ApiError(400, '审批状态无效');
-  const approveRemark = requireBoundedText(req.body?.approveRemark, '审批说明', 60000, { allowEmpty: true });
-
-  const connection = await pool.getConnection();
-  try {
-    await connection.beginTransaction();
-
-    const [initialRows] = await connection.query(
-      'SELECT * FROM inventory_orders WHERE id = ? LIMIT 1',
-      [orderId]
-    );
-    if (!initialRows.length) throw new ApiError(404, '盘点单不存在');
-    assertWorkshopWrite(req.user, normalizeWorkshopCode(initialRows[0].workshop_code, 'raw_grain'));
-    if (initialRows[0].approveStatus !== '待审批') throw new ApiError(409, '该盘点单已经处理');
-
-    const [initialItems] = await connection.query(
-      `SELECT inventory_id, snapshot_quantity, actual_quantity, is_abnormal
-       FROM inventory_order_items
-       WHERE order_id = ?
-       ORDER BY inventory_id`,
-      [orderId]
-    );
-    const inventoryIds = initialItems.length
-      ? initialItems.map(item => parseInventoryId(item.inventory_id))
-      : idsFromLegacyOrder(initialRows[0]);
-
-    if (inventoryIds.length) {
-      const inventoryRows = await lockInventoryRows(connection, inventoryIds);
-      if (inventoryRows.length !== inventoryIds.length) {
-        throw new ApiError(409, '盘点单中的部分库存记录已不存在');
-      }
-    }
-
-    const [orderRows] = await connection.query(
-      'SELECT * FROM inventory_orders WHERE id = ? FOR UPDATE',
-      [orderId]
-    );
-    if (!orderRows.length) throw new ApiError(404, '盘点单不存在');
-    assertWorkshopWrite(req.user, normalizeWorkshopCode(orderRows[0].workshop_code, 'raw_grain'));
-    if (orderRows[0].approveStatus !== '待审批') throw new ApiError(409, '该盘点单已经处理');
-
-    if (status === '已通过') {
-      const [lockedItems] = await connection.query(
-        `SELECT inventory_id, snapshot_quantity, actual_quantity, is_abnormal
-         FROM inventory_order_items
-         WHERE order_id = ?
-         ORDER BY inventory_id
-         FOR UPDATE`,
-        [orderId]
-      );
-      if (!lockedItems.length || lockedItems.length !== inventoryIds.length) {
-        throw new ApiError(409, '该盘点单缺少可验证的库存快照，请驳回后重新盘点');
-      }
-
-      const lockedInventoryRows = await lockInventoryRows(connection, inventoryIds);
-      const inventoryById = new Map(lockedInventoryRows.map(row => [Number(row.id), row]));
-      for (const item of lockedItems) {
-        const inventoryId = Number(item.inventory_id);
-        const currentQuantity = Number(inventoryById.get(inventoryId)?.quantity);
-        const snapshotQuantity = Number(item.snapshot_quantity);
-        if (!Number.isFinite(currentQuantity)
-          || !Number.isFinite(snapshotQuantity)
-          || Math.abs(currentQuantity - snapshotQuantity) > 1e-9) {
-          throw new ApiError(409, '库存已在盘点提交后发生变化，请驳回该盘点单后重新盘点');
-        }
-        if (Number(item.is_abnormal) === 1) {
-          const actualQuantity = Number(item.actual_quantity);
-          if (!Number.isFinite(actualQuantity) || actualQuantity < 0) {
-            throw new ApiError(409, `库存记录${inventoryId}的实盘库存无效`);
-          }
-          await connection.query('UPDATE inventory SET quantity = ? WHERE id = ?', [actualQuantity, inventoryId]);
-          if (Math.abs(actualQuantity - currentQuantity) > 1e-9) {
-            await connection.query(
-              `INSERT INTO stock_movements
-               (inventory_id, movement_type, quantity, before_quantity, after_quantity, reason,
-                operator_user_id, operator_name, related_order_no)
-               VALUES (?, 'inventory_adjustment', ?, ?, ?, ?, ?, ?, ?)`,
-              [inventoryId, Math.abs(actualQuantity - currentQuantity), currentQuantity, actualQuantity,
-                `盘点差异调整：${approveRemark || orderRows[0].inventoryNo}`,
-                req.user.id, req.user.displayName, orderRows[0].inventoryNo]
-            );
-          }
-        }
-      }
-
-      const placeholders = inventoryIds.map(() => '?').join(',');
-      await connection.query(
-        `UPDATE inventory
-         SET last_inventory_no = ?, last_inventory_time = NOW(), last_inventory_date = ?
-         WHERE id IN (${placeholders})`,
-        [orderRows[0].inventoryNo, orderRows[0].inventoryDate, ...inventoryIds]
-      );
-    } else if (inventoryIds.length) {
-      // 兼容旧版提交即写完成日期的盘点单：只清理本单写入的标记。
-      const placeholders = inventoryIds.map(() => '?').join(',');
-      await connection.query(
-        `UPDATE inventory
-         SET last_inventory_no = NULL, last_inventory_time = NULL, last_inventory_date = NULL
-         WHERE id IN (${placeholders}) AND last_inventory_no = ?`,
-        [...inventoryIds, orderRows[0].inventoryNo]
-      );
-    }
-
-    await connection.query(
-      `UPDATE inventory_orders
-       SET approveStatus = ?, approveRemark = ?, approveTime = NOW()
-       WHERE id = ?`,
-      [status, approveRemark, orderId]
-    );
-    await connection.commit();
-    res.json({
-      success: true,
-      msg: status === '已通过' ? '审批通过，库存已同步' : '盘点单已驳回，可重新盘点'
-    });
-  } catch (error) {
-    await connection.rollback();
     throw error;
   } finally {
     connection.release();

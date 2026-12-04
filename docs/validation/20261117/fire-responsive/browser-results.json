@@ -1,0 +1,124 @@
+{
+  "status": "passed",
+  "candidate": "final isolated production candidate",
+  "scope": "synthetic local API and Android user-agent; no physical device or production inspection",
+  "mobileViewport": {
+    "width": 390,
+    "height": 844
+  },
+  "desktopViewport": {
+    "width": 1280,
+    "height": 900
+  },
+  "browseResults": [
+    {
+      "code": "010",
+      "detailVisible": true,
+      "loading": false,
+      "photos": 1,
+      "viewport": 390,
+      "overflow": false
+    },
+    {
+      "code": "010",
+      "closed": {
+        "detailVisible": false,
+        "photos": 0
+      }
+    },
+    {
+      "code": "030",
+      "detailVisible": true,
+      "loading": false,
+      "photos": 1,
+      "viewport": 390,
+      "overflow": false
+    },
+    {
+      "code": "030",
+      "closed": {
+        "detailVisible": false,
+        "photos": 0
+      }
+    },
+    {
+      "code": "X040",
+      "detailVisible": true,
+      "loading": false,
+      "photos": 1,
+      "viewport": 390,
+      "overflow": false
+    },
+    {
+      "code": "X040",
+      "closed": {
+        "detailVisible": false,
+        "photos": 0
+      }
+    },
+    {
+      "code": "050",
+      "detailVisible": true,
+      "loading": false,
+      "photos": 1,
+      "viewport": 390,
+      "overflow": false
+    },
+    {
+      "code": "050",
+      "closed": {
+        "detailVisible": false,
+        "photos": 0
+      }
+    },
+    {
+      "code": "010",
+      "detailVisible": true,
+      "loading": false,
+      "photos": 1,
+      "viewport": 390,
+      "overflow": false
+    },
+    {
+      "code": "010",
+      "closed": {
+        "detailVisible": false,
+        "photos": 0
+      }
+    },
+    {
+      "code": "030",
+      "detailVisible": true,
+      "loading": false,
+      "photos": 1,
+      "viewport": 390,
+      "overflow": false
+    },
+    {
+      "code": "030",
+      "closed": {
+        "detailVisible": false,
+        "photos": 0
+      }
+    }
+  ],
+  "stalledDetail": {
+    "loading": true,
+    "closeEnabled": true,
+    "requestCanceled": true
+  },
+  "slowPhoto": {
+    "detailVisible": true,
+    "loading": false,
+    "photoCount": 0,
+    "closeEnabled": true
+  },
+  "recognitionStop": {
+    "requestIntercepted": true,
+    "unlocked": true,
+    "photoRetained": true,
+    "responseIgnored": true
+  },
+  "desktopRecord": true,
+  "consoleErrors": []
+}

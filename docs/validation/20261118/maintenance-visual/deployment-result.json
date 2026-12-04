@@ -1,0 +1,19 @@
+{
+  "at": "2026-11-18T05:56:40.235Z",
+  "id": "maintenance-visual-20261118",
+  "status": "deployed-and-verified",
+  "checks": 14435,
+  "webFiles": 1070,
+  "changedWebFiles": 33,
+  "removedObsoleteWebFiles": 32,
+  "apiFiles": 0,
+  "protectedFiles": 2386,
+  "protectedPreserved": true,
+  "androidUnchanged": true,
+  "webAndApiProcessesPreserved": true,
+  "noSchemaOrBusinessWrites": true,
+  "apiUnchanged": true,
+  "restarted": [],
+  "rollback": "/opt/spare-parts/rollback/maintenance-visual-20261118",
+  "recycledStaging": "/opt/spare-parts/recycle-bin/maintenance-visual-20261118-staging-1794981400236"
+}

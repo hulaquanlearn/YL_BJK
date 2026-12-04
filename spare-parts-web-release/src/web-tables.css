@@ -1,0 +1,153 @@
+:is(#app, .el-overlay) .el-table.web-data-table {
+  --el-table-header-bg-color: #f2f5f8;
+  --el-table-header-text-color: #465c70;
+  --el-table-text-color: #263a4d;
+  --el-table-border-color: #e4eaf0;
+  --el-table-row-hover-bg-color: #f0f6fb;
+  --el-table-row-hover-border-color: var(--el-table-border-color);
+  min-width: 0;
+  max-width: 100%;
+  font-size: 13px;
+  color: var(--el-table-text-color);
+}
+
+:is(#app, .el-overlay) .web-data-table th.el-table__cell {
+  height: 40px;
+  padding: 7px 0;
+  color: var(--el-table-header-text-color);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+:is(#app, .el-overlay) .web-data-table td.el-table__cell {
+  padding: 9px 0;
+}
+
+.web-data-table .el-table__cell > .cell {
+  padding-inline: 12px;
+  line-height: 20px;
+}
+
+.web-data-table td .cell:not(.el-tooltip) {
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+
+.web-data-table .is-right,
+.web-data-table .table-date,
+.web-data-table .table-code {
+  font-variant-numeric: tabular-nums;
+}
+
+.web-data-table .table-date .cell {
+  white-space: nowrap;
+}
+
+.web-data-table .table-code .cell {
+  overflow-wrap: anywhere;
+}
+
+.web-data-table .el-table-column--selection > .cell {
+  padding-inline: 8px;
+}
+
+.web-data-table .el-table__empty-block {
+  min-height: 104px;
+}
+
+.web-data-table .el-button.is-link:focus-visible,
+.web-plain-table a:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+:is(.web-plain-table, .md-content table) {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  color: #263a4d;
+  font-size: 13px;
+  line-height: 1.55;
+  text-align: left;
+}
+
+:is(table.web-plain-table, .md-content table) :is(th, td) {
+  padding: 9px 12px;
+  border-bottom: 1px solid #e4eaf0;
+  text-align: inherit;
+  overflow-wrap: anywhere;
+}
+
+:is(table.web-plain-table, .md-content table) thead th {
+  background: #f2f5f8;
+  color: #465c70;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+:is(.web-plain-table, .md-content table) tbody tr:hover {
+  background: #f0f6fb;
+}
+
+.web-data-table .material-cell > strong,
+.web-data-table .material-cell > span {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.web-data-table .part-link :is(strong, small) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.web-plain-table.data-catalog-table {
+  font-size: 13px;
+}
+
+.web-plain-table.data-catalog-table th:first-child { width: 42%; }
+.web-plain-table.data-catalog-table th:last-child { width: 206px; }
+.web-plain-table.data-catalog-table tr > :last-child { text-align: right; }
+.web-plain-table.data-catalog-table .data-actions .el-button { margin: 0 0 0 12px; }
+
+.web-plain-table.crane-parts-table thead th:first-child { width: 37%; }
+.web-plain-table.crane-axes-table thead th:nth-child(1) { width: 138px; }
+.web-plain-table.crane-axes-table thead th:nth-child(2) { width: 96px; }
+.web-plain-table.crane-axes-table thead th:nth-child(3) { width: 62px; }
+.web-plain-table.crane-axes-table { min-width: 550px; }
+.web-plain-table.import-example th:first-child { width: 42%; }
+.web-plain-table.import-example td:first-child { font-variant-numeric: tabular-nums; }
+
+.icm-table .icm-order-link {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+:is(#app, .el-overlay) .icm-records .icm-pagination { padding: 10px 12px; }
+
+.icm-table .icm-results > span {
+  padding: 1px 7px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.icm-table .icm-normal { background: #eaf6ef; }
+.icm-table .icm-gain, .icm-table .icm-pending { background: #fff4df; }
+.icm-table .icm-loss { background: #fcecef; }
+.icm-table .icm-muted { padding-inline: 0; font-weight: 400; }
+
+.md-content table {
+  margin: 12px 0;
+  table-layout: auto;
+}
+
+.md-content table :is(th, td)[align="center"] { text-align: center; }
+.md-content table :is(th, td)[align="right"] { text-align: right; font-variant-numeric: tabular-nums; }
+
+@media (max-width: 800px) {
+  .web-plain-table.data-catalog-table tbody tr { display: block; }
+  .web-plain-table.data-catalog-table td { padding: 5px 8px; }
+  .web-plain-table.data-catalog-table td:last-child { text-align: left; }
+  .web-plain-table.data-catalog-table .data-actions .el-button { margin: 0 12px 0 0; }
+}

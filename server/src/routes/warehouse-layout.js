@@ -1,7 +1,7 @@
 const express = require('express');
 const { pool } = require('../db');
 const { ApiError, asyncHandler } = require('../utils');
-const { WORKSHOPS, normalizeWorkshopCode, assertWorkshopWrite, requireAnyWorkshopEditor } = require('../workshop-scope');
+const { WORKSHOPS, partsReadScope, assertWorkshopWrite, requireAnyWorkshopEditor } = require('../workshop-scope');
 const { parseShelfNo, normalizeShelfName, renumberLocationCode, toShelf } = require('../warehouse-layout');
 
 const router = express.Router();
@@ -81,8 +81,9 @@ async function selectShelves(whereSql = '', params = [], connection = pool) {
 }
 
 router.get('/warehouse-layout', asyncHandler(async (req, res) => {
-  const workshopCode = normalizeWorkshopCode(req.query.workshopCode, 'raw_grain');
+  const workshopCode = partsReadScope(req.user, req.query.workshopCode) || 'raw_grain';
   const workshop = WORKSHOPS.find(item => item.code === workshopCode);
+  const ownWorkshop = partsReadScope(req.user);
   const [shelves, room] = await Promise.all([
     selectShelves('WHERE s.active = 1 AND s.workshop_code = ?', [workshopCode]),
     selectRoom(workshopCode, workshop?.name)
@@ -91,7 +92,7 @@ router.get('/warehouse-layout', asyncHandler(async (req, res) => {
     success: true,
     data: {
       workshop: workshop || { code: workshopCode, name: workshopCode },
-      workshops: WORKSHOPS,
+      workshops: ownWorkshop ? WORKSHOPS.filter(item => item.code === ownWorkshop) : WORKSHOPS,
       room,
       locationCode: {
         shelf: '前2位为货架号',
@@ -219,7 +220,7 @@ function toStagingPoint(row) {
 }
 
 router.get('/staging-points', asyncHandler(async (req, res) => {
-  const workshopCode = normalizeWorkshopCode(req.query.workshopCode, 'raw_grain');
+  const workshopCode = partsReadScope(req.user, req.query.workshopCode) || 'raw_grain';
   const [rows] = await pool.query(
     'SELECT id, workshop_code AS workshopCode, name, position_x AS positionX, position_z AS positionZ, description, sort_order AS sortOrder FROM staging_points WHERE active=1 AND workshop_code=? ORDER BY sort_order ASC, id ASC',
     [workshopCode]

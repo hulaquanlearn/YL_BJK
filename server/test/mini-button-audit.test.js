@@ -2,7 +2,7 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 const root=path.resolve(__dirname,'../../miniprogram');
 function definition(name,api={}){
  let page;const auth={requireLogin:()=>true,getUser:()=>({role:'viewer'}),isAdmin:()=>false,isViewer:()=>true,canSubmitInventory:()=>false};
- vm.runInNewContext(fs.readFileSync(path.join(root,`pages/${name}/${name}.js`),'utf8'),{Page:p=>page=p,require:p=>p.includes('/api')?api:p.includes('/auth')?auth:p.includes('/utils')?require(path.join(root,'services/utils.js')):{},console,wx:{},setTimeout,clearTimeout});
+ vm.runInNewContext(fs.readFileSync(path.join(root,`pages/${name}/${name}.js`),'utf8'),{Page:p=>page=p,require:p=>p.includes('/api')?api:p.includes('/auth')?auth:p.endsWith('/inventory-display.js')||p.endsWith('/utils.js')?require(path.join(root,'services',path.basename(p))):{},console,wx:{},setTimeout,clearTimeout});
  return {...page,data:structuredClone(page.data),setData(values,callback){Object.assign(this.data,values);callback?.()}};
 }
 test('all mini-program template button handlers and registered page paths exist',()=>{
@@ -22,6 +22,8 @@ test('mini inventory labels distinguish missing reorder point and retain zero as
  assert.equal(p.formatPart({totalStock:3,reorderPoint:0}).stockStatus,'normal');
  assert.equal(p.formatPart({totalStock:0,reorderPoint:null}).stockStatus,'zero');
  assert.equal(p.formatPart({totalStock:3,reorderPoint:3}).stockStatus,'low');
+ assert.equal(p.formatPart({workshopCode:'qu_making',warehouseAreaName:'4160'}).locationDisplay,'');
+ assert.equal(p.formatPart({workshopCode:'qu_making',locationNote:'二楼电气柜旁'}).locationDisplay,'二楼电气柜旁');
 });
 test('mini low-stock page can return to all stock without discarding location filters',()=>{
  const p=definition('index');p.data.lowStockOnly=true;p.data.appliedArea='五粮货区';let refreshed=false;p.refreshParts=()=>refreshed=true;p.showAllStock();

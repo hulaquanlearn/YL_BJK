@@ -18,7 +18,7 @@ function readState({env=process.env,file=privateFile(),skipFile=false}={}){
  }catch{throw storageError();}
 }
 function baseSettings(env=process.env){const state=readState({env,skipFile:env!==process.env});return {provider:state.provider,apiUrl:state.apiUrl,model:state.model,token:state.key,visionEnabled:state.visionEnabled,configuredOverride:state.configuredOverride};}
-const featureModels={knowledge:'KNOWLEDGE_AI_MODEL',rawSummary:'RAW_DUTY_AI_MODEL',firePhoto:'FIRE_PHOTO_AI_MODEL'};
+const featureModels={knowledge:'KNOWLEDGE_AI_MODEL',firePhoto:'FIRE_PHOTO_AI_MODEL'};
 function featureSettings(feature,env=process.env,base=baseSettings(env)){
  if(Object.hasOwn(featureModels,feature)&&env.RAW_GRAIN_BJK_API_KEY)return {...base,provider:'deepseek',apiUrl:ENDPOINT,token:keyInput(env.RAW_GRAIN_BJK_API_KEY),model:modelInput(env[featureModels[feature]]||'deepseek-flash'),visionEnabled:true,configuredOverride:true,accountLabel:'原粮 bjk'};
  return base;

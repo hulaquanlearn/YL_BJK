@@ -1,4 +1,4 @@
-const { ApiError, parseJson } = require('./utils');
+const { ApiError } = require('./utils');
 
 const MAX_INVENTORY_ITEMS = 2000;
 
@@ -9,14 +9,6 @@ function parseInventoryId(value, label = '库存记录ID') {
   const id = Number(text);
   if (!Number.isSafeInteger(id) || id < 1) throw new ApiError(400, `${label}无效`);
   return id;
-}
-
-function tryParseInventoryId(value) {
-  try {
-    return parseInventoryId(value);
-  } catch (_) {
-    return null;
-  }
 }
 
 function parseNonNegativeQuantity(value, label = '实盘库存') {
@@ -46,7 +38,8 @@ function normalizeInventoryOrderLists(allList, abnormalList) {
     allIdSet.add(id);
     inventoryIds.push(id);
     const snapshotStock = parseNonNegativeQuantity(item.snapshotStock ?? item.sysStockNum, `库存记录${id}的账面快照`);
-    return { ...item, partId: String(id), snapshotStock, sysStockNum: snapshotStock };
+    const { maxStock, reorderPoint, ...countItem } = item;
+    return { ...countItem, partId: String(id), snapshotStock, sysStockNum: snapshotStock };
   });
 
   const submittedAbnormalById = new Map();
@@ -59,7 +52,8 @@ function normalizeInventoryOrderLists(allList, abnormalList) {
     if (submittedAbnormalById.has(id)) throw new ApiError(400, `异常库存记录${id}重复`);
 
     const actualQuantity = parseNonNegativeQuantity(item.actualStock, `库存记录${id}的实盘库存`);
-    submittedAbnormalById.set(id, { ...item, actualStock: actualQuantity });
+    const { maxStock, reorderPoint, ...countItem } = item;
+    submittedAbnormalById.set(id, { ...countItem, actualStock: actualQuantity });
   });
   const abnormalIdSet = new Set(), actualQuantityById = new Map(), normalizedAbnormalList = [];
   for (const item of normalizedAllList) {
@@ -109,59 +103,11 @@ async function lockInventoryRows(connection, inventoryIds) {
   return rows;
 }
 
-async function findPendingInventoryOrder(connection, inventoryIds, excludeOrderId = null) {
-  if (!inventoryIds.length) return null;
-
-  const placeholders = inventoryIds.map(() => '?').join(',');
-  const excludeSql = excludeOrderId === null ? '' : 'AND io.id <> ?';
-  const detailParams = excludeOrderId === null
-    ? inventoryIds
-    : [...inventoryIds, excludeOrderId];
-  const [detailRows] = await connection.query(
-    `SELECT io.id, io.inventoryNo
-     FROM inventory_order_items item
-     INNER JOIN inventory_orders io ON io.id = item.order_id
-     WHERE item.inventory_id IN (${placeholders})
-       AND io.approveStatus = '待审批'
-       ${excludeSql}
-     ORDER BY io.id
-     LIMIT 1
-     FOR UPDATE`,
-    detailParams
-  );
-  if (detailRows.length) return detailRows[0];
-
-  const legacyParams = excludeOrderId === null ? [] : [excludeOrderId];
-  const [legacyRows] = await connection.query(
-    `SELECT io.id, io.inventoryNo, io.inventoryAllList
-     FROM inventory_orders io
-     WHERE io.approveStatus = '待审批'
-       ${excludeSql}
-       AND NOT EXISTS (
-         SELECT 1 FROM inventory_order_items item WHERE item.order_id = io.id
-       )
-     ORDER BY io.id
-     FOR UPDATE`,
-    legacyParams
-  );
-  const wantedIds = new Set(inventoryIds);
-  for (const order of legacyRows) {
-    const items = parseJson(order.inventoryAllList, []);
-    const overlaps = Array.isArray(items) && items.some(item => {
-      const id = tryParseInventoryId(item?.inventoryId ?? item?.partId);
-      return id !== null && wantedIds.has(id);
-    });
-    if (overlaps) return order;
-  }
-  return null;
-}
-
 module.exports = {
   MAX_INVENTORY_ITEMS,
   parseInventoryId,
   parseNonNegativeQuantity,
   normalizeInventoryOrderLists,
   assertInventorySnapshots,
-  lockInventoryRows,
-  findPendingInventoryOrder
+  lockInventoryRows
 };

@@ -6,21 +6,25 @@ import android.widget.ImageView;
 final class NativeIcons {
     static int resource(String type) {
         switch(type) {
-            case "bell":return R.drawable.ic_lucide_bell;
             case "person":return R.drawable.ic_lucide_user_round;
             case "star":return R.drawable.ic_lucide_star;
             case "arrow":return R.drawable.ic_lucide_chevron_right;
             case "logout":return R.drawable.ic_lucide_log_out;
             case "refresh":return R.drawable.ic_lucide_refresh_cw;
             case "book":return R.drawable.ic_lucide_book_open;
+            case "robot":return R.drawable.ic_lucide_cpu;
+            case "inquiry":return R.drawable.ic_lucide_messages_square;
             case "inventory":return R.drawable.ic_lucide_package_search;
             case "movement":return R.drawable.ic_lucide_arrow_left_right;
             case "cart":return R.drawable.ic_lucide_shopping_cart;
             case "layers":return R.drawable.ic_lucide_boxes;
             case "check":return R.drawable.ic_lucide_clipboard_check;
-            case "duties":return R.drawable.ic_lucide_calendar_check;
             case "fire":return R.drawable.ic_lucide_fire_extinguisher;
             case "agv":return R.drawable.ic_lucide_forklift;
+            case "camera":return R.drawable.ic_lucide_camera;
+            case "maintenance":return R.drawable.ic_lucide_wrench;
+            case "inspection":return R.drawable.ic_lucide_clipboard_list;
+            case "password":return R.drawable.ic_lucide_key_round;
             default:return R.drawable.ic_lucide_layout_grid;
         }
     }
@@ -28,15 +32,25 @@ final class NativeIcons {
         ImageView icon=new ImageView(c);icon.setImageResource(resource(type));icon.setColorFilter(color);icon.setScaleType(ImageView.ScaleType.FIT_CENTER);icon.setImportantForAccessibility(ImageView.IMPORTANT_FOR_ACCESSIBILITY_NO);return icon;
     }
     static String forPath(String p){
-        if(p.startsWith("/agv-vehicles"))return "agv";
-        if(p.startsWith("/fire-inspection"))return "fire";
-        if(p.contains("knowledge"))return "book";
-        if(p.contains("duties"))return "duties";
-        if(p.contains("warehouse"))return "layers";
-        if(p.contains("replenishment"))return "cart";
-        if(p.contains("movements"))return "movement";
-        if(p.contains("check"))return "check";
-        if(p.contains("account"))return "person";
-        return "inventory";
+        // Match the route, not words inside filters or query values.
+        String route=p==null?"":p.split("[?#]",2)[0];
+        switch(route) {
+            case "/inventory":return "inventory";
+            case "/movements":return "movement";
+            case "/replenishment":return "cart";
+            case "/warehouse-3d":return "layers";
+            case "/inventory-count":return "camera";
+            case "/check":return "check";
+            case "/robot-program":return "robot";
+            case "/knowledge":return "book";
+            case "/intelligent-inquiry":return "inquiry";
+            case "/fire-inspection":return "fire";
+            case "/maintenance-records":return "maintenance";
+            case "/professional-inspection":return "inspection";
+            case "/agv-vehicles":return "agv";
+            case "/control-passwords":return "password";
+            case "/account":return "person";
+            default:return "grid";
+        }
     }
 }

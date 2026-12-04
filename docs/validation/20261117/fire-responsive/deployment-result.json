@@ -1,0 +1,18 @@
+{
+  "at": "2026-11-17T06:29:56.309Z",
+  "id": "fire-responsive-20261117",
+  "status": "deployed-and-verified",
+  "checks": 13951,
+  "webFiles": 1066,
+  "changedWebFiles": 32,
+  "removedObsoleteWebFiles": 31,
+  "apiFiles": 0,
+  "protectedFiles": 2265,
+  "protectedPreserved": true,
+  "androidUnchanged": true,
+  "webAndApiProcessesPreserved": true,
+  "noSchemaOrBusinessWrites": true,
+  "apiUnchanged": true,
+  "restarted": [],
+  "rollback": "/opt/spare-parts/rollback/fire-responsive-20261117"
+}

@@ -1,0 +1,15 @@
+{
+  "status": "passed",
+  "checks": 22,
+  "results": [
+    {
+      "mobile": false,
+      "passed": true
+    },
+    {
+      "mobile": true,
+      "passed": true
+    }
+  ],
+  "errors": []
+}

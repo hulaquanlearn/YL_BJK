@@ -1,0 +1,39 @@
+{
+  "finalCandidatePreserved": true,
+  "method": "Windows Recycle Bin",
+  "at": "2026-11-18T10:04:06.4931586+08:00",
+  "bytes": 234468949.0,
+  "count": 6,
+  "items": [
+    {
+      "path": "D:\\wx_xiangm\\xiangmu\\.local\\qu-parts-20261118\\web-dist-isolated",
+      "status": "recycled",
+      "bytes": 8610146.0
+    },
+    {
+      "path": "D:\\wx_xiangm\\xiangmu\\.local\\qu-parts-20261118\\web-dist-built",
+      "status": "recycled",
+      "bytes": 215986722.0
+    },
+    {
+      "path": "D:\\wx_xiangm\\xiangmu\\.local\\qu-parts-20261118\\payload",
+      "status": "recycled",
+      "bytes": 3426548.0
+    },
+    {
+      "path": "D:\\wx_xiangm\\xiangmu\\.local\\qu-parts-20261118\\payload-r2",
+      "status": "recycled",
+      "bytes": 3458163.0
+    },
+    {
+      "path": "D:\\wx_xiangm\\xiangmu\\.local\\qu-parts-20261118\\payload.tar.gz",
+      "status": "recycled",
+      "bytes": 1083294
+    },
+    {
+      "path": "D:\\wx_xiangm\\xiangmu\\.local\\qu-parts-20261118\\esbuild-temp",
+      "status": "recycled",
+      "bytes": 1904076.0
+    }
+  ]
+}

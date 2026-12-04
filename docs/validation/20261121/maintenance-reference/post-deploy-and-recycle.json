@@ -1,0 +1,16 @@
+{
+  "legacyCount": 14,
+  "references": 0,
+  "corrections": 0,
+  "historyLookup": "passed",
+  "original": "/opt/spare-parts/staging/maintenance-reference-20261121",
+  "recycle": "/opt/spare-parts/recycle-bin/maintenance-reference-20261121-staging-1795245646640",
+  "at": "2026-11-21T07:20:46.640Z",
+  "contents": [
+    "deploy.cjs",
+    "payload-release",
+    "preflight-src",
+    "production-check.cjs"
+  ],
+  "restore": "Move this directory back to original if needed for verification. The active rollback copy is in /opt/spare-parts/rollback/maintenance-reference-20261121"
+}

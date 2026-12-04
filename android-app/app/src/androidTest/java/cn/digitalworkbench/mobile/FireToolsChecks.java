@@ -3,8 +3,11 @@ package cn.digitalworkbench.mobile;
 import android.app.Activity;
 import android.app.Instrumentation;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.net.Uri;
 import android.os.Handler;
+import android.provider.MediaStore;
+import android.webkit.WebChromeClient;
 import android.webkit.WebView;
 import androidx.core.content.FileProvider;
 import java.io.File;
@@ -76,7 +79,56 @@ final class FireToolsChecks {
             require(error.get() == null); require(callbacks.get() == 1); require(selected.get() != null && successUri.equals(selected.get()[0])); require(successPhoto.isFile());
             try (java.io.InputStream in = screen.getContentResolver().openInputStream(successUri)) { require(in != null && in.read() == 255); }
             successPhoto.delete();
+            for (String path : new String[]{"/maintenance-records", "/professional-inspection"}) {
+                require(NativeFireTools.fieldCameraRequest(path, new String[]{"image/jpeg"}, 0, false));
+                require(!NativeFireTools.fieldCameraRequest(path, new String[]{"image/jpeg", "image/png"}, 1, false));
+                fieldPhotoRoundTrip(web, tools, path);
+            }
+            require(!NativeFireTools.fieldCameraRequest("/knowledge", new String[]{"image/jpeg"}, 0, true));
         } finally { instrumentation.runOnMainSync(() -> { if (holder.get() != null) holder.get().close(); screen.finish(); }); }
         return checks;
+    }
+
+    private void fieldPhotoRoundTrip(WebView web, NativeFireTools tools, String path) throws Exception {
+        CountDownLatch loaded = new CountDownLatch(1);
+        String target = origin + path;
+        instrumentation.runOnMainSync(() -> {
+            web.setWebViewClient(new android.webkit.WebViewClient() {
+                @Override public android.webkit.WebResourceResponse shouldInterceptRequest(WebView view, android.webkit.WebResourceRequest request) {
+                    return new android.webkit.WebResourceResponse("text/html", "UTF-8",
+                            new java.io.ByteArrayInputStream("<html>Field camera fixture</html>".getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+                }
+                @Override public void onPageFinished(WebView view, String url) { if (target.equals(url)) loaded.countDown(); }
+            });
+            web.loadUrl(target);
+        });
+        require(loaded.await(8, TimeUnit.SECONDS));
+        WebChromeClient.FileChooserParams input = new WebChromeClient.FileChooserParams() {
+            @Override public int getMode() { return MODE_OPEN; }
+            @Override public String[] getAcceptTypes() { return new String[]{"image/jpeg"}; }
+            @Override public boolean isCaptureEnabled() { return false; }
+            @Override public CharSequence getTitle() { return null; }
+            @Override public String getFilenameHint() { return null; }
+            @Override public Intent createIntent() { throw new AssertionError("Capture must dispatch the system camera directly"); }
+        };
+        Instrumentation.ActivityMonitor monitor = instrumentation.addMonitor(
+                new IntentFilter(MediaStore.ACTION_IMAGE_CAPTURE), null, true);
+        AtomicReference<Uri[]> result = new AtomicReference<>();
+        File capture;
+        try {
+            instrumentation.runOnMainSync(() -> tools.choose(result::set, input));
+            require(monitor.getHits() == 1);
+            capture = (File) field(tools, "cameraFile");
+            require(capture != null && capture.isFile());
+            try (java.io.FileOutputStream out = new java.io.FileOutputStream(capture)) {
+                android.graphics.Bitmap.createBitmap(8, 8, android.graphics.Bitmap.Config.ARGB_8888)
+                        .compress(android.graphics.Bitmap.CompressFormat.JPEG, 80, out);
+            }
+            instrumentation.runOnMainSync(() -> tools.result(NativeFireTools.TAKE_PHOTO, Activity.RESULT_OK, null));
+            require(result.get() != null && result.get().length == 1 && "content".equals(result.get()[0].getScheme()));
+            capture.delete();
+        } finally {
+            instrumentation.removeMonitor(monitor);
+        }
     }
 }

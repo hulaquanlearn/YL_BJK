@@ -1145,3 +1145,9 @@
 
 .program-parameter-value input[type=number]{appearance:textfield;-moz-appearance:textfield}
 .program-parameter-value input[type=number]::-webkit-inner-spin-button,.program-parameter-value input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.abb-program-control .program-source-details{grid-column:1/-1}
+.abb-program-control .program-source-row{display:grid;grid-template-columns:50px minmax(max-content,1fr);gap:9px;white-space:pre;min-height:20px}
+.abb-program-control .program-source-row>span{text-align:right;color:#a4bdd2;border-right:1px solid #516879;padding-right:6px}
+.abb-program-control .program-source-row.current{background:#365764;color:#fff}
+.abb-program-control .program-source-row.current>span{color:#9ae7ec}
+.abb-program-control .program-signals>.robot-data-table{margin-top:8px}

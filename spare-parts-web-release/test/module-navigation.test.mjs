@@ -45,13 +45,27 @@ test('work storage has no business entry and old bookmarks redirect into the per
  for(const source of [appSource,portalSource])assert.doesNotMatch(source,/to="\/work-storage"/)
  assert.match(routerSource,/path: '\/work-storage', redirect: '\/account\?tab=storage'/)
  const accountSource=fs.readFileSync(path.join(root,'src/views/Account.vue'),'utf8')
- assert.match(accountSource,/<el-tab-pane v-if="isAdmin" label="数据管理" name="storage"><WorkStorage v-if="tab==='storage' && isAdmin"/)
+ assert.match(accountSource,/<el-tab-pane v-if="canUseStorage" label="数据管理" name="storage"><WorkStorage v-if="tab==='storage'"/)
 })
 
-test('portal exposes only the two business modules and keeps logout', () => {
+test('portal lists the full desktop navigation in its business centers and keeps logout', () => {
   assert.match(portalSource, />数字工作台</)
-  assert.match(portalSource, />备件管理中心</)
-  assert.match(portalSource, />智能工程中心</)
+  assert.doesNotMatch(portalSource, /常用功能|class="module-enter"/)
+  const spare = portalSource.match(/<article\b[^>]*class="module-card spare-card"[^>]*>[\s\S]*?<\/article>/)?.[0] || ''
+  const engineering = portalSource.match(/<article v-if="showEngineeringCenter"[^>]*>[\s\S]*?<\/article>/)?.[0] || ''
+  const work = portalSource.match(/<article v-if="showWorkCenter"[^>]*>[\s\S]*?<\/article>/)?.[0] || ''
+  const routes = (source) => Array.from(source.matchAll(/\bto="([^\"]+)"/g), ([, route]) => route)
+  assert.deepEqual(routes(spare), ['/inventory', '/replenishment', '/movements', '/warehouse-3d', '/check', '/statistics', '/model-library', '/data-quality'])
+  assert.deepEqual(routes(engineering), ['/robot-program', '/knowledge', '/intelligent-inquiry'])
+  assert.deepEqual(routes(work), ['/fire-inspection', '/professional-inspection', '/maintenance-records', '/agv-vehicles', '/control-passwords'])
+  assert.match(spare, /v-if="showWarehouseLocation\(user\)" to="\/warehouse-3d"/)
+  assert.match(spare, /v-if="showWorkbenchFeature\(user,'\/model-library'\)" to="\/model-library"/)
+  assert.match(spare, /v-if="canReadFeature\(user,'\/data-quality'\)" to="\/data-quality"/)
+  assert.match(portalSource, /showEngineeringCenter\s*=\s*computed\(\(\)\s*=>\s*canReadFeature\(user,\s*'\/intelligent-inquiry'\)\)/)
+  assert.match(engineering, /v-if="showWorkbenchFeature\(user,'\/robot-program'\)"[^>]*to="\/robot-program"[\s\S]*?v-if="canReadFeature\(user,'\/knowledge'\)"[^>]*to="\/knowledge"[\s\S]*?to="\/intelligent-inquiry"/)
+  assert.match(work, /v-if="canReadFeature\(user,'\/control-passwords'\)" to="\/control-passwords"[\s\S]*?v-else class="password-entry-locked" aria-disabled="true"/)
+  assert.match(appSource, /<template v-else-if="isKnowledge">[\s\S]*?to="\/knowledge"[\s\S]*?to="\/intelligent-inquiry"[\s\S]*?<\/template>/)
+  assert.match(routerSource,/path: '\/intelligent-inquiry'.*module: 'knowledge'/)
   assert.doesNotMatch(portalSource, />账户与权限中心</)
   assert.match(portalSource, /command="logout"[\s\S]*退出登录/)
 })

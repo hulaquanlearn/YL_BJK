@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import vm from 'node:vm'
 import * as THREE from 'three'
+import inventoryDisplay from '../../miniprogram/services/inventory-display.js'
 const source=fs.readFileSync(new URL('../src/views/Warehouse3D.vue',import.meta.url),'utf8')
 const body=source.slice(source.indexOf('function stageFramingScale('),source.indexOf('\nfunction overviewCameraPosition('))
 test('warehouse framing keeps every room corner within wide and mobile viewports',()=>{
@@ -17,10 +18,10 @@ test('warehouse framing keeps every room corner within wide and mobile viewports
   }
  }
 })
-function miniPage(file,api,wx={}){
+function miniPage(file,api,wx={},auth={}){
  let page
  vm.runInNewContext(fs.readFileSync(new URL(`../../miniprogram/pages/${file}`,import.meta.url),'utf8'),{
-  Page:p=>page=p,require:p=>p.includes('api')?api:{},wx,console:{error(){}},getApp:()=>({globalData:{}})
+  Page:p=>page=p,require:p=>p.includes('api')?api:p.endsWith('/inventory-display.js')?inventoryDisplay:p.endsWith('/auth.js')?auth:{},wx,console:{error(){}},getApp:()=>({globalData:{}})
  })
  page.data=structuredClone(page.data)
  page.setData=function(values,done){Object.assign(this.data,values);done?.()}
@@ -37,8 +38,12 @@ test('mini inventory retries failed initial and next pages without losing existi
 })
 test('mini low stock shortcut opens the actionable inventory list',()=>{
  let destination
- const page=miniPage('home/home.js',{}, {navigateTo:args=>destination=args.url})
- page.gotoLowStock();assert.equal(destination,'/pages/index/index?lowStock=1')
+ const page=miniPage('home/home.js',{}, {navigateTo:args=>destination=args.url}, {getUser:()=>({role:'viewer',staffPosition:'employee',staffWorkshopCode:'raw_grain'})})
+ page.gotoLowStock()
+ const url=new URL(destination,'https://local.test')
+ assert.equal(url.pathname,'/pages/index/index')
+ assert.equal(url.searchParams.get('workshopCode'),'raw_grain')
+ assert.equal(url.searchParams.get('lowStock'),'1')
 })
 test('mini count filter validates required choices then navigates once without a second confirmation',()=>{
  const urls=[];const toasts=[]
@@ -50,5 +55,10 @@ test('mini count filter validates required choices then navigates once without a
  assert.equal(new URL(urls[0],'https://local.test').searchParams.get('workshop'),'五粮货区')
  assert.equal(new URL(urls[0],'https://local.test').searchParams.get('shelf'),'1号')
  assert.equal(new URL(urls[0],'https://local.test').searchParams.get('workshopCode'),'raw_grain')
+ assert.equal(toasts.length,2)
+ Object.assign(page.data,{selectedWorkshopCode:'qu_making',selectedWorkshop:'全部',selectedShelfNo:'全部',selectedLayer:'全部'})
+ page.confirmFilter()
+ assert.equal(urls.length,2)
+ assert.equal(new URL(urls[1],'https://local.test').searchParams.get('workshopCode'),'qu_making')
  assert.equal(toasts.length,2)
 })

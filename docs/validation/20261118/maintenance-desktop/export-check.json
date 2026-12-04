@@ -1,0 +1,25 @@
+{
+  "sheets": [
+    {
+      "name": "维修明细",
+      "rows": 2
+    },
+    {
+      "name": "统计口径",
+      "rows": 5
+    },
+    {
+      "name": "按维修类别",
+      "rows": 3
+    },
+    {
+      "name": "按人员参与",
+      "rows": 4
+    },
+    {
+      "name": "按位置",
+      "rows": 2
+    }
+  ],
+  "fixtureOnly": true
+}

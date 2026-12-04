@@ -1,0 +1,22 @@
+✔ qu read/write rights are independent of inventory and reject other workshops (0.5531ms)
+✔ all 57 vehicle numbers accept every floor; families cover exactly the supplied groups (0.9567ms)
+✔ only electrical records contain stations; buildings are derived and no number is required for electrical (0.4869ms)
+✔ required texts, input bounds and contributor IDs reject malformed bodies (0.6125ms)
+✔ week boundaries use Beijing date and strict calendar validation (1.5497ms)
+✔ denied accounts cannot touch records, candidates, exports or photos (2.2823ms)
+✔ candidate names include existing manufacturer and Cheng, exclude ordinary/other-workshop staff (0.4622ms)
+✔ ordinary qu staff can read but cannot submit, even multipart bodies are not parsed (14.207ms)
+✔ multipart save derives actor, preserves separate cause, supports self repair and replay without duplicates (8.6356ms)
+✔ multiple contributors, own-participation filtering and disabled candidates follow existing accounts (1.6252ms)
+✔ valid photos stay authenticated and malformed or missing attachments are rejected atomically (8.2319ms)
+✔ weekly workbook has real counts, cause and all participants, with text cells instead of formulas (47.8369ms)
+✔ production SQL store rechecks account/collaborator permissions inside the transaction and rolls back (0.5393ms)
+✔ schema is only additive and API is mounted before inventory gates without reviving old work orders (2.1208ms)
+ℹ tests 14
+ℹ suites 0
+ℹ pass 14
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1784.8149

@@ -1,0 +1,205 @@
+{
+  "audited": 15,
+  "sourceRevisions": 40,
+  "sourceRepairRecords": 14,
+  "symptomsBefore": 55,
+  "symptomsAfter": 87,
+  "entries": [
+    {
+      "id": 23,
+      "revision": 2,
+      "before": 3,
+      "after": 3,
+      "previousRevisions": 1
+    },
+    {
+      "id": 27,
+      "revision": 4,
+      "before": 2,
+      "after": 10,
+      "previousRevisions": 3
+    },
+    {
+      "id": 28,
+      "revision": 3,
+      "before": 5,
+      "after": 6,
+      "previousRevisions": 2
+    },
+    {
+      "id": 29,
+      "revision": 4,
+      "before": 3,
+      "after": 4,
+      "previousRevisions": 3
+    },
+    {
+      "id": 30,
+      "revision": 3,
+      "before": 6,
+      "after": 8,
+      "previousRevisions": 2
+    },
+    {
+      "id": 31,
+      "revision": 4,
+      "before": 4,
+      "after": 7,
+      "previousRevisions": 3
+    },
+    {
+      "id": 32,
+      "revision": 3,
+      "before": 6,
+      "after": 6,
+      "previousRevisions": 2
+    },
+    {
+      "id": 33,
+      "revision": 4,
+      "before": 4,
+      "after": 7,
+      "previousRevisions": 3
+    },
+    {
+      "id": 34,
+      "revision": 4,
+      "before": 4,
+      "after": 7,
+      "previousRevisions": 3
+    },
+    {
+      "id": 35,
+      "revision": 4,
+      "before": 4,
+      "after": 6,
+      "previousRevisions": 3
+    },
+    {
+      "id": 36,
+      "revision": 4,
+      "before": 2,
+      "after": 5,
+      "previousRevisions": 3
+    },
+    {
+      "id": 37,
+      "revision": 4,
+      "before": 2,
+      "after": 5,
+      "previousRevisions": 3
+    },
+    {
+      "id": 38,
+      "revision": 3,
+      "before": 5,
+      "after": 5,
+      "previousRevisions": 2
+    },
+    {
+      "id": 39,
+      "revision": 4,
+      "before": 1,
+      "after": 4,
+      "previousRevisions": 3
+    },
+    {
+      "id": 40,
+      "revision": 5,
+      "before": 4,
+      "after": 4,
+      "previousRevisions": 4
+    }
+  ],
+  "deployment": {
+    "status": "applied",
+    "audited": 15,
+    "records": 14,
+    "changed": 11,
+    "netNew": 32,
+    "backup": "/opt/spare-parts/rollback/fault-observations-audit-20261121",
+    "revisions": [
+      [
+        27,
+        5
+      ],
+      [
+        28,
+        4
+      ],
+      [
+        29,
+        5
+      ],
+      [
+        30,
+        4
+      ],
+      [
+        31,
+        5
+      ],
+      [
+        33,
+        5
+      ],
+      [
+        34,
+        5
+      ],
+      [
+        35,
+        5
+      ],
+      [
+        36,
+        5
+      ],
+      [
+        37,
+        5
+      ],
+      [
+        39,
+        5
+      ]
+    ]
+  },
+  "readBackEntries": 15,
+  "browser": {
+    "usedProductionReadback": true,
+    "results": [
+      {
+        "width": 390,
+        "entries": 15,
+        "checks": 48
+      },
+      {
+        "width": 1440,
+        "entries": 15,
+        "checks": 31
+      }
+    ]
+  },
+  "public": {
+    "results": [
+      {
+        "route": "/maintenance-records",
+        "status": 200
+      },
+      {
+        "route": "/knowledge",
+        "status": 200
+      },
+      {
+        "route": "/api/maintenance-records/references?kind=knowledge&type=agv&scope=all",
+        "status": 401
+      },
+      {
+        "route": "/api/knowledge/39",
+        "status": 401
+      }
+    ],
+    "indexSha256": "a9b6da68b86d7070d9ede0d3f96fdea8958a5dffbf42e3c736da124130e6e564"
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "status": "passed",
+  "desktopChecks": 19,
+  "androidLayoutChecks": 16,
+  "accounts": "local fixtures for qu maintenance, qu administrator, raw administrator",
+  "androidUi": "Android-UA mobile browser, device boot blocked",
+  "baseline": "6f410cfce95649d0cf6f9006fec0ec575c29e9cc0dfa9de0b726a3f78721a5fd",
+  "candidate": "ff6269de0ffd93b26b08c8d18002a14f6abc89e5e6f1d4ae104a8ac02e18ad9b"
+}

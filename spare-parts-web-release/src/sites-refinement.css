@@ -63,13 +63,8 @@ button:focus-visible,a:focus-visible{outline:2px solid #287caa;outline-offset:3p
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
 
 /* Shared dense list and maintenance surfaces. */
-#app .table-toolbar,#app .model-workspace-toolbar,#app .content-head,#app .quality-filter,#app .statistics-filters{gap:12px;align-items:center}
+#app .table-toolbar,#app .content-head,#app .quality-filter,#app .statistics-filters{gap:12px;align-items:center}
 #app .table-toolbar{padding-bottom:16px;margin-bottom:0;border-bottom:1px solid #edf1f5}
-#app .model-workspace-toolbar{padding:16px 20px;border-bottom:1px solid var(--line);background:#fff}
-#app .model-workspace-body{gap:0}
-#app .model-navigation{background:#f7f9fc;border-right:1px solid var(--line)}
-#app .model-navigation button{border-radius:7px;line-height:1.5}
-#app .model-navigation button.active{background:#19354f;color:#fff}
 #app .quality-summary article,#app .ml-stat,#app .stat-card,#app .metric-card{border-radius:10px;border:1px solid var(--line);box-shadow:none;padding:18px}
 #app .quality-summary strong,#app .metric-card strong{font-weight:650;letter-spacing:-.03em}
 #app .replenish-filter{gap:14px;align-items:end}
@@ -81,7 +76,7 @@ button:focus-visible,a:focus-visible{outline:2px solid #287caa;outline-offset:3p
 #app .inventory-detail-dialog .detail-stock strong{font-size:28px}
 #app .inventory-detail-dialog .detail-card-body{padding:0}
 #app .inventory-detail-dialog .drawer-section{padding:16px 0;border-bottom:1px solid var(--line)}
-@media(max-width:600px){#app .table-toolbar{flex-wrap:wrap;gap:12px}#app .table-toolbar>.table-actions,#app .table-toolbar>.inventory-table-actions{overflow:auto;max-width:100%;white-space:nowrap}#app .knowledge-sidebar{padding:12px}#app .knowledge-content{padding:14px}#app .hero-actions{flex-wrap:wrap}#app .model-workspace-toolbar{padding:14px;flex-wrap:wrap}#app .model-workspace-tools{width:100%;flex-wrap:wrap}#app .replenish-controls,#app .movement-filter,#app .statistics-filters,#app .quality-filter{padding:14px}#app .inventory-detail-dialog .detail-heading h2{font-size:17px}.inventory-detail-dialog .visual-grid{grid-template-columns:1fr}}
+@media(max-width:600px){#app .table-toolbar{flex-wrap:wrap;gap:12px}#app .table-toolbar>.table-actions,#app .table-toolbar>.inventory-table-actions{overflow:auto;max-width:100%;white-space:nowrap}#app .knowledge-sidebar{padding:12px}#app .knowledge-content{padding:14px}#app .hero-actions{flex-wrap:wrap}#app .replenish-controls,#app .movement-filter,#app .statistics-filters,#app .quality-filter{padding:14px}#app .inventory-detail-dialog .detail-heading h2{font-size:17px}.inventory-detail-dialog .visual-grid{grid-template-columns:1fr}}
 
 
 /* Center identity follows the established business palette. */
@@ -129,8 +124,7 @@ button:focus-visible,a:focus-visible{outline:2px solid #287caa;outline-offset:3p
 }
 
 /* Small layout defects verified in the September 30 UI audit. */
-#app .inventory-summary>summary{position:relative;min-height:40px;line-height:40px;padding-right:52px;margin-bottom:12px}
-#app .inventory-summary>summary .summary-refresh{position:absolute;right:0;top:0;width:34px;min-width:34px;max-width:34px;height:34px;min-height:34px;max-height:34px;padding:0;flex:0 0 34px}
+#app .inventory-summary>summary{min-height:40px;line-height:40px;margin-bottom:12px}
 #app .knowledge-view-controls .el-radio-button__inner{min-height:36px;display:flex;align-items:center;padding:8px 12px;font-size:13px}
 #app .knowledge-view-controls{align-items:center}
 @media(max-width:600px){
@@ -205,3 +199,143 @@ button:focus-visible,a:focus-visible{outline:2px solid #287caa;outline-offset:3p
 #app .inventory-metric-grid .metric-card.is-alert{border-top-color:#f4b36a}
 #app .inventory-metric-grid .metric-card.is-pending{border-top-color:#bda5f8}
 #app .inventory-metric-grid .metric-card.is-quality{border-top-color:#7a8798}
+
+/* The desktop workbench uses a warm paper canvas and the existing center accents. */
+#app .app-shell:not(.mobile-workspace, .mini-embedded) {
+  --ink: #242521;
+  --muted: #575a51;
+  --line: #e5e2d9;
+  --canvas: #f7f6f2;
+  --shadow: 0 1px 2px #24252108;
+  --desktop-gutter: clamp(14px, 2.4vw, 38px);
+  background: var(--canvas);
+  color: var(--ink);
+}
+
+#app .app-shell:not(.mobile-workspace, .mini-embedded) .topbar {
+  min-height: 60px;
+  padding: 9px var(--desktop-gutter);
+}
+
+#app .app-shell:not(.mobile-workspace, .mini-embedded) .module-mark {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  background: var(--brand-soft);
+  color: var(--brand);
+}
+
+#app .app-shell:not(.mobile-workspace, .mini-embedded) .module-identity small {
+  color: var(--muted);
+}
+
+#app .app-shell:not(.mobile-workspace, .mini-embedded) .main-shell:has(.section-nav > a.router-link-active) .module-identity small {
+  display: none;
+}
+
+#app .app-shell:not(.mobile-workspace, .mini-embedded) .section-nav {
+  min-height: 46px;
+  padding: 0 var(--desktop-gutter);
+  gap: clamp(8px, 1.4vw, 20px);
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+#app .app-shell:not(.mobile-workspace, .mini-embedded) .section-nav > a {
+  flex: none;
+  min-height: 44px;
+  padding: 8px 3px;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+#app .app-shell:not(.mobile-workspace, .mini-embedded) .section-nav > a.router-link-active {
+  border-bottom-color: var(--brand);
+  background: transparent;
+  color: var(--brand);
+}
+
+#app .app-shell:not(.mobile-workspace, .mini-embedded) .section-nav .maintenance-nav {
+  border-left-color: var(--line);
+}
+
+#app .app-shell:not(.mobile-workspace, .mini-embedded) .section-nav .maintenance-switch.selected {
+  background: var(--brand-soft);
+  color: var(--brand);
+}
+
+#app .app-shell:not(.mobile-workspace, .mini-embedded) .page-content {
+  padding: 16px var(--desktop-gutter) 24px;
+}
+
+#app .app-shell:not(.mobile-workspace, .mini-embedded) .page-content :is(.panel, .knowledge-sidebar, .knowledge-content) {
+  border-color: var(--line);
+  border-radius: 11px;
+  box-shadow: var(--shadow);
+}
+
+#app .app-shell:not(.mobile-workspace, .mini-embedded) .filter-field label,
+#app .app-shell:not(.mobile-workspace, .mini-embedded) .filter-field .filter-label {
+  color: var(--muted);
+}
+
+#app .app-shell:not(.mobile-workspace, .mini-embedded) .page-content .el-table {
+  --el-table-header-bg-color: #f5f4f0;
+  --el-table-header-text-color: var(--muted);
+  --el-table-text-color: var(--ink);
+  --el-table-border-color: #ebe9e2;
+  --el-table-row-hover-bg-color: #faf9f5;
+  color: var(--ink);
+}
+
+#app .app-shell:not(.mobile-workspace, .mini-embedded) .page-content .el-table th.el-table__cell {
+  height: 40px;
+  color: var(--muted);
+}
+
+#app .app-shell:not(.mobile-workspace, .mini-embedded) .inventory-desktop-filter {
+  margin-bottom: 12px;
+  padding: 12px 16px;
+}
+
+#app .app-shell:not(.mobile-workspace, .mini-embedded) .inventory-summary {
+  margin-bottom: 12px;
+  padding: 7px 16px;
+  border-color: var(--line);
+  border-radius: 11px;
+  box-shadow: var(--shadow);
+}
+
+#app .app-shell:not(.mobile-workspace, .mini-embedded) .inventory-summary:not([open]) > summary {
+  margin-bottom: 0;
+}
+
+#app .app-shell:not(.mobile-workspace, .mini-embedded) .inventory-summary > summary > span {
+  color: var(--muted);
+}
+
+#app .app-shell:not(.mobile-workspace, .mini-embedded) .inventory-page .table-panel {
+  padding: 12px 16px 16px;
+}
+
+#app .app-shell:not(.mobile-workspace, .mini-embedded) .inventory-page .table-toolbar {
+  padding-block: 2px 10px;
+  border-bottom-color: var(--line);
+}
+
+@media (min-width: 761px) {
+  #app .app-shell:not(.mobile-workspace, .mini-embedded) .inventory-page > .table-panel > .table-toolbar {
+    padding-inline-end: 0;
+  }
+}
+
+#app .app-shell:not(.mobile-workspace, .mini-embedded) .desktop-inventory-table td.el-table__cell {
+  padding-block: 7px;
+}
+
+#app .app-shell:not(.mobile-workspace, .mini-embedded) .desktop-inventory-table .el-button.is-link {
+  min-height: 28px;
+  padding-block: 3px;
+}

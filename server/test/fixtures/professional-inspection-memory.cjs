@@ -1,0 +1,10 @@
+// Isolated preview store: never writes production MySQL or business records.
+const M=require('../../src/professional-inspection');
+function createMemoryStore(){const issues=[],images=[],keys=new Map(),deleted=new Set();return {
+ async remove(_user,id){const key=String(id);if(!issues.some(r=>r.id===key))M.fail(404,'点检问题不存在');deleted.add(key)},
+ async list(u,f,exporting=false){const found=issues.filter(r=>!deleted.has(r.id)&&(!f.workshopCode||f.workshopCode===r.workshopCode)&&r.inspectionDate>=f.from&&r.inspectionDate<=f.to&&(!f.specialty||f.specialty===r.specialty)&&(!f.mine||r.actorId===String(u.id))&&(!f.q||[r.location,r.equipment,r.description,r.actorName].join(' ').includes(f.q))).toReversed();const groups=[];for(const r of found){let g=groups.find(g=>g.workshopCode===r.workshopCode&&g.specialty===r.specialty);if(!g)groups.push(g={workshopCode:r.workshopCode,specialty:r.specialty,count:0});g.count++}return {items:exporting?found:found.slice((f.page-1)*f.pageSize,f.page*f.pageSize),groups,total:found.length}},
+ async detail(u,id){const r=issues.find(r=>r.id===String(id));if(!r||deleted.has(r.id))M.fail(404,'点检问题不存在');M.scope(u,r.workshopCode);return {...r,photos:images.filter(p=>p.issueId===r.id).map(p=>({id:p.id,url:'/api/professional-inspection/photos/'+p.id}))}},
+ async photo(u,id){const p=images.find(p=>p.id===String(id));if(!p)M.fail(404,'照片不存在');await this.detail(u,p.issueId);return p},
+ async save(u,d,photos,hash){M.scope(u,d.workshopCode,true);const key=u.id+':'+d.requestId,old=keys.get(key);if(old){if(deleted.has(old.id))M.fail(409,'此提交已被管理员删除');if(old.hash!==hash)M.fail(409,'此提交已保存其他内容');return this.detail(u,old.id)}const id=String(issues.length+1),r={...d,id,actorId:String(u.id),actorName:u.displayName||u.name,inspectionDate:M.today(),createdAt:new Date().toISOString(),photoCount:photos.length};issues.push(r);for(const p of photos)images.push({...p,id:String(images.length+1),issueId:id,mime:'image/jpeg'});keys.set(key,{id,hash});return this.detail(u,id)}
+}}
+module.exports={createMemoryStore};

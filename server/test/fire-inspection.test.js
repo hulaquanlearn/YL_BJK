@@ -22,10 +22,12 @@ test('fire abnormalities require reasons and consistent overall result',()=>{
 test('fire record identity is server-owned and input cannot inject it',()=>{
  const r=F.normalizeRecord({...valid(),actorId:999,actorName:'伪造人员',submittedAt:'2000-01-01'},point,now);assert.equal(r.actorId,undefined);assert.equal(r.actorName,undefined);assert.equal(r.submittedAt,undefined);
 });
-test('fire permissions are independent of inventory manager roles and reload assignments',async()=>{
- const calls=[],db={query:async(sql,args)=>{calls.push({sql,args});return[[{area_id:2}]];}};
- const access=await F.loadFireAccess({id:5,role:'brewing'},db);assert.deepEqual(access,{canRead:true,canManage:false,areaIds:[2]});F.assertArea(access,2);assert.throws(()=>F.assertArea(access,3),/权限/);assert.throws(()=>F.assertManager(access),/系统管理员/);
- assert.equal(calls.length,1);const revoked=await F.loadFireAccess({id:5,role:'brewing'},{query:async()=>[[]]});assert.equal(revoked.canRead,false);
+test('fire permissions follow workshop and system roles without independent assignment queries',async()=>{
+ const db={query:async()=>{throw Error('unexpected independent authorization query');}};
+ const denied={canRead:false,canManage:false,areaIds:[]};
+ assert.deepEqual(await F.loadFireAccess({id:5,role:'brewing'},db),denied);
+ assert.deepEqual(await F.loadFireAccess({id:6,role:'viewer',staffWorkshopCode:'qu_making'},db),denied);
+ assert.throws(()=>F.assertArea(denied,2),/权限/);
  assert.deepEqual(await F.loadFireAccess({id:1,role:'admin'},db),{canRead:true,canManage:true,areaIds:[]});
 });
 test('fire point validation preserves unknown quantity, manufacturing precision and source',()=>{
@@ -105,6 +107,7 @@ test('fire import advisory lock is held until after the committed transaction',a
 });
 test('fire schema consists only of independent additive tables and is repeatable',async()=>{
  const queries=[];const db={query:async s=>queries.push(s)};await F.initializeFireSchema(db);const count=queries.length;await F.initializeFireSchema(db);assert.ok(count>=12);assert.equal(queries.length,count*2);assert.ok(queries.every(s=>/^(?:CREATE TABLE IF NOT EXISTS fire_|SET @fire_photo_month_sql|PREPARE fire_photo_month_stmt|EXECUTE fire_photo_month_stmt|DEALLOCATE PREPARE fire_photo_month_stmt|SET @fire_section_sql|PREPARE fire_section_stmt|EXECUTE fire_section_stmt|DEALLOCATE PREPARE fire_section_stmt)/.test(s)));assert.ok(!queries.some(s=>/^(?:DROP|TRUNCATE|UPDATE |DELETE FROM)/i.test(s)));
+ assert.ok(!queries.some(sql=>/\bfire_members\b/i.test(sql)));
 });
 
 test('raw grain administrator and every staff level inherit fire access without gaining other module rights',async()=>{const db={query:async sql=>{assert.match(sql,/SELECT id FROM fire_areas/);return [[{id:2},{id:4}]]}};assert.deepEqual(await F.loadFireAccess({id:7,role:'raw_grain'},db),{canRead:true,canManage:true,areaIds:[]});for(const staffPosition of ['shift_leader','employee','group_leader']){const access=await F.loadFireAccess({id:8,role:'viewer',staffWorkshopCode:'raw_grain',staffPosition},db);assert.equal(access.canRead,true);assert.equal(access.canManage,false);F.assertArea(access,4);assert.throws(()=>F.assertManager(access),/管理员/)}assert.equal((await F.loadFireAccess({id:8,role:'viewer',staffWorkshopCode:'raw_grain'},{query:async()=>[[]]})).canRead,true)})

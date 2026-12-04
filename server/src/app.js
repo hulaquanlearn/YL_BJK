@@ -4,7 +4,8 @@ const helmet = require('helmet');
 const path = require('path');
 const crypto = require('crypto');
 const config = require('./config');
-const { checkDatabase, ensureSchema } = require('./db');
+const { pool, checkDatabase, ensureSchema } = require('./db');
+const { startFireRecordArchive } = require('./fire-record-archive');
 const partsRouter = require('./routes/parts');
 const inventoryRouter = require('./routes/inventory');
 const aiRouter = require('./routes/ai');
@@ -16,6 +17,7 @@ const knowledgeRouter = require('./routes/knowledge');
 const { requireAuth, requireAssetAuth, assertAuthConfig } = require('./auth');
 const { privateResponse, createAccessLimits } = require('./data-protection');
 const { enforceReadOnly } = require('./workshop-scope');
+const { partAssetReadScope } = require('./part-asset-permissions');
 
 assertAuthConfig();
 
@@ -26,19 +28,18 @@ app.use(cors({ origin: false }));
 app.use(privateResponse);
 const accessLimits = createAccessLimits();
 app.use(accessLimits.ip);
-// Daily duty entries can include seven days of notes; keep the larger bound scoped.
-app.use('/api/raw-duties', requireAuth, express.json({ limit: '4mb' }));
 app.use(express.json({ limit: '1mb' }));
 app.use(express.text({ type: 'text/plain', limit: '8kb' }));
 // All uploaded and bundled model/reference assets require a live session.
 // No business directory is publicly mapped, including the packaged reference photos.
 app.use('/uploads', requireAssetAuth, accessLimits.asset);
 const privateStatic = { index:false, dotfiles:'deny', cacheControl:false, etag:false, lastModified:false };
-app.use('/uploads/part-images', express.static(config.parts.uploadDir, privateStatic));
-app.use('/uploads/part-models', express.static(config.parts.modelDir, privateStatic));
+const checkPartAsset = partAssetReadScope(pool);
+app.use('/uploads/part-images', checkPartAsset, express.static(config.parts.uploadDir, privateStatic));
+app.use('/uploads/part-models', checkPartAsset, express.static(config.parts.modelDir, privateStatic));
 const modelRoots = process.env.MODEL_ASSETS_DIR ? [path.resolve(process.env.MODEL_ASSETS_DIR)]
   : [path.resolve(__dirname, '../../web/dist'), path.resolve(__dirname, '../../spare-parts-web-release/public')];
-app.use('/models', requireAssetAuth, accessLimits.asset,
+app.use('/models', requireAssetAuth, accessLimits.asset, partAssetReadScope(pool, { bundled: true }),
   require('./model-transfer').compressedModelTransfer(modelRoots),
   ...modelRoots.map(root => express.static(path.join(root, 'models'), privateStatic)));
 
@@ -60,14 +61,18 @@ app.use('/api', require('./ai-call-audit').auditMiddleware());
 // employee/read-only gates; the router rechecks every request's fire grants.
 app.use('/api/fire-inspection', accessLimits.account, accessLimits.hourly,
   (req, res, next) => /\/export$/.test(req.path) ? accessLimits.download(req, res, next) : next(),
-  require('./routes/fire-inspection').createRouter(require('./db').pool));
+  require('./routes/fire-inspection').createRouter(pool));
+// Independent technician policy; inventory write grants remain unchanged.
+app.use('/api/maintenance-records', accessLimits.account, accessLimits.hourly,
+  (req,res,next)=>req.path==='/export'?accessLimits.download(req,res,next):next(),
+  require('./routes/maintenance-records').createRouter());
+app.use('/api/professional-inspection', accessLimits.account, accessLimits.hourly,
+  (req,res,next)=>req.path==='/export'?accessLimits.download(req,res,next):next(),
+  require('./routes/professional-inspection').createRouter());
 app.use('/api', require('./raw-staff-access').enforceRawEmployeeAccess);
 app.use('/api', accessLimits.account, accessLimits.hourly);
 app.use('/api', (req, res, next) => /\/(download|preview|import-template|export)$/.test(req.path)
   ? accessLimits.download(req, res, next) : next());
-// Raw-grain duty permissions remain separate from inventory access.
-app.use('/api/raw-duties', require('./routes/raw-duties').createRouter(require('./raw-duty-store').createStore(require('./db').pool)));
-app.use('/api/work-storage', require('./routes/work-storage'));
 app.use('/api/data-management', require('./routes/data-management').createRouter());
 app.use('/api/robot-program', require('./routes/robot-program').createRouter());
 app.use('/api/personal-usage', require('./routes/personal-usage').createRouter());
@@ -76,10 +81,12 @@ app.use('/api', enforceReadOnly);
 app.use('/api/users', usersRouter);
 app.use('/api', partsRouter);
 app.use('/api', inventoryRouter);
+app.use('/api', require('./routes/inventory-card'));
 app.use('/api', warehouseLayoutRouter);
 app.use('/api', operationsRouter);
 app.use('/api', knowledgeRouter);
 app.use('/api', aiRouter);
+app.use('/api', require('./routes/inquiry').createRouter());
 
 app.use((_req, res) => {
   res.status(404).json({ success: false, msg: '接口不存在' });
@@ -106,9 +113,12 @@ async function start() {
   console.log('MySQL connected');
   await ensureSchema();
   console.log('Schema check complete');
+  const fireRecordArchive = startFireRecordArchive(pool);
+  await fireRecordArchive.ready;
   const server = app.listen(config.port, '127.0.0.1', () => {
     console.log(`Spare parts API listening on 127.0.0.1:${config.port}`);
   });
+  server.once('close', fireRecordArchive.stop);
   return server;
 }
 

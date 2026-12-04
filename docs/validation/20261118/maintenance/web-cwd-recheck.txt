@@ -1,0 +1,12 @@
+✔ published variant references are real, self-contained GLB assets with matching hashes (6.2357ms)
+✔ variants require an existing binding and never match by a guessed brand or name (0.473ms)
+✔ web runtime fails early with the exact deployment target when dist is missing (2.5735ms)
+✔ web runtime serves navigation, protects accidentally copied private files and proxies authenticated assets (216.7404ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2041.1476

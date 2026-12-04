@@ -37,8 +37,14 @@ test('ordinary parts responses use category models and retire dedicated model wr
 });
 
 test('named models replace legacy category CRUD and support scoped batch assignment', () => {
-  assert.match(db, /CREATE TABLE IF NOT EXISTS part_category_models/);
-  assert.match(db, /category_model_id/);
+  assert.doesNotMatch(db, /\b(?:part_category_models|category_model_id)\b/);
+  assert.match(db, /await ensureModelCatalog\(conn\)/);
+  const catalog = read('../src/model-catalog-schema.js');
+  assert.match(catalog, /CREATE TABLE IF NOT EXISTS part_models/);
+  assert.match(catalog, /ALTER TABLE parts ADD COLUMN bound_model_id/);
+  assert.match(partsRoute, /LEFT JOIN part_models cm ON cm\.id = p\.bound_model_id/);
+  assert.doesNotMatch(migrationAll, /migration_(?:part_category_models|model_assets|v1_4_0|v1_4_1)/);
+  assert.match(migrationAll, /migration_knowledge_revisions_search_20260905\.sql/);
   assert.match(partsRoute, /cm\.model_url AS categoryModelUrl/);
   assert.match(partsRoute, /router\.get\('\/part-models'/);
   assert.match(partsRoute, /router\.post\('\/part-models', requireAnyWorkshopEditor/);
@@ -58,9 +64,10 @@ test('knowledge upload accepts allowed files and write scope is checked before u
   assert.match(knowledgeRoute, /k\.created_at AS createdAt, k\.updated_at AS updatedAt/);
 });
 
-test('inventory dashboards and statistics accept workshop scope', () => {
+test('inventory dashboards and statistics use authenticated workshop scope', () => {
   assert.match(partsRoute, /router\.get\('\/stats'/);
-  assert.match(partsRoute, /const workshopCode = req\.query\.workshopCode/);
+  assert.match(partsRoute, /partsReadScope\(req\.user, req\.query\.workshopCode\)/);
+  assert.equal([...partsRoute.matchAll(/const query = partsReadQuery\(req\)/g)].length, 2);
   assert.match(partsRoute, /router\.get\('\/dashboard'/);
   assert.match(partsRoute, /router\.post\('\/parts\/import', requireAnyWorkshopEditor/);
   assert.match(partsRoute, /router\.patch\('\/parts\/:id', requireAnyWorkshopEditor/);
@@ -80,13 +87,6 @@ test('bulk imports use downloadable workshop templates and all-or-nothing valida
   assert.match(partsRoute, /\/parts\/import-template/);
   assert.match(partsRoute, /\/parts\/import-preview/);
   assert.match(partsRoute, /未写入任何数据/);
-  assert.match(operationsRoute, /\/equipment\/import-template/);
-  assert.match(operationsRoute, /\/equipment\/import-preview/);
-  assert.match(operationsRoute, /\/equipment\/import-error-report/);
-  assert.match(importWorkbook, /“设备型号”为必填列；“物料编码”为选填列/);
-  assert.match(operationsRoute, /const required = \['设备型号'\]/);
-  assert.doesNotMatch(operationsRoute, /if \(!materialCode\) errors\.push/);
-  assert.match(operationsRoute, /router\.delete\('\/equipment\/:id\/parts\/:relationId'/);
   assert.match(importWorkbook, /qu_making[^]*usesWarehouseArea: false/);
   assert.match(importWorkbook, /row:|修改建议|整批校验/);
 });
@@ -119,10 +119,10 @@ test('knowledge deletion belongs to the creator unless the user is admin', () =>
   assert.doesNotMatch(knowledgeRoute, /router\.delete\('\/knowledge\/:id', requireRole\('admin'\)/);
 });
 
-test('OpenClaw answers are grounded in knowledge, spare parts and equipment models', () => {
+test('AI answers are grounded in knowledge and spare-parts inventory', () => {
   assert.match(aiRoute, /retrieveEvidence/);
   assert.match(aiRoute, /fermentation_knowledge_entries/);
-  assert.match(aiRoute, /workshop_equipment/);
+  assert.doesNotMatch(aiRoute, /workshop_equipment|equipment_parts/);
   assert.match(aiRoute, /当前资料库未找到直接依据/);
   assert.match(aiRoute, /k\.content_text/);
   assert.match(aiRoute, /conversationQuery\(safeMessages\)/);

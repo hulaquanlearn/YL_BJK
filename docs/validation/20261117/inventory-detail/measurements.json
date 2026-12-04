@@ -1,0 +1,571 @@
+{
+  "cases": [
+    {
+      "bodyOverflow": false,
+      "closeHeight": 44,
+      "dialogWidth": 374,
+      "fieldColumns": [
+        "324.667px",
+        "324.667px"
+      ],
+      "fields": [
+        {
+          "height": 22.39583396911621,
+          "label": "货区",
+          "overflow": false,
+          "textLines": 1,
+          "value": "原粮车间备件库"
+        },
+        {
+          "height": 22.39583396911621,
+          "label": "所属车间",
+          "overflow": false,
+          "textLines": 1,
+          "value": "原粮车间"
+        },
+        {
+          "height": 22.39583396911621,
+          "label": "库位编码",
+          "overflow": false,
+          "textLines": 1,
+          "value": "021206"
+        },
+        {
+          "height": 22.39583396911621,
+          "label": "货架",
+          "overflow": false,
+          "textLines": 1,
+          "value": "2号"
+        },
+        {
+          "height": 22.39583396911621,
+          "label": "层数",
+          "overflow": false,
+          "textLines": 1,
+          "value": "2层"
+        },
+        {
+          "height": 22.39583396911621,
+          "label": "方位",
+          "overflow": false,
+          "textLines": 1,
+          "value": "东侧"
+        },
+        {
+          "height": 22.39583396911621,
+          "label": "货位",
+          "overflow": false,
+          "textLines": 1,
+          "value": "6"
+        },
+        {
+          "height": 22.39583396911621,
+          "label": "规格型号",
+          "overflow": false,
+          "textLines": 1,
+          "value": "FSFG-240×100"
+        },
+        {
+          "height": 22.39583396911621,
+          "label": "用途",
+          "overflow": false,
+          "textLines": 1,
+          "value": "五粮工段双仓平筛使用"
+        },
+        {
+          "height": 22.39583396911621,
+          "label": "备件类型",
+          "overflow": false,
+          "textLines": 1,
+          "value": "易损件"
+        },
+        {
+          "height": 22.39583396911621,
+          "label": "订购点",
+          "overflow": false,
+          "textLines": 1,
+          "value": "0"
+        },
+        {
+          "height": 22.39583396911621,
+          "label": "最高储备",
+          "overflow": false,
+          "textLines": 1,
+          "value": "1"
+        },
+        {
+          "height": 22.39583396911621,
+          "label": "不含税单价",
+          "overflow": false,
+          "textLines": 1,
+          "value": "469.03 元"
+        },
+        {
+          "height": 22.885417938232425,
+          "label": "盘点状态",
+          "overflow": false,
+          "textLines": 2,
+          "value": "未盘点"
+        },
+        {
+          "height": 22.39583396911621,
+          "label": "最近盘点",
+          "overflow": false,
+          "textLines": 1,
+          "value": "2026-11-17 10:45:00"
+        }
+      ],
+      "headerHeight": 60.66666793823242,
+      "width": 390
+    },
+    {
+      "bodyOverflow": false,
+      "closeHeight": 44,
+      "dialogWidth": 304,
+      "fieldColumns": [
+        "254.667px",
+        "254.667px"
+      ],
+      "fields": [
+        {
+          "height": 22.39583396911621,
+          "label": "货区",
+          "overflow": false,
+          "textLines": 1,
+          "value": "原粮车间备件库"
+        },
+        {
+          "height": 22.39583396911621,
+          "label": "所属车间",
+          "overflow": false,
+          "textLines": 1,
+          "value": "原粮车间"
+        },
+        {
+          "height": 22.39583396911621,
+          "label": "库位编码",
+          "overflow": false,
+          "textLines": 1,
+          "value": "021206"
+        },
+        {
+          "height": 22.39583396911621,
+          "label": "货架",
+          "overflow": false,
+          "textLines": 1,
+          "value": "2号"
+        },
+        {
+          "height": 22.39583396911621,
+          "label": "层数",
+          "overflow": false,
+          "textLines": 1,
+          "value": "2层"
+        },
+        {
+          "height": 22.39583396911621,
+          "label": "方位",
+          "overflow": false,
+          "textLines": 1,
+          "value": "东侧"
+        },
+        {
+          "height": 22.39583396911621,
+          "label": "货位",
+          "overflow": false,
+          "textLines": 1,
+          "value": "6"
+        },
+        {
+          "height": 22.39583396911621,
+          "label": "规格型号",
+          "overflow": false,
+          "textLines": 1,
+          "value": "FSFG-240×100"
+        },
+        {
+          "height": 22.39583396911621,
+          "label": "用途",
+          "overflow": false,
+          "textLines": 1,
+          "value": "五粮工段双仓平筛使用"
+        },
+        {
+          "height": 22.39583396911621,
+          "label": "备件类型",
+          "overflow": false,
+          "textLines": 1,
+          "value": "易损件"
+        },
+        {
+          "height": 22.39583396911621,
+          "label": "订购点",
+          "overflow": false,
+          "textLines": 1,
+          "value": "0"
+        },
+        {
+          "height": 22.39583396911621,
+          "label": "最高储备",
+          "overflow": false,
+          "textLines": 1,
+          "value": "1"
+        },
+        {
+          "height": 22.39583396911621,
+          "label": "不含税单价",
+          "overflow": false,
+          "textLines": 1,
+          "value": "469.03 元"
+        },
+        {
+          "height": 22.885417938232425,
+          "label": "盘点状态",
+          "overflow": false,
+          "textLines": 2,
+          "value": "未盘点"
+        },
+        {
+          "height": 22.39583396911621,
+          "label": "最近盘点",
+          "overflow": false,
+          "textLines": 1,
+          "value": "2026-11-17 10:45:00"
+        }
+      ],
+      "headerHeight": 60.66666793823242,
+      "width": 320
+    },
+    {
+      "bodyOverflow": false,
+      "closeHeight": 44,
+      "dialogWidth": 414,
+      "fieldColumns": [
+        "364.667px",
+        "364.667px"
+      ],
+      "fields": [
+        {
+          "height": 22.39583396911621,
+          "label": "货区",
+          "overflow": false,
+          "textLines": 1,
+          "value": "原粮车间备件库"
+        },
+        {
+          "height": 22.39583396911621,
+          "label": "所属车间",
+          "overflow": false,
+          "textLines": 1,
+          "value": "原粮车间"
+        },
+        {
+          "height": 22.39583396911621,
+          "label": "库位编码",
+          "overflow": false,
+          "textLines": 1,
+          "value": "021206"
+        },
+        {
+          "height": 22.39583396911621,
+          "label": "货架",
+          "overflow": false,
+          "textLines": 1,
+          "value": "2号"
+        },
+        {
+          "height": 22.39583396911621,
+          "label": "层数",
+          "overflow": false,
+          "textLines": 1,
+          "value": "2层"
+        },
+        {
+          "height": 22.39583396911621,
+          "label": "方位",
+          "overflow": false,
+          "textLines": 1,
+          "value": "东侧"
+        },
+        {
+          "height": 22.39583396911621,
+          "label": "货位",
+          "overflow": false,
+          "textLines": 1,
+          "value": "6"
+        },
+        {
+          "height": 22.39583396911621,
+          "label": "规格型号",
+          "overflow": false,
+          "textLines": 1,
+          "value": "FSFG-240×100"
+        },
+        {
+          "height": 22.39583396911621,
+          "label": "用途",
+          "overflow": false,
+          "textLines": 1,
+          "value": "五粮工段双仓平筛使用"
+        },
+        {
+          "height": 22.39583396911621,
+          "label": "备件类型",
+          "overflow": false,
+          "textLines": 1,
+          "value": "易损件"
+        },
+        {
+          "height": 22.39583396911621,
+          "label": "订购点",
+          "overflow": false,
+          "textLines": 1,
+          "value": "0"
+        },
+        {
+          "height": 22.39583396911621,
+          "label": "最高储备",
+          "overflow": false,
+          "textLines": 1,
+          "value": "1"
+        },
+        {
+          "height": 22.39583396911621,
+          "label": "不含税单价",
+          "overflow": false,
+          "textLines": 1,
+          "value": "469.03 元"
+        },
+        {
+          "height": 22.885417938232425,
+          "label": "盘点状态",
+          "overflow": false,
+          "textLines": 2,
+          "value": "未盘点"
+        },
+        {
+          "height": 22.39583396911621,
+          "label": "最近盘点",
+          "overflow": false,
+          "textLines": 1,
+          "value": "2026-11-17 10:45:00"
+        }
+      ],
+      "headerHeight": 60.66666793823242,
+      "width": 430
+    },
+    {
+      "bodyOverflow": false,
+      "closeHeight": 44,
+      "dialogWidth": 414,
+      "fieldColumns": [
+        "364.667px",
+        "364.667px"
+      ],
+      "fields": [
+        {
+          "height": 22.39583396911621,
+          "label": "货区",
+          "overflow": false,
+          "textLines": 1,
+          "value": "五粮货区"
+        },
+        {
+          "height": 22.39583396911621,
+          "label": "所属车间",
+          "overflow": false,
+          "textLines": 1,
+          "value": "原粮车间"
+        },
+        {
+          "height": 22.39583396911621,
+          "label": "库位编码",
+          "overflow": false,
+          "textLines": 1,
+          "value": "011101"
+        },
+        {
+          "height": 22.39583396911621,
+          "label": "货架",
+          "overflow": false,
+          "textLines": 1,
+          "value": "1号"
+        },
+        {
+          "height": 22.39583396911621,
+          "label": "层数",
+          "overflow": false,
+          "textLines": 1,
+          "value": "1层"
+        },
+        {
+          "height": 22.39583396911621,
+          "label": "方位",
+          "overflow": false,
+          "textLines": 1,
+          "value": "东侧"
+        },
+        {
+          "height": 22.39583396911621,
+          "label": "货位",
+          "overflow": false,
+          "textLines": 1,
+          "value": "1"
+        },
+        {
+          "height": 67.1875,
+          "label": "规格型号",
+          "overflow": false,
+          "textLines": 3,
+          "value": "减速机（含联轴器），R77 AM112，速比33.47，输出扭矩820Nm，设备序号25.8191216501.0001.22.21"
+        },
+        {
+          "height": 67.1875,
+          "label": "用途",
+          "overflow": false,
+          "textLines": 3,
+          "value": "破曲工段B117关风器、刹克龙关风器、输送线备用驱动装置，长文本布局检查。\n第二行用途说明，确认换行保留。"
+        },
+        {
+          "height": 22.39583396911621,
+          "label": "备件类型",
+          "overflow": false,
+          "textLines": 1,
+          "value": "质保件"
+        },
+        {
+          "height": 22.39583396911621,
+          "label": "订购点",
+          "overflow": false,
+          "textLines": 1,
+          "value": "2"
+        },
+        {
+          "height": 22.39583396911621,
+          "label": "最高储备",
+          "overflow": false,
+          "textLines": 1,
+          "value": "6"
+        },
+        {
+          "height": 22.885417938232425,
+          "label": "盘点状态",
+          "overflow": false,
+          "textLines": 2,
+          "value": "未盘点"
+        }
+      ],
+      "headerHeight": 60.66666793823242,
+      "width": 430
+    },
+    {
+      "bodyOverflow": false,
+      "closeHeight": 32,
+      "dialogWidth": 900,
+      "fieldColumns": [
+        "420px 420px",
+        "420px 420px"
+      ],
+      "fields": [
+        {
+          "height": 47.09375,
+          "label": "货区",
+          "overflow": false,
+          "textLines": 1,
+          "value": "五粮货区"
+        },
+        {
+          "height": 47.09375,
+          "label": "所属车间",
+          "overflow": false,
+          "textLines": 1,
+          "value": "原粮车间"
+        },
+        {
+          "height": 47.09375,
+          "label": "库位编码",
+          "overflow": false,
+          "textLines": 1,
+          "value": "011101"
+        },
+        {
+          "height": 47.09375,
+          "label": "货架",
+          "overflow": false,
+          "textLines": 1,
+          "value": "1号"
+        },
+        {
+          "height": 47.09375,
+          "label": "层数",
+          "overflow": false,
+          "textLines": 1,
+          "value": "1层"
+        },
+        {
+          "height": 47.09375,
+          "label": "方位",
+          "overflow": false,
+          "textLines": 1,
+          "value": "东侧"
+        },
+        {
+          "height": 47.09375,
+          "label": "货位",
+          "overflow": false,
+          "textLines": 1,
+          "value": "1"
+        },
+        {
+          "height": 47.09375,
+          "label": "规格型号",
+          "overflow": false,
+          "textLines": 1,
+          "value": "减速机（含联轴器），R77 AM112，速比33.47，输出扭矩820Nm，设备序号25.8191216501.0001.22.21"
+        },
+        {
+          "height": 70.1875,
+          "label": "用途",
+          "overflow": false,
+          "textLines": 2,
+          "value": "破曲工段B117关风器、刹克龙关风器、输送线备用驱动装置，长文本布局检查。\n第二行用途说明，确认换行保留。"
+        },
+        {
+          "height": 47.09375,
+          "label": "备件类型",
+          "overflow": false,
+          "textLines": 1,
+          "value": "质保件"
+        },
+        {
+          "height": 47.09375,
+          "label": "订购点",
+          "overflow": false,
+          "textLines": 1,
+          "value": "2"
+        },
+        {
+          "height": 47.09375,
+          "label": "最高储备",
+          "overflow": false,
+          "textLines": 1,
+          "value": "6"
+        },
+        {
+          "height": 47.09375,
+          "label": "盘点状态",
+          "overflow": false,
+          "textLines": 2,
+          "value": "未盘点"
+        }
+      ],
+      "headerHeight": 64.66667175292969,
+      "width": 1440
+    }
+  ],
+  "interaction": {
+    "closed": true,
+    "reopened": true
+  },
+  "data": "Synthetic local fixtures; native Android identity emulated in browser. No production account UI or physical device validation."
+}

@@ -87,7 +87,7 @@ public final class CredentialInstrumentation extends Instrumentation {
                 verifySessionHandoff(screen, vault);
             }
             result.putString("stream", "Credential checks passed: " + checks + "; phase=" + phase + "\n"); finish(Activity.RESULT_OK, result);
-        } catch (Throwable ignored) { result.putString("stream", "Credential checks failed after " + checks + "; phase=" + phase + "; fixture=" + diagnostic + "; error=" + ignored.getClass().getSimpleName() + (("navigation".equals(phase) || "fire".equals(phase) || "stability".equals(phase)) ? "; detail=" + ignored.getMessage() : "") + "\n"); finish(Activity.RESULT_CANCELED, result); }
+        } catch (Throwable ignored) { result.putString("stream", "Credential checks failed after " + checks + "; phase=" + phase + "; fixture=" + diagnostic + "; error=" + ignored.getClass().getSimpleName() + (("navigation".equals(phase) || "fire".equals(phase) || "stability".equals(phase) || "filing".equals(phase) || "favorites".equals(phase) || "updates".equals(phase)) ? "; detail=" + ignored.getMessage() : "") + "\n"); finish(Activity.RESULT_CANCELED, result); }
         finally { if (!"write".equals(phase)) try { vault.clear(origin); vault.clear(other); } catch (Exception ignored) {} if (view != null) { NativeLogin current = view; runOnMainSync(current::close); } if (activity != null) { Activity current = activity; runOnMainSync(current::finish); } }
     }
     private JSONObject data() throws Exception { return new JSONObject().put("token", "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx").put("user", new JSONObject().put("id", 1).put("username", username).put("role", "viewer")); }

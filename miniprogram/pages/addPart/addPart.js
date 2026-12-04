@@ -1,5 +1,24 @@
 const api = require('../../services/api.js');
 const auth = require('../../services/auth.js');
+const { inventoryWorkshops, inventoryOperationWorkshop } = require('../../services/inventory-display.js');
+
+function initialStockError(value, usesWarehouseArea) {
+  const text = String(value ?? '').trim();
+  const stock = Number(text);
+  if (!usesWarehouseArea && ((text && !/^\d+$/.test(text)) || stock > 2147483647)) {
+    return '制曲初始库存须为 0 至 2147483647 的整数';
+  }
+  return Number.isFinite(stock) && stock >= 0 ? '' : '请输入有效的非负库存量';
+}
+
+function locationNumber(value, max, label) {
+  const text = String(value ?? '').trim();
+  const number = Number(text);
+  if (!/^\d+$/.test(text) || number < 1 || number > max) {
+    throw new Error(`${label}须为 1 至 ${max} 的整数`);
+  }
+  return number;
+}
 
 Page({
   data: {
@@ -26,12 +45,8 @@ Page({
     partTypeIndex: 0,
     currentStep: 1,
     existingMaterialHint: '',
-    workshops: [
-      { code: 'raw_grain', name: '原粮车间' },
-      { code: 'qu_making', name: '制曲车间' },
-      { code: 'brewing', name: '酿酒车间' }
-    ],
-    workshopNames: ['原粮车间', '制曲车间', '酿酒车间'],
+    workshops: inventoryWorkshops,
+    workshopNames: inventoryWorkshops.map(workshop => workshop.name),
     workshopIndex: 0,
     selectedWorkshopCode: 'raw_grain',
     selectedWorkshopName: '原粮车间',
@@ -39,11 +54,10 @@ Page({
     usesWarehouseArea: true
   },
 
-  onLoad() {
+  onLoad(options = {}) {
     if (!auth.requireLogin({ editor: true })) return;
     const user = auth.getUser();
-    const ownWorkshop = auth.userWorkshopCode();
-    const initialCode = user?.role === 'admin' ? 'raw_grain' : ownWorkshop;
+    const initialCode = inventoryOperationWorkshop(auth, options.workshopCode, 'raw_grain');
     const workshopIndex = Math.max(this.data.workshops.findIndex(item => item.code === initialCode), 0);
     const workshop = this.data.workshops[workshopIndex];
     this.setData({
@@ -57,11 +71,17 @@ Page({
     this.loadLocationData();
   },
 
+  onUnload() {
+    this.unloaded = true;
+    this.locationRequest = (this.locationRequest || 0) + 1;
+    clearTimeout(this.successTimer);
+  },
+
   onWorkshopChange(e) {
     if (!this.data.isAdmin) return;
     const workshopIndex = Number(e.detail.value) || 0;
     const workshop = this.data.workshops[workshopIndex];
-    if (!workshop) return;
+    if (!workshop || workshop.code === this.data.selectedWorkshopCode) return;
     this.setData({
       workshopIndex,
       selectedWorkshopCode: workshop.code,
@@ -78,8 +98,11 @@ Page({
       layerOptions: [],
       selectedLayerIndex: 0,
       selectedLayer: '',
+      existingMaterialHint: '',
       'part.warehouseArea': '',
-      'part.locationNote': ''
+      'part.locationNote': '',
+      'part.position': '',
+      'part.location': ''
     });
     this.loadLocationData();
   },
@@ -87,17 +110,21 @@ Page({
   async checkMaterialCode() {
     const code = String(this.data.part.materialCode || '').trim();
     if (!code) return;
+    const workshopCode = this.data.selectedWorkshopCode;
+    const isCurrent = () => !this.unloaded && workshopCode === this.data.selectedWorkshopCode && code === String(this.data.part.materialCode || '').trim();
     try {
       const res = await api.getParts({
         page: 1,
         pageSize: 20,
         searchKeyword: code,
-        workshopCode: this.data.selectedWorkshopCode,
+        workshopCode,
         sort: 'codeAsc'
       });
+      if (!isCurrent()) return;
       const existing = (res.data || []).find(item => String(item.materialCode || '').trim() === code);
-      this.setData({ existingMaterialHint: existing ? `该编码已存在：${existing.materialDesc}。继续提交将为它新增库位。` : '' });
-    } catch (_) {if (_?.staleSession) return;
+      const nextAction = workshopCode === 'qu_making' ? '请在网页版修改原库存记录。' : '请核对物料和库位后再提交。';
+      this.setData({ existingMaterialHint: existing ? `该编码已存在：${existing.materialDesc}。${nextAction}` : '' });
+    } catch (_) {if (_?.staleSession || !isCurrent()) return;
       this.setData({ existingMaterialHint: '' });
     }
   },
@@ -107,6 +134,13 @@ Page({
     if (currentStep === 1 && (!(part.materialCode || '').trim() || !(part.materialDesc || '').trim())) {
       wx.showToast({ title: '请先填写物料编码和描述', icon: 'none' });
       return;
+    }
+    if (currentStep === 1) {
+      const error = initialStockError(part.totalStock, usesWarehouseArea);
+      if (error) {
+        wx.showToast({ title: error, icon: 'none' });
+        return;
+      }
     }
     if (currentStep === 2 && usesWarehouseArea) {
       const freeText = locationTypeIndex === 1;
@@ -125,8 +159,11 @@ Page({
   },
 
   async loadLocationData() {
+    const request = this.locationRequest = (this.locationRequest || 0) + 1;
+    if (!this.data.usesWarehouseArea) return;
     try {
       const res = await api.getFilters({ workshopCode: this.data.selectedWorkshopCode });
+      if (request !== this.locationRequest) return;
       
       if (res.success && res.data) {
         const { areas, shelfMap, layerMap } = res.data;
@@ -150,7 +187,7 @@ Page({
           selectedAreaIndex: 0
         });
       }
-    } catch (err) {if (err?.staleSession) return;
+    } catch (err) {if (err?.staleSession || request !== this.locationRequest) return;
       console.error('加载位置数据失败：', err);
       wx.showToast({ title: '加载位置数据失败', icon: 'none' });
     }
@@ -229,7 +266,8 @@ Page({
   onInputChange(e) {
     const { field } = e.currentTarget.dataset;
     this.setData({
-      [`part.${field}`]: e.detail.value
+      [`part.${field}`]: e.detail.value,
+      ...(field === 'materialCode' ? { existingMaterialHint: '' } : {})
     });
   },
 
@@ -282,7 +320,16 @@ Page({
       return;
     }
     
-    const value = addValue.trim();
+    let value = addValue.trim();
+    if (addType === 'shelf' || addType === 'layer') {
+      try {
+        const shelf = addType === 'shelf';
+        value = String(locationNumber(value, shelf ? 99 : 4, shelf ? '货架' : '层数'));
+      } catch (error) {
+        wx.showToast({ title: error.message, icon: 'none' });
+        return;
+      }
+    }
     
     if (addType === 'area') {
       if (this.data.areas.includes(value)) {
@@ -386,7 +433,7 @@ Page({
   },
 
   async submitAdd() {
-    if (!auth.requireWrite()) return;
+    if (this.data.isLoading || !auth.requireWrite()) return;
     const { part, selectedArea, selectedShelf, selectedLayer } = this.data;
     
     if (!part.materialDesc || !part.materialDesc.trim()) {
@@ -410,45 +457,34 @@ Page({
       return;
     }
 
-    const totalStock = part.totalStock === undefined || part.totalStock === ''
-      ? 0
-      : Number(part.totalStock);
-    if (!Number.isFinite(totalStock) || totalStock < 0) {
-      wx.showToast({ title: '库存总量不能小于0', icon: 'none' });
+    const stockError = initialStockError(part.totalStock, usesWarehouseArea);
+    if (stockError) {
+      wx.showToast({ title: stockError, icon: 'none' });
       return;
     }
     
     this.setData({ isLoading: true });
-    
+
+    let saved = false;
     try {
-      const shelfNum = isFreeTextLocation ? null : Number(selectedShelf.replace('号', ''));
-      const layerNum = isFreeTextLocation ? null : Number(selectedLayer.replace('层', ''));
-      const position = part.position === undefined || part.position === '' ? null : Number(part.position);
-      const location = part.location === undefined || part.location === '' ? null : Number(part.location);
-      if ((!isFreeTextLocation && ![shelfNum, layerNum].every(Number.isFinite)) ||
-          (position !== null && !Number.isFinite(position)) ||
-          (location !== null && !Number.isFinite(location))) {
-        throw new Error('库位数字格式不正确');
-      }
-      
-      const locationCode = isFreeTextLocation || position === null || location === null
-        ? null
-        : String(shelfNum).padStart(2, '0') +
-          String(position).padStart(2, '0') +
-          String(layerNum).padStart(2, '0') +
-          String(location).padStart(2, '0');
+      const shelf = isFreeTextLocation ? null : locationNumber(selectedShelf.replace(/号$/, ''), 99, '货架');
+      const layer = isFreeTextLocation ? null : locationNumber(selectedLayer.replace(/层$/, ''), 4, '层数');
+      const position = isFreeTextLocation || !String(part.position ?? '').trim() ? null : locationNumber(part.position, 2, '方位');
+      const location = isFreeTextLocation || !String(part.location ?? '').trim() ? null : locationNumber(part.location, 99, '货位');
+      const locationCode = position === null || location === null
+        ? null : `${String(shelf).padStart(2, '0')}${position}${layer}${String(location).padStart(2, '0')}`;
       
       const newPart = {
         workshopCode: this.data.selectedWorkshopCode,
         materialCode: part.materialCode.trim(),
         materialDesc: part.materialDesc.trim(),
-        totalStock,
-        shelf: shelfNum,
-        position: position,
-        layer: layerNum,
-        location: location,
-        locationCode: locationCode,
-        unit: part.unit || '个',
+        totalStock: Number(String(part.totalStock ?? '').trim()),
+        shelf,
+        position,
+        layer,
+        location,
+        locationCode,
+        unit: (usesWarehouseArea && part.unit) || '个',
         maxStock: part.maxStock === undefined || part.maxStock === '' ? null : Number(part.maxStock),
         reorderPoint: part.reorderPoint === undefined || part.reorderPoint === '' ? null : Number(part.reorderPoint),
         price: part.price === undefined || part.price === '' ? null : Number(part.price),
@@ -469,20 +505,22 @@ Page({
       }
       
       const res = await api.addPart(newPart);
+      if (this.unloaded) return;
       
       if (res.success) {
+        saved = true;
         wx.showToast({ title: '添加成功', icon: 'success' });
-        setTimeout(() => {
-          wx.navigateBack();
+        this.successTimer = setTimeout(() => {
+          wx.navigateBack({ fail: () => wx.reLaunch({ url: '/pages/home/home' }) });
         }, 1500);
       } else {
         wx.showToast({ title: res.msg || '添加失败', icon: 'none' });
       }
-    } catch (err) {if (err?.staleSession) return;
+    } catch (err) {if (err?.staleSession || this.unloaded) return;
       console.error('添加失败：', err);
       wx.showToast({ title: err.message || '添加失败', icon: 'none' });
     } finally {
-      this.setData({ isLoading: false });
+      if (!saved && !this.unloaded) this.setData({ isLoading: false });
     }
   }
 });

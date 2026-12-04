@@ -77,12 +77,11 @@ function evidenceLink(sourceType, sourceId) {
   const id = encodeURIComponent(String(sourceId || ''));
   if (sourceType === 'knowledge') return `/knowledge?entryId=${id}`;
   if (sourceType === 'part') return `/inventory?inventoryId=${id}`;
-  if (sourceType === 'equipment') return `/equipment?equipmentId=${id}`;
   return '';
 }
 
 function citationLabel(sourceType, sourceId) {
-  const type = { knowledge: '知识', part: '备件', equipment: '设备型号' }[sourceType] || '证据';
+  const type = { knowledge: '知识', part: '备件' }[sourceType] || '证据';
   return `${type}#${sourceId}`;
 }
 

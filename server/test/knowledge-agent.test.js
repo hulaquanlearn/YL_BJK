@@ -2,18 +2,20 @@ const test=require('node:test'),assert=require('node:assert/strict'),express=req
 async function setup(t){
  const root=await fs.mkdtemp(path.join(os.tmpdir(),'knowledge-agent-'));
  const config=require('../src/config'),{pool}=require('../src/db'),saved={config:config.knowledgeAi,query:pool.query};
- const state={calls:[],dbCalls:0,fail:false,row:{id:7,title:'设备维修手册',entryType:'document',revisionNo:2,contentText:'现场文件正文：检查传感器接插件是否松动，核对报警代码。',equipmentName:'输送设备',indexStatus:'ready',originalFilename:'维护手册.pdf'}};
+ const state={calls:[],dbCalls:0,fail:false,row:{id:7,title:'设备维修手册',entryType:'document',revisionNo:2,contentText:'现场文件正文：检查传感器接插件是否松动，核对报警代码。',equipmentName:'输送设备',indexStatus:'ready',originalFilename:'维护手册.pdf'},
+  inquiryRows:[{id:8,title:'输送机异响案例',equipmentName:'输送机',entryType:'fault',fault:'输送机运行中异响。',workshopCode:'raw_grain'}]};
  config.knowledgeAi={...saved.config,enabled:true,token:'PRIVATE_TEST_KEY'};
- pool.query=async sql=>{state.dbCalls++;return sql.includes('FROM fermentation_knowledge_entries')?[state.row?[{...state.row}]:[]]:[[]]};
- const audit=require('../src/ai-call-audit').createStore(root),usage=require('../src/knowledge-usage').createUsage(root),app=express();app.use(express.json());
- const fetchImpl=async(url,options)=>{state.calls.push({url,options,body:JSON.parse(options.body)});return new Response(JSON.stringify({choices:[{message:{content:'检查接插件。[知识#7]'}}],usage:{total_tokens:12}}),{status:state.fail?503:200})};
- app.use((req,_res,next)=>{const role=req.get('x-role');if(role)req.user={id:role==='admin'?1:role==='raw_grain'?2:3,role,username:'fixture'};next()});app.use((req,res,next)=>req.user?next():res.sendStatus(401));app.use('/api',require('../src/ai-call-audit').auditMiddleware(audit));app.use('/api',require('../src/routes/ai').createRouter({usage,fetchImpl}));app.use((e,_req,res,_next)=>res.status(e.status||500).json({msg:e.message}));
+ pool.query=async sql=>{state.dbCalls++;return sql.includes('FROM fermentation_knowledge_entries')?
+  [sql.includes('k.entry_type=\'fault\'')?state.inquiryRows:state.row?[{...state.row}]:[]]:[[]]};
+ const audit=require('../src/ai-call-audit').createStore(root),usage=require('../src/knowledge-usage').createUsage(root),inquiryUsage=require('../src/inquiry-usage').createInquiryUsage(root),app=express();app.use(express.json());
+ const fetchImpl=async(url,options)=>{const body=JSON.parse(options.body);state.calls.push({url,options,body});const content=body.messages[0].content.includes('只为一个指定设备')?' {"ids":["8"]} ':'检查接插件。[知识#7]';return new Response(JSON.stringify({choices:[{message:{content}}],usage:{total_tokens:12}}),{status:state.fail?503:200})};
+ app.use((req,_res,next)=>{const role=req.get('x-role');if(role)req.user={id:role==='admin'?1:role==='raw_grain'?2:3,role,username:'fixture'};next()});app.use((req,res,next)=>req.user?next():res.sendStatus(401));app.use('/api',require('../src/ai-call-audit').auditMiddleware(audit));app.use('/api',require('../src/routes/ai').createRouter({usage,inquiryUsage,fetchImpl}));app.use((e,_req,res,_next)=>res.status(e.status||500).json({msg:e.message}));
  const server=app.listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));const base='http://127.0.0.1:'+server.address().port;
  // Finish response/audit writes before removing the fixture directory. Separate
  // hooks previously removed it first, racing late audit writes on Windows and
  // leaving the model/config mocks unrestored for subsequent cases.
  t.after(async()=>{server.close();server.closeAllConnections();try{await audit.flush();}finally{config.knowledgeAi=saved.config;pool.query=saved.query;}await fs.rm(root,{recursive:true,force:true,maxRetries:5,retryDelay:50});});
- const ask=async({role='admin',client='web',context,question='设备故障怎么排查？'}={})=>{const r=await fetch(base+'/api/ai/chat',{method:'POST',headers:{'x-role':role,'X-Client-Platform':client,'Content-Type':'application/json'},body:JSON.stringify({messages:[{role:'user',content:question}],...(context===undefined?{}:{context})})});return {status:r.status,...await r.json()}};
+ const ask=async({role='admin',client='web',context,history=[],question='设备故障怎么排查？'}={})=>{const r=await fetch(base+'/api/ai/chat',{method:'POST',headers:{'x-role':role,'X-Client-Platform':client,'Content-Type':'application/json'},body:JSON.stringify({messages:[...history,{role:'user',content:question}],...(context===undefined?{}:{context})})});return {status:r.status,...await r.json()}};
  return {state,ask,usage,audit};
 }
 test('current-file agent reads trusted revision and body, prioritizes file evidence, and ignores browser-supplied contents',async t=>{
@@ -23,8 +25,22 @@ test('current-file agent reads trusted revision and body, prioritizes file evide
 });
 test('permission rejection happens before retrieval or model egress; daily quota is shared across web, mini and app',async t=>{
  const {state,ask}=await setup(t);for(const role of ['viewer','invalid'])assert.equal((await ask({role})).status,403);assert.equal(state.dbCalls,0);assert.equal(state.calls.length,0);
- for(const client of ['web','miniprogram','android'])assert.equal((await ask({role:'raw_grain',client})).status,200);const blocked=await ask({role:'raw_grain'});assert.equal(blocked.status,429);assert.match(blocked.msg,/3次/);assert.equal(state.calls.length,3);
+ for(const client of ['web','miniprogram','android'])assert.equal((await ask({role:'raw_grain',client,question:'输送机异响怎么排查？'})).status,200);const blocked=await ask({role:'raw_grain'});assert.equal(blocked.status,429);assert.match(blocked.msg,/3次/);assert.equal(state.calls.length,3);
  assert.equal((await ask({role:'qu_making'})).status,200);
+});
+
+test('published mini clients keep an explicit new device out of the prior device context',async t=>{
+ const {state,ask}=await setup(t);
+ const history=[{role:'user',content:'输送机异响怎么排查？'},{role:'assistant',content:'输送机在运行时异响。'}];
+ for(const equipment of ['刮板机','斗式提升机','K45-02']){
+  const next=await ask({client:'miniprogram',history,question:equipment+'异响如何处理？'});
+  assert.equal(next.status,200);assert.deepEqual(next.data.evidence,[]);
+  assert.match(next.data.answer,new RegExp(equipment));assert.doesNotMatch(next.data.answer,/输送机/);
+ }
+ assert.equal(state.calls.length,0);
+ const followup=await ask({client:'miniprogram',history,question:'还是不行'});
+ assert.equal(followup.data.evidence[0].sourceId,'8');
+ assert.equal(state.calls.length,1);
 });
 test('stale, deleted, invalid or unparsed files do not call DeepSeek or charge a quota',async t=>{
  const {state,ask,usage}=await setup(t);for(const context of [{entryId:'7',revisionNo:2},{entryId:7,revisionNo:1}])assert.ok([400,409].includes((await ask({role:'raw_grain',context})).status));

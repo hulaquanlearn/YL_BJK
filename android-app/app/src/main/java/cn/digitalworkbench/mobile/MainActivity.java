@@ -126,6 +126,9 @@ public class MainActivity extends Activity {
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, false);
         web.setWebViewClient(new WebViewClient() {
+            @Override public void doUpdateVisitedHistory(WebView v, String url, boolean reloaded) {
+                updateKnowledgeTitle(v, url);
+            }
             @Override public void onPageFinished(WebView v, String url) {
                 if (!sameOrigin(Uri.parse(url))) return;
                 applyMobileStyles(); inspectWorkspace();
@@ -133,7 +136,13 @@ public class MainActivity extends Activity {
             }
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest req) {
                 Uri u = req.getUrl();
-                if (sameOrigin(u)) return false;
+                if (sameOrigin(u)) {
+                    if (req.isForMainFrame() && catalog != null && loginView == null && !leavingSession) {
+                        String hint = NativeHome.accessHint(catalog, u);
+                        if (hint != null) { toast(hint); return true; }
+                    }
+                    return false;
+                }
                 if ("https".equals(u.getScheme()) || "http".equals(u.getScheme())) {
                     try { startActivity(new Intent(Intent.ACTION_VIEW, u)); }
                     catch (ActivityNotFoundException e) { toast("没有可打开链接的浏览器"); }
@@ -181,6 +190,9 @@ public class MainActivity extends Activity {
             }
         });
         web.setWebChromeClient(new WebChromeClient() {
+            @Override public void onReceivedTitle(WebView v, String title) {
+                updateKnowledgeTitle(v, v.getUrl());
+            }
             @Override public boolean onJsAlert(WebView v, String url, String message, JsResult result) {
                 new AlertDialog.Builder(MainActivity.this).setMessage(message).setPositiveButton("确定", (d,w) -> result.confirm())
                     .setOnCancelListener(d -> result.cancel()).show(); return true;
@@ -247,7 +259,7 @@ public class MainActivity extends Activity {
         },5000);
         // The current contract is independent of page markup and never contains a session token.
         // The old portal adapter is used only when a server has not yet published the contract.
-        String script = "(()=>{try{const s=window.__WORKBENCH_MOBILE__;if(s&&s.version===1)return {version:1,page:s.page||location.pathname,accountId:String(s.accountId||''),name:s.name,initial:s.initial,role:s.role,modules:s.modules};"
+        String script = "(()=>{try{const s=window.__WORKBENCH_MOBILE__;if(s&&s.version===1)return {version:1,page:s.page||location.pathname,accountId:String(s.accountId||''),name:s.name,initial:s.initial,role:s.role,roleCode:s.roleCode,modules:s.modules};"
             + "if(location.pathname!='/portal')return {page:location.pathname};"
             + "const cards=[...document.querySelectorAll('.workbench .module-card')];"
             + "if(!localStorage.getItem('spare_parts_auth_token')||!cards.length)return null;"
@@ -330,7 +342,12 @@ public class MainActivity extends Activity {
     }
     private void showBusiness() {
         removeHome(); dismissLogin(); workspaceReady();
-        web.setVisibility(View.VISIBLE); toolbar.setVisibility(View.VISIBLE);
+        web.setVisibility(View.VISIBLE);
+        // Maintenance and professional inspection provide their own back button and tabs.
+        Uri page = web.getUrl() == null ? null : Uri.parse(web.getUrl());
+        String path = page != null && sameOrigin(page) ? page.getPath() : null;
+        boolean pageHeader = "/maintenance-records".equals(path) || "/professional-inspection".equals(path);
+        toolbar.setVisibility(pageHeader ? View.GONE : View.VISIBLE);
     }
     private void clearCatalog() {
         removeHome(); catalog = null; catalogSignature = ""; navigationSignature = ""; session.clear(); activeTab = 0; pendingTab = -1;
@@ -346,7 +363,7 @@ public class MainActivity extends Activity {
         String signature = session.scope + "|" + activeTab + "|" + catalog.optJSONArray("modules");
         if (signature.equals(navigationSignature)) { updateNavigationVisibility(); return; }
         navigationSignature = signature; navigation.removeAllViews();
-        navigation.addView(NativeHome.navigation(this, catalog, activeTab, target -> {
+        navigation.addView(NativeHome.navigation(this, activeTab, target -> {
             if (navigating) cancelNavigation();
             if (home != null) { activeTab = target; home.select(target); renderNavigation(); }
             else navigateTo("/portal", NativeHome.TABS[target], target);
@@ -364,11 +381,30 @@ public class MainActivity extends Activity {
         navigating=false;
         if(navigationTimeout!=null){handler.removeCallbacks(navigationTimeout);navigationTimeout=null;}
     }
+    private void updateKnowledgeTitle(WebView view, String url) {
+        if (view != web || url == null || loginView != null || leavingSession) return;
+        Uri page = Uri.parse(url);
+        if (sameOrigin(page) && "/knowledge".equals(page.getPath())) {
+            pageTitle.setText("1".equals(page.getQueryParameter("assistant")) ? "知识问答" : "知识库");
+        }
+    }
     private void updateBusinessTitle(String path) {
         String pathname = Uri.parse(path).getPath();
         if(pendingTab>=0){activeTab=pendingTab;pendingTab=-1;}
         JSONArray modules = catalog.optJSONArray("modules");
-        if ("/account".equals(pathname)) { activeTab = 4; pageTitle.setText("个人资料"); return; }
+        if ("/account".equals(pathname)) {
+            activeTab = 4;
+            String tab = web.getUrl() == null ? null : Uri.parse(web.getUrl()).getQueryParameter("tab");
+            if ("usage".equals(tab)) pageTitle.setText("平台用量");
+            else if ("users".equals(tab)) pageTitle.setText("账号管理");
+            else pageTitle.setText("个人资料");
+            return;
+        }
+        if ("/knowledge".equals(pathname)) {
+            activeTab = activeTab==5?5:0;
+            updateKnowledgeTitle(web, web.getUrl());
+            return;
+        }
         if (modules == null) return;
         for (int i = 0; i < modules.length(); i++) {
             JSONObject module = modules.optJSONObject(i); if (module == null) continue;
@@ -389,6 +425,8 @@ public class MainActivity extends Activity {
         if (navigating || web == null || web.getUrl() == null || !sameOrigin(Uri.parse(web.getUrl()))) return;
         Uri target = Uri.parse(origin + path);
         if (!path.startsWith("/") || path.startsWith("//") || path.contains("\\") || path.contains("\n") || path.contains("\r") || !sameOrigin(target)) { toast("无效的业务入口"); return; }
+        String hint = NativeHome.accessHint(catalog, target);
+        if (hint != null) { toast(hint); return; }
         navigating = true; pendingTab = destinationTab;
         final int request = ++navigationRequest, expected = generation;
         navigationTimeout=()->{
@@ -426,7 +464,7 @@ public class MainActivity extends Activity {
         });
     }
     private void showHome(JSONObject data) {
-        String signature = data.optString("accountId") + "|" + data.optString("name") + "|" + data.optString("role") + "|" + data.optJSONArray("modules");
+        String signature = data.optString("accountId") + "|" + data.optString("name") + "|" + data.optString("role") + "|" + data.optString("roleCode") + "|" + data.optJSONArray("modules");
         workspaceReady();
         if (home != null && signature.equals(catalogSignature)) { renderNavigation(); return; }
         removeHome(); dismissLogin(); catalogSignature = signature;
@@ -434,7 +472,6 @@ public class MainActivity extends Activity {
             @Override public void navigate(String path, String title) { navigateTo(path, title, home != null ? home.selectedTab() : activeTab); }
             @Override public void tab(int index) { activeTab = index; renderNavigation(); }
             @Override public void updates() { updater.show(origin); }
-            @Override public void downloadApp() { AppDownload.show(MainActivity.this); }
             @Override public void logout() {
                 new AlertDialog.Builder(MainActivity.this).setTitle("退出登录").setMessage("确定退出当前账号吗？")
                     .setNegativeButton("取消", null).setPositiveButton("退出", (d,w) -> {
@@ -450,7 +487,7 @@ public class MainActivity extends Activity {
         try (java.io.InputStream in = getAssets().open("mobile.css"); java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream()) {
             byte[] buffer = new byte[4096]; int n; while ((n = in.read(buffer)) != -1) out.write(buffer, 0, n);
             String css = out.toString("UTF-8");
-            web.evaluateJavascript("(()=>{document.body.classList.add('workbench-android');let s=document.getElementById('android-mobile-style');if(!s){s=document.createElement('style');s.id='android-mobile-style';document.head.appendChild(s)}s.textContent=" + JSONObject.quote(css) + "})()", null);
+            web.evaluateJavascript("(()=>{const apply=()=>{if(!document.body||!document.head)return;document.body.classList.add('workbench-android','workbench-android-professional-header');let s=document.getElementById('android-mobile-style');if(!s){s=document.createElement('style');s.id='android-mobile-style';document.head.appendChild(s)}s.textContent=" + JSONObject.quote(css) + "};if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',apply,{once:true});else apply()})()", null);
         } catch (java.io.IOException e) { toast("手机样式加载失败，请重新安装"); }
     }
     private boolean sameOrigin(Uri u) {
@@ -458,18 +495,8 @@ public class MainActivity extends Activity {
     }
     private boolean hasFireAccess() {
         if (catalog == null || leavingSession || loginView != null) return false;
-        JSONArray modules = catalog.optJSONArray("modules");
-        if (modules == null) return false;
-        for (int i = 0; i < modules.length(); i++) {
-            JSONObject module = modules.optJSONObject(i); if (module == null) continue;
-            if ("/fire-inspection".equals(Uri.parse(module.optString("path")).getPath())) return true;
-            JSONArray links = module.optJSONArray("links");
-            if (links != null) for (int j = 0; j < links.length(); j++) {
-                JSONObject link = links.optJSONObject(j);
-                if (link != null && "/fire-inspection".equals(Uri.parse(link.optString("path")).getPath())) return true;
-            }
-        }
-        return false;
+        JSONObject entry = NativeHome.entryForRoute(catalog, "/fire-inspection");
+        return entry != null && !entry.optBoolean("disabled");
     }
     private void toast(String text) { Toast.makeText(this, text, Toast.LENGTH_LONG).show(); }
     @Override protected void onActivityResult(int request, int result, Intent data) {

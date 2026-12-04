@@ -1,0 +1,29 @@
+{
+  "at": "2026-11-18T01:38:45.473Z",
+  "status": "passed",
+  "checks": 37,
+  "results": [
+    {
+      "mobile": true,
+      "scenario": "normal",
+      "status": "passed"
+    },
+    {
+      "mobile": true,
+      "scenario": "manual",
+      "status": "passed"
+    },
+    {
+      "mobile": true,
+      "scenario": "metadata",
+      "status": "passed"
+    },
+    {
+      "mobile": false,
+      "scenario": "normal",
+      "status": "passed"
+    }
+  ],
+  "errors": [],
+  "method": "Candidate production assets; synthetic fire API routed only in this browser; reuse existing 8534 preview without changing/stopping its process. Android touch browser and desktop; no real AI/production records/native device."
+}

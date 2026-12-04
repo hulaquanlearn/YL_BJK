@@ -1,0 +1,10 @@
+{
+  "at": "2026-11-17T06:31:48.190Z",
+  "status": "verified-and-recycled",
+  "checks": 4525,
+  "recycledStaging": "/opt/spare-parts/recycle-bin/fire-responsive-20261117-staging-final",
+  "rollback": "/opt/spare-parts/rollback/fire-responsive-20261117",
+  "webFiles": 1066,
+  "apiFiles": 119,
+  "protectedFiles": 2265
+}

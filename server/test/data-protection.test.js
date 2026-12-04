@@ -5,9 +5,9 @@ const listen=async app=>{const server=app.listen(0,'127.0.0.1');await once(serve
 const stop=server=>new Promise(resolve=>{server.close(resolve);server.closeAllConnections()});
 
 test('production route chain protects business APIs and uploaded assets, revokes disabled sessions and accepts cookies only on read assets',async()=>{
- const dir=await fs.mkdtemp(path.join(os.tmpdir(),'spare-private-assets-'));await fs.writeFile(path.join(dir,'private.jpg'),'private-fixture');
+ const dir=await fs.mkdtemp(path.join(os.tmpdir(),'spare-private-assets-'));await fs.writeFile(path.join(dir,'private.jpg'),'private-fixture');await fs.writeFile(path.join(dir,'other-workshop.jpg'),'foreign-fixture');
  const savedQuery=pool.query,savedDir=config.parts.uploadDir;config.parts.uploadDir=dir;let queries=0,enabled=true;
- pool.query=async sql=>{queries++;if(sql.includes('FROM app_sessions'))return [[{id:91,username:'synthetic',display_name:'Test',role:'viewer',enabled:enabled?1:0,session_id:2}]];if(sql.includes('FROM fire_members'))return [[]];throw new Error('Unexpected business access')};
+ pool.query=async (sql,params)=>{queries++;if(sql.includes('FROM app_sessions'))return [[{id:91,username:'synthetic',display_name:'Test',role:'viewer',staff_workshop_code:'qu_making',staff_position:'employee',enabled:enabled?1:0,session_id:2}]];if(sql.includes('AS reference_records')){assert.equal(params[0],'qu_making');return [[{referencesFound:1,visible:Number(params[1]==='/uploads/part-images/private.jpg')}]]}throw new Error('Unexpected business access')};
  const {server,base}=await listen(require('../src/app'));
  try{
   for(const url of ['/models/reference-20260904/manifest.json','/models/categories/motor.glb','/api/parts','/api/users','/api/part-model-library','/api/knowledge/1/download','/api/knowledge/1/preview','/uploads/part-images/private.jpg','/uploads/part-models/private.glb']){const res=await fetch(base+url);assert.equal(res.status,401,url);assert.match(res.headers.get('cache-control'),/no-store/)}
@@ -17,6 +17,7 @@ test('production route chain protects business APIs and uploaded assets, revokes
   assert.equal((await fetch(base+'/uploads/part-images/private.jpg?token='+token)).status,401,'URL tokens must not be accepted');
   const me=await fetch(base+'/api/auth/me',{headers});assert.equal(me.status,200);const setCookie=me.headers.get('set-cookie');assert.match(setCookie,/HttpOnly/);assert.match(setCookie,/Path=\/uploads/);assert.match(setCookie,/SameSite=Strict/);
   for(const auth of [headers,{cookie}]){const asset=await fetch(base+'/uploads/part-images/private.jpg',{headers:auth});assert.equal(asset.status,200);assert.equal(await asset.text(),'private-fixture');assert.match(asset.headers.get('cache-control'),/no-store/);assert.equal(asset.headers.get('etag'),null)}
+  assert.equal((await fetch(base+'/uploads/part-images/other-workshop.jpg',{headers:{cookie}})).status,404);
   assert.equal((await fetch(base+'/uploads/part-images/private.jpg',{method:'POST',headers:{cookie}})).status,405);
   enabled=false;assert.equal((await fetch(base+'/uploads/part-images/private.jpg',{headers:{cookie}})).status,401);
  }finally{await stop(server);pool.query=savedQuery;config.parts.uploadDir=savedDir;await fs.rm(dir,{recursive:true,force:true})}

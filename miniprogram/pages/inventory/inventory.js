@@ -1,354 +1,314 @@
 const api = require('../../services/api.js');
 const auth = require('../../services/auth.js');
-const { formatDigitInput, isEmptyValue, decodeQueryValue } = require('../../services/utils.js');
+const { inventoryWorkshopName, inventoryOperationWorkshop, textPartLocation, usesTextPartLocation } = require('../../services/inventory-display.js');
+const { decodeQueryValue, isEmptyValue } = require('../../services/utils.js');
 
-const STATUS = {
-  COMPLETED: '已盘点',
-  PENDING: '待审批',
-  UNCHECKED: '未核对',
-  NORMAL: '正常',
-  ABNORMAL: '异常'
-};
+const INITIAL_LIST_SIZE = 40;
+const MAX_BATCH_SIZE = 2000;
+
+function dateToYMD(date) {
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return [date.getFullYear(), month, day].join('-');
+}
+
+function countQuantity(value, whole) {
+  const text = String(value ?? '').trim();
+  const pattern = whole ? /^\d+$/ : /^(?:\d+(?:\.\d*)?|\.\d+)$/;
+  if (!pattern.test(text)) return null;
+  const quantity = Number(text);
+  return Number.isFinite(quantity) && (!whole || quantity <= 2147483647) ? quantity : null;
+}
+
+function displayLocation(item) {
+  if (usesTextPartLocation(item.workshopCode)) return textPartLocation(item);
+  if (item.locationType === 'free_text') return [item.warehouseAreaName, item.locationNote].filter(Boolean).join(' · ');
+  const shelf = isEmptyValue(item.shelf) ? '' : item.shelf + '号架';
+  const layer = isEmptyValue(item.layer) ? '' : item.layer + '层';
+  return [item.warehouseAreaName, shelf, layer].filter(Boolean).join(' · ');
+}
+
+function ledgerDifference(row, quLedger) {
+  const actual = countQuantity(row.actualStock, quLedger);
+  const book = quLedger ? countQuantity(row.bookStock, true) : row.snapshotStock;
+  if (actual === null || book === null) return null;
+  return Number((actual - book).toFixed(9));
+}
 
 Page({
   data: {
-    inventoryList: [],
     isLoading: true,
     isSubmitting: false,
+    isReadOnly: false,
+    canSubmitInventory: false,
+    loadError: '',
     filterParams: {},
-    todayPendingPartIds: [],
-    todayCompletedPartIds: [],
-    isReadOnly: false, isViewer: false, canSubmitInventory: false,
-    canSubmitCount: 0,
-    editableCount: 0,
-    checkedCount: 0,
-    uncheckedCount: 0,
-    abnormalCount: 0,
-    showInventoryModal: false,
+    workshopName: '',
+    quLedger: false,
+    searchKeyword: '',
+    rows: [],
+    hasMore: false,
+    pendingCount: 0,
     inventoryRemark: '',
-    abnormalList: [],
-    isSubmitDisabled: true,
+    showRemark: false,
     inventoryUser: ''
   },
 
   onLoad(options = {}) {
     if (!auth.requireLogin()) return;
-    const currentUser = auth.getUser();
-    this.setData({ inventoryUser: currentUser?.displayName || currentUser?.username || '',
-      isViewer: auth.isViewer(), canSubmitInventory: auth.canSubmitInventory() });
-    const code = auth.isAdmin() ? decodeQueryValue(options.workshopCode) : auth.userWorkshopCode();
-    if (!['raw_grain','qu_making','brewing'].includes(code)) {
-      this.setData({isLoading:false,isReadOnly:true});
-      wx.showToast({title:'请先选择所属车间再盘点',icon:'none'});
-      wx.navigateBack({fail:()=>wx.redirectTo({url:'/pages/filter/filter'})});
+    const workshopCode = inventoryOperationWorkshop(auth, decodeQueryValue(options.workshopCode));
+    const workshopName = inventoryWorkshopName(workshopCode);
+    if (!workshopName) {
+      this.setData({ isLoading: false, isReadOnly: true });
+      wx.showToast({ title: '请先选择所属车间再盘点', icon: 'none' });
+      wx.navigateBack({ fail: () => wx.redirectTo({ url: '/pages/filter/filter' }) });
       return;
     }
+    const user = auth.getUser();
     const filterParams = {
-      workshopCode: code,
+      workshopCode,
       workshop: decodeQueryValue(options.workshop || '全部'),
       shelf: decodeQueryValue(options.shelf || '全部'),
       layer: decodeQueryValue(options.layer || '全部'),
       status: decodeQueryValue(options.status || '未盘点')
     };
+    const canSubmitInventory = auth.canSubmitInventory();
     this.setData({
       filterParams,
-      isReadOnly: filterParams.status === '已盘点' || !auth.canSubmitInventory()
-    }, async () => {
-      await this.getTodayInventoryData();
-      await this.loadInventoryData();
+      workshopName,
+      quLedger: usesTextPartLocation(workshopCode),
+      canSubmitInventory,
+      isReadOnly: filterParams.status === '已盘点' || !canSubmitInventory,
+      inventoryUser: user?.displayName || user?.username || ''
     });
+    return this.loadInventoryData();
   },
 
-  formatDateToYMD(date) {
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, '0');
-    const day = String(date.getDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
+  onUnload() {
+    this.disposed = true;
   },
 
-  async getTodayInventoryData() {
-    const today = this.formatDateToYMD(new Date());
+  async todayCompletedIds() {
+    const date = dateToYMD(new Date());
+    const { workshopCode } = this.data.filterParams;
     try {
-      const res = await api.getInventoryOrders({ date: today, limit: 200, workshopCode: this.data.filterParams.workshopCode });
-      const pendingIds = new Set();
-      const completedIds = new Set();
-      (res.data || []).forEach(order => {
-        if (order.approveStatus === '已驳回') return;
-        const target = order.approveStatus === '待审批' ? pendingIds : completedIds;
-        const source = Array.isArray(order.inventoryAllList) && order.inventoryAllList.length
-          ? order.inventoryAllList
-          : (order.abnormalList || []);
-        source.forEach(item => {
-          if (item.partId !== undefined && item.partId !== null) target.add(String(item.partId));
-        });
-      });
-      this.setData({
-        todayPendingPartIds: [...pendingIds],
-        todayCompletedPartIds: [...completedIds]
-      });
-    } catch (err) {if (err?.staleSession) return;
-      console.error('查询当日盘点单失败：', err);
-      wx.showToast({ title: err.message || '获取盘点记录失败', icon: 'none' });
+      const res = await api.getInventoryOrders({ date, limit: 200, workshopCode });
+      const ids = new Set();
+      for (const order of res.data || []) {
+        if (!['已完成', '已通过'].includes(order.approveStatus)) continue;
+        const rows = order.inventoryAllList?.length ? order.inventoryAllList : order.abnormalList || [];
+        for (const row of rows) {
+          if (row.partId != null) ids.add(String(row.partId));
+        }
+      }
+      return ids;
+    } catch (error) {
+      if (error.staleSession) throw error;
+      console.warn('当日盘点单读取失败', error);
+      return new Set();
     }
   },
 
   buildQueryParams(page) {
-    const { workshop, shelf, layer, status } = this.data.filterParams;
-    const params = { page, pageSize: 200, sort: 'codeAsc' };
-    params.workshopCode = this.data.filterParams.workshopCode || auth.userWorkshopCode();
-    if (workshop !== '全部') params.warehouseAreaName = workshop;
-    if (shelf !== '全部') params.shelf = shelf === '未指定' ? '__EMPTY__' : shelf.replace('号', '');
-    if (layer !== '全部') params.layer = layer === '未指定' ? '__EMPTY__' : layer.replace('层', '');
-    if (status === '已盘点') params.inventoryStatus = 'completed';
-    if (status === '未盘点') {
-      params.inventoryStatus = 'uncompleted';
-      if (this.data.todayPendingPartIds.length) params.excludeIds = this.data.todayPendingPartIds.join(',');
+    const { workshopCode, workshop = '全部', shelf = '全部', layer = '全部', status } = this.data.filterParams;
+    const params = { workshopCode, page, pageSize: 200, sort: 'codeAsc' };
+    if (!usesTextPartLocation(workshopCode)) {
+      if (workshop !== '全部') params.warehouseAreaName = workshop;
+      if (shelf !== '全部') params.shelf = shelf === '未指定' ? '__EMPTY__' : shelf.replace('号', '');
+      if (layer !== '全部') params.layer = layer === '未指定' ? '__EMPTY__' : layer.replace('层', '');
     }
+    if (status === '已盘点') params.inventoryStatus = 'completed';
+    if (status === '未盘点') params.inventoryStatus = 'uncompleted';
     return params;
   },
 
   async loadInventoryData() {
-    this.setData({ isLoading: true });
+    const { workshopCode } = this.data.filterParams;
+    if (!workshopCode) return;
+    this.setData({ isLoading: true, loadError: '' });
     try {
-      let page = 1;
-      let total = 0;
-      let rows = [];
-      do {
+      const completedIds = await this.todayCompletedIds();
+      if (this.disposed) return;
+      const entries = new Map();
+      let loaded = 0;
+      for (let page = 1; page <= 100; page++) {
         const res = await api.getParts(this.buildQueryParams(page));
-        const pageRows = res.data || [];
-        total = Number(res.total) || 0;
-        rows = rows.concat(pageRows);
-        page += 1;
-        if (!pageRows.length) break;
-      } while (rows.length < total && page <= 100);
-
-      const uniqueRows = [];
-      const seenIds = new Set();
-      rows.forEach(item => {
-        const id = String(item._id);
-        if (!seenIds.has(id)) {
-          seenIds.add(id);
-          uniqueRows.push(item);
+        if (this.disposed) return;
+        const rows = res.data || [];
+        for (const item of rows) {
+          const id = String(item._id);
+          if (entries.has(id)) continue;
+          const snapshotStock = Number(item.totalStock) || 0;
+          const completed = ['已完成', '已盘点'].includes(item.inventoryStatus) || completedIds.has(id);
+          entries.set(id, {
+            _id: id,
+            workshopCode: item.workshopCode || workshopCode,
+            materialCode: item.materialCode,
+            materialDesc: item.materialDesc,
+            spec: item.spec,
+            locationDisplay: displayLocation({ ...item, workshopCode: item.workshopCode || workshopCode }),
+            shelf: item.shelf,
+            layer: item.layer,
+            unit: item.unit || '个',
+            snapshotStock,
+            completed,
+            bookStock: String(snapshotStock),
+            actualStock: '',
+            differenceReason: '',
+            difference: null
+          });
         }
-      });
-
-      const pendingIds = new Set(this.data.todayPendingPartIds.map(String));
-      const completedIds = new Set(this.data.todayCompletedPartIds.map(String));
-      const inventoryList = uniqueRows.map(item => {
-        const id = String(item._id);
-        const isPending = item.inventoryStatus === '待审批' || pendingIds.has(id);
-        const isCompleted = item.inventoryStatus === '已完成' || item.inventoryStatus === '已盘点' || completedIds.has(id);
-        const checkStatus = isPending ? STATUS.PENDING : (isCompleted ? STATUS.COMPLETED : STATUS.UNCHECKED);
-        return {
-          ...item,
-          checkStatus,
-          actualStock: '',
-          sysStockNum: Number(item.totalStock) || 0,
-          sysStockUnit: item.unit || '个'
-        };
-      });
-      const progress = this.calculateProgress(inventoryList);
-      this.setData({
-        inventoryList,
-        ...progress,
-        isLoading: false
-      });
-    } catch (err) {if (err?.staleSession) return;
-      console.error('加载盘点备件失败：', err);
-      this.setData({ isLoading: false });
-      wx.showToast({ title: err.message || '加载数据失败', icon: 'none' });
-    }
-  },
-
-  calculateProgress(inventoryList) {
-    const editableList = inventoryList.filter(item =>
-      [STATUS.UNCHECKED, STATUS.NORMAL, STATUS.ABNORMAL].includes(item.checkStatus)
-    );
-    const checkedCount = editableList.filter(item => [STATUS.NORMAL, STATUS.ABNORMAL].includes(item.checkStatus)).length;
-    return {
-      editableCount: editableList.length,
-      checkedCount,
-      canSubmitCount: checkedCount,
-      uncheckedCount: editableList.filter(item => item.checkStatus === STATUS.UNCHECKED).length,
-      abnormalCount: editableList.filter(item => item.checkStatus === STATUS.ABNORMAL).length
-    };
-  },
-
-  setCheckStatus(e) {
-    if (!auth.requireInventorySubmit()) return;
-    const index = Number(e.currentTarget.dataset.index);
-    const status = e.currentTarget.dataset.status;
-    const inventoryList = [...this.data.inventoryList];
-    const item = inventoryList[index];
-    if (!item || ![STATUS.UNCHECKED, STATUS.NORMAL, STATUS.ABNORMAL].includes(item.checkStatus)) return;
-    if (![STATUS.NORMAL, STATUS.ABNORMAL].includes(status)) return;
-    item.checkStatus = status;
-    this.setData({ inventoryList, ...this.calculateProgress(inventoryList) });
-  },
-
-  markAllNormal() {
-    if (!auth.requireInventorySubmit()) return;
-    if (!this.data.uncheckedCount) return;
-    wx.showModal({
-      title: '确认批量核对',
-      content: `确定将剩余 ${this.data.uncheckedCount} 条未核对备件标记为正常吗？请确认已完成现场核对。`,
-      confirmText: '确认正常',
-      success: res => {
-        if (!res.confirm) return;
-        const inventoryList = this.data.inventoryList.map(item => ({
-          ...item,
-          checkStatus: item.checkStatus === STATUS.UNCHECKED ? STATUS.NORMAL : item.checkStatus
-        }));
-        this.setData({ inventoryList, ...this.calculateProgress(inventoryList) });
+        loaded += rows.length;
+        if (!rows.length || loaded >= Number(res.total || 0)) break;
       }
-    });
-  },
-
-  completeInventory() {
-    if (!auth.requireInventorySubmit()) return;
-    if (this.data.isLoading || this.data.isSubmitting) return;
-    if (this.data.uncheckedCount > 0) {
-      wx.showToast({ title: `还有${this.data.uncheckedCount}条未核对`, icon: 'none' });
-      return;
+      this.entries = entries;
+      this.visibleLimit = INITIAL_LIST_SIZE;
+      this.renderRows();
+    } catch (error) {
+      if (!error.staleSession && !this.disposed) {
+        this.setData({ loadError: error.message || '盘点列表读取失败' });
+      }
+    } finally {
+      if (!this.disposed) this.setData({ isLoading: false });
     }
-    const scopeList = this.data.inventoryList.filter(item =>
-      item.checkStatus === STATUS.NORMAL || item.checkStatus === STATUS.ABNORMAL
-    );
-    if (!scopeList.length) {
-      wx.showToast({ title: '当前范围没有可盘点的备件', icon: 'none' });
-      return;
+  },
+
+  retryLoad() {
+    if (!this.data.isLoading) return this.loadInventoryData();
+  },
+
+  onSearch(e) {
+    this.visibleLimit = INITIAL_LIST_SIZE;
+    this.renderRows(e.detail.value || '');
+  },
+
+  onReachBottom() {
+    if (!this.data.hasMore) return;
+    this.visibleLimit += INITIAL_LIST_SIZE;
+    this.renderRows();
+  },
+
+  renderRows(searchKeyword = this.data.searchKeyword) {
+    const query = searchKeyword.trim().toLowerCase();
+    const rows = [...(this.entries?.values() || [])].filter(row => {
+      if (this.data.filterParams.status === '未盘点' && row.completed) return false;
+      return [row.materialCode, row.materialDesc, row.spec, row.locationDisplay]
+        .some(value => String(value ?? '').toLowerCase().includes(query));
+    });
+    this.setData({
+      searchKeyword,
+      rows: rows.slice(0, this.visibleLimit || INITIAL_LIST_SIZE),
+      hasMore: rows.length > this.visibleLimit,
+      pendingCount: this.pendingRows().length
+    });
+  },
+
+  pendingRows() {
+    return [...(this.entries?.values() || [])].filter(row => !row.completed && !isEmptyValue(row.actualStock));
+  },
+
+  onCountInput(e) {
+    this.updateRow(e.currentTarget.dataset.id, 'actualStock', e.detail.value);
+  },
+
+  onLedgerField(e) {
+    const { id, field } = e.currentTarget.dataset;
+    if (this.data.quLedger && ['bookStock', 'differenceReason'].includes(field)) {
+      this.updateRow(id, field, e.detail.value);
     }
-    const abnormalList = scopeList.filter(item => item.checkStatus === STATUS.ABNORMAL);
-    const isSubmitDisabled = !this.data.inventoryUser.trim() ||
-      abnormalList.some(item => isEmptyValue(item.actualStock));
-    this.setData({
-      showInventoryModal: true,
-      abnormalList,
-      inventoryRemark: '',
-      isSubmitDisabled
-    });
   },
 
-  inputAbnormalStock(e) {
-    const index = Number(e.currentTarget.dataset.index);
-    const abnormalList = [...this.data.abnormalList];
-    if (!abnormalList[index]) return;
-    abnormalList[index].actualStock = formatDigitInput(e.detail.value);
-    this.setData({
-      abnormalList,
-      isSubmitDisabled: !this.data.inventoryUser.trim() ||
-        abnormalList.some(item => isEmptyValue(item.actualStock))
-    });
+  updateRow(id, field, value) {
+    if (!auth.requireInventorySubmit() || this.data.isReadOnly || this.data.isSubmitting) return;
+    const row = this.entries?.get(String(id));
+    if (!row || row.completed) return;
+    row[field] = String(value ?? '');
+    row.difference = ledgerDifference(row, this.data.quLedger);
+    const index = this.data.rows.findIndex(item => item._id === row._id);
+    const update = { pendingCount: this.pendingRows().length };
+    if (index !== -1) {
+      update['rows[' + index + '].' + field] = row[field];
+      update['rows[' + index + '].difference'] = row.difference;
+    }
+    this.setData(update);
   },
 
-  inputInventoryUser(e) {
-    const inventoryUser = e.detail.value || '';
-    this.setData({
-      inventoryUser,
-      isSubmitDisabled: !inventoryUser.trim() ||
-        this.data.abnormalList.some(item => isEmptyValue(item.actualStock))
-    });
+  toggleRemark() {
+    if (!this.data.isReadOnly && !this.data.isSubmitting) this.setData({ showRemark: !this.data.showRemark });
   },
 
-  inputInventoryRemark(e) {
+  onRemarkInput(e) {
     this.setData({ inventoryRemark: e.detail.value || '' });
   },
 
-  closeInventoryModal() {
-    if (this.data.isSubmitting) return;
-    this.setData({
-      showInventoryModal: false,
-      inventoryRemark: '',
-      abnormalList: [],
-      isSubmitDisabled: true
-    });
-  },
-
-  async submitInventoryToApprove() {
-    if (!auth.requireInventorySubmit()) return;
-    if (this.data.isSubmitting) return;
-    const inventoryUser = this.data.inventoryUser.trim();
-    if (!inventoryUser) {
-      wx.showToast({ title: '请填写盘点人', icon: 'none' });
+  async saveInventory() {
+    if (!auth.requireInventorySubmit() || this.data.isReadOnly || this.data.isSubmitting || this.data.isLoading) return;
+    const pending = this.pendingRows();
+    if (!pending.length) return;
+    const { inventoryUser, quLedger, filterParams } = this.data;
+    if (pending.length > MAX_BATCH_SIZE) {
+      wx.showToast({ title: '单次盘点最多保存 2000 项', icon: 'none' });
       return;
     }
-    if (this.data.abnormalList.some(item => isEmptyValue(item.actualStock))) {
-      wx.showToast({ title: '请填写所有异常备件的实际数量', icon: 'none' });
+    if (pending.some(row => row.workshopCode !== filterParams.workshopCode)) {
+      wx.showToast({ title: '盘点范围包含其他车间，请重新筛选', icon: 'none' });
       return;
     }
-
-    const scopeList = this.data.inventoryList.filter(item =>
-      item.checkStatus === STATUS.NORMAL || item.checkStatus === STATUS.ABNORMAL
-    );
-    if (!scopeList.length) {
-      wx.showToast({ title: '没有可提交的盘点记录', icon: 'none' });
-      return;
-    }
-
-    if (scopeList.some(item => item.workshopCode && item.workshopCode !== this.data.filterParams.workshopCode)) {
-      wx.showToast({title:'盘点范围包含其他车间，请重新筛选',icon:'none'});
-      return;
-    }
-    const inventoryAllList = scopeList.map(item => ({
-      partId: item._id,
-      partName: item.materialDesc,
-      materialCode: item.materialCode,
-      checkStatus: item.checkStatus,
-      sysStock: `${item.sysStockNum}${item.sysStockUnit}`,
-      sysStockNum: item.sysStockNum,
-      snapshotStock: item.sysStockNum,
-      sysStockUnit: item.sysStockUnit,
-      shelf: item.shelf,
-      layer: item.layer
-    }));
-    const formattedAbnormalList = this.data.abnormalList.map(item => ({
-      partId: item._id,
-      partName: item.materialDesc,
-      materialCode: item.materialCode,
-      sysStock: `${item.sysStockNum}${item.sysStockUnit}`,
-      sysStockNum: item.sysStockNum,
-      snapshotStock: item.sysStockNum,
-      sysStockUnit: item.sysStockUnit,
-      actualStock: Number(item.actualStock),
-      actualStockWithUnit: `${item.actualStock}${item.sysStockUnit}`,
-      checkStatus: item.checkStatus,
-      shelf: item.shelf,
-      layer: item.layer
-    }));
-    const today = this.formatDateToYMD(new Date());
-    const inventoryData = {
-      inventoryNo: `INV-${Date.now()}`,
-      inventoryDate: today,
-      filterParams: this.data.filterParams,
-      inventoryAllList,
-      abnormalList: formattedAbnormalList,
-      inventoryUser,
-      inventoryRemark: this.data.inventoryRemark || '无说明'
-    };
-
-    this.setData({ isSubmitting: true, isSubmitDisabled: true });
-    wx.showLoading({ title: '提交盘点单...', mask: true });
-    try {
-      await api.createInventoryOrder(inventoryData);
-      this.setData({ showInventoryModal: false });
-      wx.showToast({ title: '盘点单提交成功', icon: 'success' });
-      setTimeout(() => {
-        wx.navigateBack({
-          delta: 1,
-          fail: () => wx.redirectTo({ url: '/pages/filter/filter' })
-        });
-      }, 1200);
-    } catch (err) {if (err?.staleSession) return;
-      console.error('提交盘点单失败：', err);
-      this.setData({
-        isSubmitting: false,
-        isSubmitDisabled: false
+    const inventoryAllList = [];
+    for (const row of pending) {
+      const label = row.materialCode || row.materialDesc || '备件';
+      const actualStock = countQuantity(row.actualStock, quLedger);
+      const bookStock = quLedger ? countQuantity(row.bookStock, true) : row.snapshotStock;
+      const differenceReason = row.differenceReason.trim();
+      if (actualStock === null || bookStock === null) {
+        wx.showToast({ title: label + (quLedger ? '请填写有效的非负整数' : '请填写有效的实盘数量'), icon: 'none' });
+        return;
+      }
+      if (quLedger && actualStock !== bookStock && !differenceReason) {
+        wx.showToast({ title: '请填写' + label + '的差异原因', icon: 'none' });
+        return;
+      }
+      inventoryAllList.push({
+        partId: row._id,
+        partName: row.materialDesc,
+        materialCode: row.materialCode,
+        sysStock: String(row.snapshotStock) + row.unit,
+        sysStockNum: row.snapshotStock,
+        snapshotStock: row.snapshotStock,
+        sysStockUnit: row.unit,
+        shelf: row.shelf,
+        layer: row.layer,
+        checkStatus: actualStock === bookStock ? '正常' : '异常',
+        actualStock,
+        ...(quLedger ? { bookStock, differenceReason: actualStock === bookStock ? '' : differenceReason } : {})
       });
-      wx.showToast({ title: err.message || '提交失败，请重试', icon: 'none' });
-    } finally {
-      wx.hideLoading();
     }
-  },
-
-  stopPropagation() {}
+    const abnormalList = quLedger ? [] : inventoryAllList
+      .filter(item => Math.abs(item.actualStock - item.snapshotStock) > 1e-9)
+      .map(item => ({ ...item, actualStockWithUnit: String(item.actualStock) + item.sysStockUnit }));
+    this.setData({ isSubmitting: true });
+    try {
+      await api.createInventoryOrder({
+        inventoryNo: 'INV-' + Date.now(),
+        inventoryDate: dateToYMD(new Date()),
+        workshopCode: filterParams.workshopCode,
+        filterParams: quLedger ? { ...filterParams, quLedger: true } : filterParams,
+        inventoryAllList,
+        abnormalList,
+        inventoryUser,
+        inventoryRemark: this.data.inventoryRemark.trim()
+      });
+      if (this.disposed) return;
+      for (const row of pending) row.completed = true;
+      this.setData({ showRemark: false, inventoryRemark: '' });
+      this.renderRows();
+      wx.showToast({ title: '已保存 ' + pending.length + ' 项', icon: 'success' });
+    } catch (error) {
+      if (!error.staleSession && !this.disposed) {
+        wx.showToast({ title: error.message || '保存失败，请重试', icon: 'none' });
+      }
+    } finally {
+      if (!this.disposed) this.setData({ isSubmitting: false });
+    }
+  }
 });

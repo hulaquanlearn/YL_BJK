@@ -66,15 +66,18 @@ function fixture({ abnormal = false, raw = null, inspectionMonth = '2026-10', re
  const state = { records: [], photos: [], mappings: [], issues: [], events: [], calls: 0, revoked: false, currentAsset: { id: 7, point_id: 4, active: retired ? 0 : 1, status: 'active', quantity: 1, code: '005', type: 'extinguisher' }, account: { id: 5, enabled: 1, role: 'viewer', username: 'tester', display_name: '真实登录人' } }; let backup;
  const db = { getConnection: async () => db, beginTransaction: async () => { backup = structuredClone(state); }, commit: async () => {}, rollback: async () => Object.assign(state, backup), release() {}, query: async (sql, args = []) => {
   if (sql.includes('GET_LOCK')) return [[{ acquired: 1 }]]; if (sql.includes('RELEASE_LOCK')) return [[{ released: 1 }]];
-  if (sql.startsWith('SELECT m.area_id')) return [state.revoked ? [] : [{ area_id: 2 }]];
-  if (sql.startsWith('SELECT id,username,display_name,role,enabled')) { assert.match(sql, /FOR SHARE$/); return [[state.account]]; }
+  if (sql.startsWith('SELECT id FROM fire_areas')) return [[{ id: 2 }]];
+  if (sql.startsWith('SELECT id,username,display_name,role,enabled')) {
+   assert.match(sql, /FOR SHARE$/);
+   return [[{...state.account, staff_workshop_code:state.revoked ? 'qu_making' : 'raw_grain'}]];
+  }
   if (sql.startsWith('SELECT * FROM fire_cycles')) return [[{ id: 1, inspection_month: inspectionMonth, name: '本期', status: 'open', created_at: '2026-10-01 01:00:00', deadline: '2026-11-01 01:00:00' }]];
   if (sql.startsWith('SELECT cp.point_id,cp.area_id')) return [[{ point_id: 4, area_id: 2, snapshot_json: point }]];
   if (sql.startsWith('SELECT cp.*,c.status')) return [[{ area_id: 2, cycle_status: 'open', snapshot_json: point }]];
   if (sql.startsWith('SELECT id,point_id,cycle_id')) return [state.records.filter(r => r.actor_id === args[0] && r.request_id === args[1])];
   if (sql.includes("JSON_EXTRACT(point_snapshot,'$.recognition.photoHash')")) return [state.records.filter(r => JSON.parse(r.point_snapshot).recognition?.photoHash === args[0]).map(r => ({ id: r.id }))];
   if (sql.startsWith('SELECT id,point_id,active,status,quantity')) return [[state.currentAsset]];
-  if (sql.startsWith('SELECT asset_id,record_id,')) return [state.mappings.filter(m => m.cycle_id === args[0] && m.point_id === args[1])];
+  if (sql.startsWith('SELECT ra.asset_id,r.id AS record_id,')) return [state.mappings.filter(m => m.cycle_id === args[0] && m.point_id === args[1])];
   if (sql.startsWith('INSERT INTO fire_photos')) { const keys = ['point_id', 'owner_id', 'asset_id', 'image', 'mime', 'filename', 'byte_size'], p = { id: state.photos.length + 1, record_id: null, issue_id: null }; keys.forEach((k, i) => p[k] = args[i]); state.photos.push(p); return [{ insertId: p.id }]; }
   if (sql.startsWith('INSERT INTO fire_records')) { const keys = ['cycle_id', 'point_id', 'area_id', 'actor_id', 'actor_name', 'actual_checked_at', 'backfill_reason', 'result', 'remark', 'items_json', 'point_snapshot', 'request_id'], r = { id: state.records.length + 1, submitted_at: '2026-10-27 04:01:00' }; keys.forEach((k, i) => r[k] = args[i]); state.records.push(r); return [{ insertId: r.id }]; }
   if (sql.startsWith('SELECT id,owner_id,point_id')) return [state.photos.filter(p => args.includes(p.id)).map(p => ({ ...p, owner_id: badPhotoBind ? 999 : p.owner_id }))];
@@ -88,7 +91,7 @@ function fixture({ abnormal = false, raw = null, inspectionMonth = '2026-10', re
  } };
  const recognize = async () => { state.calls++; if (revokeAfterRecognition) state.revoked = true; const input = raw || card(); if (abnormal) input.checks[4].mark = '×'; return recognition(input); };
  const run = async (body = {}, options = {}) => {
-  const args = [db, { id: 5, role: 'viewer', displayName: '真实登录人' }, { buffer: await photo, originalname: '检查卡.jpg' }], payload = { cycleId: 1, requestId: 'photo_test_123456', ...body }, settings = { recognize, now, config, clock: () => now, ...options };
+ const args = [db, { id: 5, role: 'viewer', staffWorkshopCode: 'raw_grain', displayName: '真实登录人' }, { buffer: await photo, originalname: '检查卡.jpg' }], payload = { cycleId: 1, requestId: 'photo_test_123456', ...body }, settings = { recognize, now, config, clock: () => now, ...options };
   const first = await W.processPhoto(...args, payload, settings);
   if (first.status !== 'awaiting_confirmation' || options.previewOnly || body.confirmationToken) return first;
   return W.processPhoto(...args, { ...payload, confirmationToken: first.confirmationToken, deviceCode: first.recognition.deviceCode, location: first.candidates[0].location, confirmedAssetId: first.candidates[0].assetId }, settings);
@@ -117,8 +120,8 @@ test('old month and retired photographs never persist a photo or a completion', 
  const unclear = card(); unclear.checks[0].mark = 'unclear';
  for (const options of [{ inspectionMonth: '2026-09' }, { retired: true }]) { const { run, state } = fixture(options); const out = await run(); assert.equal(out.status, 'needs_review'); assert.equal(state.records.length, 0); assert.equal(state.photos.length, 0); assert.equal(state.mappings.length, 0); }
 });
-test('a grant revoked while the model is running is rechecked before any photo or record is saved', async () => {
- const { run, state } = fixture({ revokeAfterRecognition: true }); await assert.rejects(() => run(), /没有该消防区域/); assert.equal(state.records.length, 0); assert.equal(state.photos.length, 0);
+test('a workshop change while the model is running is rechecked before any photo or record is saved', async () => {
+ const { run, state } = fixture({ revokeAfterRecognition: true }); await assert.rejects(() => run(), /消防.*(?:权限|授权)/); assert.equal(state.records.length, 0); assert.equal(state.photos.length, 0);
 });
 test('current identity and account enabled state are checked again after recognition', async () => {
  for (const change of [state => { state.currentAsset.code = '006'; }, state => { state.currentAsset.type = 'hydrant'; }]) {
@@ -196,11 +199,11 @@ test('sticker side views are sent separately, persisted together, and bound to c
  assert.equal(sent.messages[1].content.filter(c=>c.type==='image_url').length,2);
  assert.match(sent.messages[0].content,/弧面/);assert.match(sent.messages[0].content,/不得跨器材拼接/);
  const f=fixture();let options;
- const result=await W.processPhoto(f.db,{id:5,role:'viewer'},{buffer:first,views:[{buffer:first},{buffer:second}]},{cycleId:1,requestId:'sticker_multiple_123'},{now,config,clock:()=>now,recognize:async(image,month,o)=>{options=o;return recognition()}});
+ const result=await W.processPhoto(f.db,{id:5,role:'viewer',staffWorkshopCode:'raw_grain'},{buffer:first,views:[{buffer:first},{buffer:second}]},{cycleId:1,requestId:'sticker_multiple_123'},{now,config,clock:()=>now,recognize:async(image,month,o)=>{options=o;return recognition()}});
  assert.equal(result.status,'awaiting_confirmation');assert.equal(options.views.length,2);assert.equal(result.recognition.viewCount,2);assert.equal(f.state.records.length,0);
- const saved=await W.processPhoto(f.db,{id:5,role:'viewer'},{buffer:first,views:[{buffer:first},{buffer:second}]},{cycleId:1,requestId:'sticker_multiple_123',confirmationToken:result.confirmationToken,deviceCode:'005',location:'北门',confirmedAssetId:7},{now,config,clock:()=>now});
+ const saved=await W.processPhoto(f.db,{id:5,role:'viewer',staffWorkshopCode:'raw_grain'},{buffer:first,views:[{buffer:first},{buffer:second}]},{cycleId:1,requestId:'sticker_multiple_123',confirmationToken:result.confirmationToken,deviceCode:'005',location:'北门',confirmedAssetId:7},{now,config,clock:()=>now});
  assert.equal(saved.status,'completed');assert.equal(saved.record.recognition.viewCount,2);assert.equal((await sharp(f.state.photos[0].image).metadata()).height,880);
- await assert.rejects(()=>W.processPhoto(f.db,{id:5,role:'viewer'},{buffer:first,views:[{buffer:second},{buffer:first}]},{cycleId:1,requestId:'sticker_multiple_123',confirmationToken:result.confirmationToken,deviceCode:'005',location:'北门',confirmedAssetId:7},{now,config}),/其他照片或任务/);
+ await assert.rejects(()=>W.processPhoto(f.db,{id:5,role:'viewer',staffWorkshopCode:'raw_grain'},{buffer:first,views:[{buffer:second},{buffer:first}]},{cycleId:1,requestId:'sticker_multiple_123',confirmationToken:result.confirmationToken,deviceCode:'005',location:'北门',confirmedAssetId:7},{now,config}),/其他照片或任务/);
  await assert.rejects(()=>W.photoEvidence({buffer:first,views:Array(4).fill({buffer:first})}),/最多拍3张/);
  const conflict=card();conflict.concerns=['不同视角器材编号不一致'];assert.equal(recognition(conflict).contentReady,false);
 });

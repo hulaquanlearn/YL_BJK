@@ -1,0 +1,45 @@
+{
+  "synthetic": true,
+  "status": "passed",
+  "results": [
+    {
+      "width": 320,
+      "overflow": {
+        "width": 304,
+        "scroll": 304,
+        "client": 304,
+        "bodyScroll": 272,
+        "bodyClient": 272
+      },
+      "patches": 2,
+      "readOnlyActionHidden": true,
+      "errors": []
+    },
+    {
+      "width": 390,
+      "overflow": {
+        "width": 374,
+        "scroll": 374,
+        "client": 374,
+        "bodyScroll": 342,
+        "bodyClient": 342
+      },
+      "patches": 2,
+      "readOnlyActionHidden": true,
+      "errors": []
+    },
+    {
+      "width": 1440,
+      "overflow": {
+        "width": 720,
+        "scroll": 720,
+        "client": 720,
+        "bodyScroll": 676,
+        "bodyClient": 676
+      },
+      "patches": 2,
+      "readOnlyActionHidden": true,
+      "errors": []
+    }
+  ]
+}

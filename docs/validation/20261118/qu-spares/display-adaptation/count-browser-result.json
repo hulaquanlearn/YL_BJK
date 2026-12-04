@@ -1,0 +1,71 @@
+{
+  "status": "passed",
+  "synthetic": true,
+  "count": 16,
+  "checks": [
+    {
+      "scenario": "app-qu",
+      "name": "portal shows warehouse model according to assigned workshop"
+    },
+    {
+      "scenario": "app-qu",
+      "name": "missing fields and placeholder warehouse omitted"
+    },
+    {
+      "scenario": "app-qu",
+      "name": "warehouse and type filters omitted"
+    },
+    {
+      "scenario": "app-qu",
+      "name": "stock entry follows role"
+    },
+    {
+      "scenario": "app-qu",
+      "name": "detail displays reorder point and max stock"
+    },
+    {
+      "scenario": "app-qu",
+      "name": "detail preserves actual remark"
+    },
+    {
+      "scenario": "app-qu",
+      "name": "detail omits unsupported and empty sections"
+    },
+    {
+      "scenario": "app-qu",
+      "name": "real text location appears without internal warehouse"
+    },
+    {
+      "scenario": "app-qu",
+      "name": "bound model action opens visuals"
+    },
+    {
+      "scenario": "app-qu",
+      "name": "replenishment hides fake location and zero estimate"
+    },
+    {
+      "scenario": "app-qu",
+      "name": "replenishment opens exact record"
+    },
+    {
+      "scenario": "app-qu",
+      "name": "stock ledger suppresses missing specification and internal warehouse"
+    },
+    {
+      "scenario": "app-qu",
+      "name": "count scope omits the warehouse and shelf choices"
+    },
+    {
+      "scenario": "app-qu",
+      "name": "count rows omit placeholder location"
+    },
+    {
+      "scenario": "app-qu",
+      "name": "no horizontal overflow"
+    },
+    {
+      "scenario": "app-qu",
+      "name": "no uncaught browser errors"
+    }
+  ]
+}

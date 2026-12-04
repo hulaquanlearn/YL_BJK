@@ -4,7 +4,7 @@ body.workbench-mobile #app .app-task-page{--mobile-bottom:0px;padding-bottom:env
 body.workbench-mobile .mobile-app-header{min-height:var(--mobile-header);padding-top:calc(6px + env(safe-area-inset-top,0px));padding-bottom:6px;gap:8px}
 body.workbench-mobile .mobile-app-title h1{font-size:18px;line-height:24px}
 body.workbench-mobile .mobile-icon-button{background:transparent;border-radius:10px}
-body.workbench-mobile #app .mobile-feature-grid>a{font-size:14px;line-height:21px}
+body.workbench-mobile #app .mobile-feature-grid>:is(a,button){font-size:14px;line-height:21px}
 body.workbench-mobile #app .app-task-page .page-content{padding:12px 14px 24px}
 body.workbench-mobile .app-robot-toolbar{display:flex;align-items:center;gap:8px;padding:10px 12px;border:1px solid #e4e9ef;border-radius:12px;background:#fff;margin-bottom:10px;min-width:0}
 body.workbench-mobile .app-robot-toolbar>label{flex:1;min-width:0}
@@ -40,3 +40,7 @@ body.workbench-mobile .fire-mobile .mobile-status-tabs{padding:4px;background:#e
 .app-fire-asset{display:flex;align-items:center;gap:12px;padding:14px;background:#fff;border:1px solid #e2e8ee;border-radius:12px;width:100%;min-width:0;font:inherit;text-align:left;color:#20384e;cursor:pointer}
 .app-fire-asset>div{flex:1;min-width:0}.app-fire-asset header{display:flex;align-items:center;justify-content:space-between;gap:12px}.app-fire-asset strong{font-size:19px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.app-fire-asset>div>span{display:block;margin-top:3px;font-size:12px;color:#6d7f90}.app-fire-asset p{margin:5px 0 0;line-height:1.6;font-size:12px;color:#718295;overflow-wrap:anywhere}.app-fire-asset>.el-icon{flex:none;color:#9aabba;font-size:13px}
 @media(max-width:360px){body.workbench-mobile #app .mobile-feature-grid{grid-template-columns:1fr}body.workbench-mobile .mobile-app-title h1{font-size:16px}}
+html.workbench-app-pull,html.workbench-app-pull body{overscroll-behavior-y:none}
+.app-pull-status{display:flex;align-items:center;justify-content:center;overflow:hidden;pointer-events:none;color:#687a8b;font-size:12px}
+.app-pull-status.is-refreshing{transition:height .18s ease}
+.app-pull-status>span{display:flex;align-items:center;gap:7px;white-space:nowrap}

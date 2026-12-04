@@ -24,3 +24,15 @@ test('a modern WebView keeps its existing native structuredClone',async()=>{
  const native=globalThis.structuredClone,{ensurePdfCompatibility}=await import('../src/utils/pdf-compat.mjs')
  await ensurePdfCompatibility();assert.equal(globalThis.structuredClone,native)
 })
+
+
+test('a WebView with native clone but no Promise.withResolvers gets the missing API',()=>{
+ const script=`
+  import assert from 'node:assert/strict';
+  const native=globalThis.structuredClone;delete Promise.withResolvers;
+  const {ensurePdfCompatibility}=await import('./src/utils/pdf-compat.mjs');
+  await ensurePdfCompatibility();assert.equal(globalThis.structuredClone,native);
+  const {promise,resolve}=Promise.withResolvers();resolve(7);assert.equal(await promise,7);
+ `;
+ const result=spawnSync(process.execPath,['--input-type=module','-e',script],{cwd:new URL('..',import.meta.url),encoding:'utf8',timeout:15000});assert.equal(result.status,0,result.stderr||result.error?.message);
+});

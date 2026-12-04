@@ -8,13 +8,11 @@ function project(id){return {id,filename:id+'.zip',revision:1,updatedAt:'2026-10
 function preview({projects=[project('a'),project('b')],confirm=async()=>{},enabled=true,cache=null,migrateDeleted=false,failBatch=false,canManage=true,remaining=3}={}){
  let mounted;const rows=new Map(projects.map(p=>[p.id,clone(p)])),calls=[],status={accountId:'1',canInteract:true,canManage,quota:canManage?{unlimited:true,remaining:null}:{unlimited:false,remaining,limit:3,used:3-remaining},enabled,transport:'deepseek',model:'deepseek-flash',message:enabled?'已配置':'机器人分析尚未开启',issues:[]};
  const source=fs.readFileSync(new URL('../src/views/RobotProgram.vue',import.meta.url),'utf8').match(/<script setup>([\s\S]*?)<\/script>/)[1].replace(/^import .+$/gm,'')
- const context=vm.createContext({useRoute:()=>({query:{}}),isAppSurface:()=>false,ref:value=>({value}),computed:fn=>({get value(){return fn()}}),onMounted:fn=>mounted=fn,onBeforeUnmount(){},nextTick:async()=>{},annotationBatches,annotationCoverage,explanationReview,missingRoutineBatches,
+ const context=vm.createContext({useRoute:()=>({query:{}}),isAppSurface:()=>false,useAppPullRefresh(){},ref:value=>({value}),computed:fn=>({get value(){return fn()}}),onMounted:fn=>mounted=fn,onBeforeUnmount(){},nextTick:async()=>{},annotationBatches,annotationCoverage,explanationReview,missingRoutineBatches,
   localStorage:{setItem(){},getItem(){return ''},removeItem(){}},FormData,Blob,URL,setTimeout,
   ElMessageBox:{confirm,alert:async()=>{}},robotSession:async(_account,action)=>{calls.push({type:'cache',action});return action==='get'?cache:undefined},
   getRobotAgentStatus:async()=>({data:status}),listRobotBackups:async()=>({data:[...rows.values()].map(clone)}),getRobotBackup:async id=>({data:clone(rows.get(id))}),
-  startRobotAnnotationRun:async(id,body)=>{calls.push({type:'run',id,body:clone(body)});return {data:{id:'server-run',plan:annotationBatches(rows.get(id).report),quota:status.quota}}},
   checkRobotAgentConnection:async()=>{calls.push({type:'connection'});return {data:{ready:enabled,message:enabled?'调用成功':'机器人分析尚未开启'}}},
-  deleteRobotBackup:async(id,revision)=>{calls.push({type:'delete',id,revision});rows.delete(id)},
   saveRobotBackup:async body=>{calls.push({type:'upload',origin:body.get('origin')});if(migrateDeleted)throw {response:{status:410,data:{msg:'已删除'}}};const p=project('new');rows.set(p.id,p);return {data:clone(p)}},
   askRobotBackup:async(id,body)=>{calls.push({type:'analysis',id,body:clone(body)});const failure=typeof failBatch==='function'?await failBatch(body):failBatch;if(failure)throw typeof failure==='object'?failure:{response:{data:{msg:'测试额度不足'}}};const p=rows.get(id);p.revision++;p.analysis={sourceHash:id,annotations:[{fileId:p.report.files[0].id,line:1,text:'说明'}]};if(body.target)p.batchState[body.target.fileId+':'+body.target.startLine+'-'+body.target.endLine]={status:'done'};return {data:clone(p)}}
  });

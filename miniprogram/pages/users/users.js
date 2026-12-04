@@ -13,7 +13,7 @@ function identityLabel(user) {
 
 Page({
   data: {
-    users: [], loading: true, isViewer: false, showCreate: false, showReset: false, showIdentity: false,
+    users: [], loading: true, showCreate: false, showReset: false, showIdentity: false,
     identityUser: null, pendingRole: '', editWorkshopIndex: 0, editPositionIndex: 0, resetUser: null, resetPassword: '',
     roles: Object.values(roleLabels), roleValues: Object.keys(roleLabels), newRoleIndex: 4,
     workshopNames: workshops.map(item=>item.name), positionNames: positionsFor('raw_grain').map(item=>item.name),
@@ -22,8 +22,7 @@ Page({
     newUser: { username: '', displayName: '', password: '', role: 'viewer', staffWorkshopCode: 'raw_grain', staffPosition: 'employee' }, submitting: false
   },
 
-  onLoad() { if (auth.requireLogin({editor:true})) { this.setData({isViewer:false,isSystemAdmin:auth.isAdmin()}); this.loadUsers(); } },
-  denyWrite() { auth.requireWrite(false); },
+  onLoad() { if (auth.requireLogin({editor:true})) { this.setData({isSystemAdmin:auth.isAdmin()}); this.loadUsers(); } },
   noop() {},
   onPullDownRefresh() { this.loadUsers().finally(() => wx.stopPullDownRefresh()); },
 
@@ -31,7 +30,7 @@ Page({
     this.setData({ loading: true });
     try {
       const res = await api.getUsers();
-      this.setData({ users: (res.data || []).map(user => ({ ...user, roleLabel:roleLabels[user.role] || '车间人员（只读）', identityLabel:identityLabel(user), roleIndex:Object.keys(roleLabels).indexOf(user.role), initial: user.displayName?.slice(0, 1) || '用' })) });
+      this.setData({ users: (res.data || []).map(user => ({ ...user, identityLabel:identityLabel(user), roleIndex:Object.keys(roleLabels).indexOf(user.role), initial: user.displayName?.slice(0, 1) || '用' })) });
     } catch (err) {if (err?.staleSession) return; wx.showToast({ title: err.message || '加载失败', icon: 'none' }); }
     finally { this.setData({ loading: false }); }
   },

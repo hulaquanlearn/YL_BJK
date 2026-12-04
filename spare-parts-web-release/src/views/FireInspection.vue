@@ -4,13 +4,16 @@
     <template v-else>
       <div class="fire-toolbar">
         <nav class="fire-view-nav" aria-label="消防功能"><button v-for="tab in webTabs" :key="tab.key" type="button" :aria-current="fire.webTab===tab.key?'page':undefined" :class="{active:fire.webTab===tab.key}" @click="fire.changeWebTab(tab.key)">{{ tab.label }}</button></nav>
-        <div class="fire-period"><el-select v-model="fire.query.cycleId" aria-label="点检月份" placeholder="正在读取月份" :disabled="!fire.cycles.length" @change="fire.cycleChanged"><el-option v-for="cycle in fire.cycles" :key="cycle.id" :label="cycle.name" :value="cycle.id" /></el-select><el-button :loading="fire.loading || fire.dashboardLoading" @click="fire.reload">刷新</el-button></div>
+        <div class="fire-period">
+          <el-select v-model="fire.query.cycleId" aria-label="点检月份" placeholder="正在读取月份" :disabled="!fire.cycles.length" @change="fire.cycleChanged"><el-option v-for="cycle in fire.cycles" :key="cycle.id" :label="cycle.name" :value="cycle.id" /></el-select>
+          <el-button v-if="fire.pageError" @click="fire.reload">重试</el-button>
+        </div>
       </div>
       <el-alert v-if="fire.pageError" :title="fire.pageError" type="error" :closable="false" show-icon />
       <FireOverview v-if="fire.webTab==='overview'" />
       <FireRecords v-else-if="fire.webTab==='records'" />
       <FireIssues v-else-if="fire.webTab==='issues'" />
-      <FireLedger v-else-if="fire.webTab==='ledger'" />
+      <FireLedger v-else-if="fire.webTab==='ledger'" ref="ledger" />
       <FireParkModel v-else-if="fire.webTab==='park'" />
       <FireManagementDialogs v-if="fire.permissions.canManage" />
     </template>
@@ -24,6 +27,8 @@ import { computed, defineAsyncComponent, onBeforeUnmount, provide, reactive, ref
 import { useRoute } from 'vue-router'
 import { mobileWorkspaceEnabled } from '../utils/mobile-workspace.mjs'
 import { useFireInspection } from '../utils/fire-inspection-controller.mjs'
+import { useVisiblePageRefresh } from '../utils/visible-page-refresh.mjs'
+import { isAppSurface } from '../app/surface.mjs'
 import AppFireInspection from '../app/AppFireInspection.vue'
 import FireOverview from '../components/fire/FireOverview.vue'
 import FireRecords from '../components/fire/FireRecords.vue'
@@ -41,7 +46,15 @@ narrowMedia.addEventListener('change',resize);coarseMedia.addEventListener('chan
 onBeforeUnmount(()=>{narrowMedia.removeEventListener('change',resize);coarseMedia.removeEventListener('change',resize)})
 const executionMode=computed(()=>mobileWorkspaceEnabled({userAgent:navigator.userAgent,narrow:narrow.value,coarse:coarse.value,embedded:route.query.mini==='1'}))
 const fire=reactive(useFireInspection(executionMode))
+const ledger=ref(null)
+function desktopIdle(){
+  return !executionMode.value&&!isAppSurface()&&route.query.mini!=='1'&&document.visibilityState==='visible'&&
+    !ledger.value?.refreshBlocked&&!document.activeElement?.closest('input, textarea, select, [role="combobox"]')
+}
+useVisiblePageRefresh(()=>fire.refreshDesktop(desktopIdle),{
+  enabled:!isAppSurface()&&route.query.mini!=='1',canRefresh:()=>desktopIdle()&&fire.canRefreshDesktop(),intervalMs:15000
+})
 provide('fireInspection',fire)
-const webTabs=computed(()=>[{key:'overview',label:'本月点检'},{key:'ledger',label:'器材台账'},{key:'records',label:'点检记录'},{key:'issues',label:'异常整改'},{key:'park',label:'园区模型'}])
+const webTabs=computed(()=>[{key:'overview',label:'本月点检'},{key:'records',label:'点检记录'},{key:'issues',label:'异常整改'},{key:'ledger',label:'器材台账'},{key:'park',label:'园区模型'}])
 </script>
 <style src="../components/fire/fire-inspection.css"></style>

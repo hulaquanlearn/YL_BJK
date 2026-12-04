@@ -1,12 +1,11 @@
 <template>
   <div class="model-library">
-    <div class="library-tabs-wrap">
     <el-tabs v-model="activeTab" class="library-tabs" @tab-change="reloadCurrent">
       <el-tab-pane label="物料绑定" name="parts">
         <section class="workbench-head panel">
 
           <div class="search-row">
-            <el-select v-model="query.workshopCode" clearable placeholder="全部车间" @change="loadParts"><el-option v-for="item in workshops" :key="item.code" :label="item.name" :value="item.code" /></el-select>
+            <el-select v-model="query.workshopCode" v-if="canSwitchStockWorkshop" clearable placeholder="全部车间" @change="loadParts"><el-option v-for="item in workshops" :key="item.code" :label="item.name" :value="item.code" /></el-select><strong v-else>{{ workshops.find(item => item.code === query.workshopCode)?.name }}</strong>
             <el-input v-model="query.search" clearable placeholder="搜索编码、名称、规格或类别" @keyup.enter="loadParts" @clear="loadParts"><template #prefix><el-icon><Search /></el-icon></template></el-input>
             <el-button @click="loadParts">查询</el-button>
           </div>
@@ -46,7 +45,7 @@
                 </button>
                 <div v-else class="binding-visual photo-visual"><span class="visual-title">实物照片</span><div class="visual-empty"><el-icon><Camera /></el-icon><span>尚未上传实物图</span></div></div>
               </div>
-              <div class="binding-model"><strong :title="item.categoryModelName || ''">{{ item.categoryModelName || '尚未绑定模型' }}</strong><small v-if="partModelNeedsReview(item)" class="binding-review">{{ partModelStatus(item).label }}</small><small v-else-if="partModelReviewed(item)">人工核对通过</small><small v-else-if="item.categoryModelId&&!displayedPartModel(item)">缺少三维文件</small><p class="binding-spec" :title="item.spec || ''">{{ item.spec || '规格型号未填写' }}</p></div>
+              <div class="binding-model"><strong :title="item.categoryModelName || ''">{{ item.categoryModelName || '尚未绑定模型' }}</strong><small v-if="partModelNeedsReview(item)" class="binding-review">{{ partModelStatus(item).label }}</small><small v-else-if="partModelReviewed(item)">人工核对通过</small><small v-else-if="item.categoryModelId&&!displayedPartModel(item)">缺少三维文件</small><p v-if="item.spec" class="binding-spec" :title="item.spec">{{ item.spec }}</p></div>
 
               <div v-write="canEditPart(item)" v-if="$showControl(canEditPart(item))" class="card-actions">
                 <el-button link type="primary" @click="openSingleBinding(item)">{{ item.categoryModelId ? '更换模型' : '绑定模型' }}</el-button><el-upload v-write :show-file-list="false" :before-upload="file=>handleSingleUpload(item,file)" accept=".jpg,.jpeg,.png,.webp,.gif,.bmp"><el-button link type="primary">{{ item.partImageUrl?'更换照片':'上传实物图' }}</el-button></el-upload>
@@ -65,8 +64,6 @@
         <div v-loading="categoryLoading"><ModelCatalogShowroom v-if="activeTab==='categories'" :models="visibleCategoryModels" :parts="catalogParts" :can-maintain="canMaintainModel" :can-remove="!admin" @edit="openCategoryDialog" @bindings="showModelBindings" @remove="removeCategoryModel" @reviewed="modelsReviewed" /></div><el-empty v-if="!categoryLoading&&!categoryError&&!visibleCategoryModels.length" description="没有找到备件模型" />
       </el-tab-pane>
     </el-tabs>
-    <el-button class="library-refresh" :loading="loading || categoryLoading" aria-label="刷新模型库" title="刷新模型库" @click="reloadCurrent"><el-icon><Refresh /></el-icon><span>刷新模型库</span></el-button>
-    </div>
 
     <el-dialog v-model="singleBinding.visible" title="绑定备件模型" width="min(680px,94vw)" append-to-body destroy-on-close>
       <p>{{ singleBinding.part?.name }}</p><PartModelBinding v-model="singleBinding.modelId" :workshop-code="singleBinding.part?.workshopCode" />
@@ -76,11 +73,11 @@
       <p>只更新模型绑定；模型名称留空保留原绑定。</p>
       <div class="binding-import-tools"><el-button class="binding-template-download template-download" :loading="bindingTemplateLoading" @click="downloadBindingTemplate"><el-icon><Download /></el-icon>下载导入模板</el-button><el-button link class="model-name-link" @click="bindingImport.visible=false;activeTab='categories';reloadCurrent()">查看模型名称 <el-icon><ArrowRight /></el-icon></el-button></div>
       <el-upload class="ledger-upload" v-write drag :auto-upload="false" :limit="1" accept=".xlsx" :on-change="file=>{bindingImport.file=file.raw;bindingImport.plan=null}" :on-remove="()=>{bindingImport.file=null;bindingImport.plan=null}"><WorkbookUploadMark /><div class="el-upload__text">拖入 .xlsx 文件，或<em>点击选择</em></div></el-upload>
-      <details v-if="!bindingImport.plan" class="import-field-details"><summary>填写示例</summary><table class="import-example"><caption class="visually-hidden">模型绑定填写示例</caption><thead><tr><th>物料编码</th><th>模型名称</th></tr></thead><tbody><tr><td>502000268</td><td>微型断路器1P</td></tr><tr><td>502000300</td><td>交流接触器</td></tr></tbody></table></details>
+      <details v-if="!bindingImport.plan" class="import-field-details"><summary>填写示例</summary><table class="import-example web-plain-table"><caption class="visually-hidden">模型绑定填写示例</caption><thead><tr><th>物料编码</th><th>模型名称</th></tr></thead><tbody><tr><td>502000268</td><td>微型断路器1P</td></tr><tr><td>502000300</td><td>交流接触器</td></tr></tbody></table></details>
       <el-alert v-if="bindingImport.plan" :title="`共 ${bindingImport.plan.total} 条，将改变 ${bindingImport.plan.changed} 个绑定；错误 ${bindingImport.plan.errors.length} 条`" :type="bindingImport.plan.errors.length ? 'error' : 'success'" :closable="false" />
-      <el-table v-if="bindingImport.plan" :data="bindingImport.plan.errors.length ? bindingImport.plan.errors : bindingImport.plan.items" max-height="360">
-        <el-table-column prop="sourceRow" label="行号" width="70"><template #default="{row}">{{ row.sourceRow || row.row }}</template></el-table-column>
-        <el-table-column prop="code" label="物料编码" width="150"/><el-table-column prop="previousModelName" label="原模型"/><el-table-column prop="modelName" label="新模型"/><el-table-column prop="reason" label="错误原因"/>
+      <el-table class="web-data-table" v-if="bindingImport.plan" :data="bindingImport.plan.errors.length ? bindingImport.plan.errors : bindingImport.plan.items" max-height="360">
+        <el-table-column prop="sourceRow" label="行号" width="66" align="right"><template #default="{row}">{{ row.sourceRow || row.row }}</template></el-table-column>
+        <el-table-column prop="code" label="物料编码" width="126" class-name="table-code"/><el-table-column prop="previousModelName" label="原模型" min-width="132"/><el-table-column prop="modelName" label="新模型" min-width="145"/><el-table-column prop="reason" label="错误原因" min-width="200"/>
       </el-table>
       <template #footer><el-button :disabled="bindingImport.loading || bindingImport.saving" @click="bindingImport.visible=false">取消</el-button><el-button v-if="bindingImport.plan && !bindingImport.plan.errors.length" v-write type="primary" :loading="bindingImport.saving" @click="applyBindingImport">确认导入</el-button><el-button v-else type="primary" :disabled="!bindingImport.file" :loading="bindingImport.loading" @click="checkBindingImport">校验文件</el-button></template>
     </el-dialog>
@@ -124,14 +121,15 @@ import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import WorkbookUploadMark from '../components/WorkbookUploadMark.vue'
 import ActionMenu from '../components/ActionMenu.vue'
-import { Refresh, Search, Box, Camera, Download, ArrowRight } from '@element-plus/icons-vue'
+import { Search, Box, Camera, Download, ArrowRight } from '@element-plus/icons-vue'
 import ModelCatalogShowroom from '../components/ModelCatalogShowroom.vue'
 import ModelPreview from '../components/ModelPreview.vue'
 import ModelThumbnail from '../components/ModelThumbnail.vue'
 import ModelReferenceImage from '../components/ModelReferenceImage.vue'
 import PartModelBinding from '../components/PartModelBinding.vue'
 import { downloadModelBindingsTemplate, previewModelBindings, importModelBindings, batchAssignPartCategoryModel, createPartCategoryModel, deletePartCategoryModel, getPartCategoryModels, getPartModelLibrary, updatePartCategoryModel, uploadPartImage, } from '../api'
-import { canEditWorkshop, canEditAnyWorkshop, isAdmin, getUser, showControl } from '../auth'
+import { canEditWorkshop, canEditAnyWorkshop, isAdmin, getUser } from '../auth'
+import { canReadAllStockWorkshops, stockReadScope } from '../utils/inventory-scope.mjs'
 import { displayedPartModel, partModelReviewed, partModelNeedsReview, partModelStatus, partPhotoUrl } from '../utils/bound-part-model.mjs'
 import { modelReviewConfirmed } from '../utils/model-review.mjs'
 import {modelDisplayStatus} from '../utils/model-display-status.mjs'
@@ -144,9 +142,10 @@ const MAX_BATCH_SIZE = 500
 const route = useRoute()
 const admin = isAdmin()
 const currentUser = getUser()
+const canSwitchStockWorkshop = canReadAllStockWorkshops(currentUser)
 function canMaintainModel(model){return admin || (canEditAnyWorkshop() && model.workshopCode === currentUser?.role)}
 const activeTab = ref('parts')
-const query = reactive({ workshopCode: '', search: '' })
+const query = reactive(stockReadScope(currentUser, { workshopCode: '', search: '' }))
 const parts = ref([])
 const catalogParts = ref([]), bindingModelFilter=ref(null)
 const loading = ref(false)
@@ -208,10 +207,10 @@ async function loadCatalogParts(){
   const token=++catalogPartsRequest,generation=++catalogGeneration
   let phase='request'
   catalogPartsError.value=''
-  try{const result=await getPartModelLibrary({});phase='data';if(token===catalogPartsRequest&&generation===catalogGeneration)catalogParts.value=normalizePartRows(result.data)}
+  try{const result=await getPartModelLibrary(stockReadScope(currentUser));phase='data';if(token===catalogPartsRequest&&generation===catalogGeneration)catalogParts.value=normalizePartRows(result.data)}
   catch(error){if(token===catalogPartsRequest&&generation===catalogGeneration){catalogParts.value=[];catalogPartsError.value=modelRequestFailure(error,{scope:'associated-parts',label:'关联备件',phase})}}
 }
-async function showModelBindings(model){bindingModelFilter.value=model.id;filter.value='all';query.workshopCode='';query.search='';activeTab.value='parts';await loadParts()}
+async function showModelBindings(model){bindingModelFilter.value=model.id;filter.value='all';query.workshopCode=stockReadScope(currentUser,{workshopCode:''}).workshopCode;query.search='';activeTab.value='parts';await loadParts()}
 async function loadCategoryModels() {
   const token=++categoryRequest
   let phase='request'
@@ -248,7 +247,7 @@ async function saveSingleBinding(){singleBinding.saving=true;try{await batchAssi
 const bindingImport=reactive({visible:false,file:null,plan:null,loading:false,saving:false})
 function openImportBindings(){Object.assign(bindingImport,{visible:true,file:null,plan:null})}
 
-function bindingImportData(){const data=new FormData();data.append('file',bindingImport.file);return data}
+function bindingImportData(){const data=new FormData();data.append('file',bindingImport.file);data.append('workshopCode',query.workshopCode || '');return data}
 async function checkBindingImport(){bindingImport.loading=true;try{const result=await previewModelBindings(bindingImportData());bindingImport.plan=result.data}finally{bindingImport.loading=false}}
 async function applyBindingImport(){if(!bindingImport.plan || bindingImport.plan.errors.length)return;bindingImport.saving=true;try{const result=await importModelBindings(bindingImportData());ElMessage.success(result.msg);bindingImport.visible=false;await reloadCurrent()}finally{bindingImport.saving=false}}
 const categoryDialog = reactive({ visible: false, saving: false, inspectLegacy:false, id: null, name: '', keywords: '', description: '', modelScale: 1, frontRotationY: 0, file: null, imageFile: null, currentModelUrl: '', currentImageUrl: '', modelObjectUrl: '', imageObjectUrl: '' })
@@ -277,12 +276,12 @@ function openPartPreview(item) { openPreview({ name: `${item.name} · ${item.cat
 const previewDialog = reactive({ visible: false, name: '', modelUrl: '', imageUrl: '', frontRotationY: 0,reviewed:false,requiresReview:false })
 function openPreview(item) { Object.assign(previewDialog, { visible: true, name: item.name, modelUrl: item.modelUrl, imageUrl: item.imageUrl || '', frontRotationY: Number(item.frontRotationY) || 0,reviewed:!!item.reviewed,requiresReview:!!item.requiresReview }) }
 
-onMounted(async () => { query.workshopCode = String(route.query.workshopCode || ''); query.search = String(route.query.search || ''); await Promise.all([loadParts(), loadCategoryModels()]) })
+onMounted(async () => { query.workshopCode = stockReadScope(currentUser,{workshopCode:String(route.query.workshopCode || '')}).workshopCode; query.search = String(route.query.search || ''); await Promise.all([loadParts(), loadCategoryModels()]) })
 onBeforeUnmount(()=>{partsRequest++;categoryRequest++;catalogPartsRequest++;catalogGeneration++;revokeObjectUrls()})
 </script>
 
 <style scoped>
-.model-library{padding:0}.library-tabs-wrap{position:relative}.library-tabs:deep(.el-tabs__header){margin-bottom:14px;padding-right:120px}.library-refresh{position:absolute;right:0;top:0;z-index:2}.library-refresh span{margin-left:4px}
+.model-library{padding:0}.library-tabs:deep(.el-tabs__header){margin-bottom:14px}
 .workbench-head{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:14px 18px;margin-bottom:12px}.search-row{display:grid;grid-template-columns:180px minmax(260px,560px) auto;gap:8px}.category-search{grid-template-columns:minmax(260px,560px) auto auto}.result-panel{padding:16px 18px}.result-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;flex-wrap:wrap}.filter-tabs,.selection-tools{display:flex;gap:6px;flex-wrap:wrap}.filter-tabs button{padding:7px 13px;border:1px solid #dfe4ec;border-radius:8px;color:#586274;background:#fff;cursor:pointer;white-space:nowrap}.filter-tabs button.active{border-color:#be203b;color:#fff;background:#be203b}.selection-tools{justify-content:flex-end;margin-left:auto}.selection-tools .el-button{margin:0}.binding-filter{margin-bottom:12px}
 .batch-workbench{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;padding:12px 14px;border:1px solid #b9d9f8;border-radius:10px;background:#f2f8ff}.batch-workbench>div{margin-right:auto}.batch-workbench strong,.batch-workbench span{display:block}.batch-workbench .el-select{width:230px;flex-shrink:0}.batch-model-status{flex-basis:100%;margin:0;font-size:12px;color:#687386}
 .binding-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;min-height:120px}.ml-card{position:relative;min-width:0;display:flex;flex-direction:column;overflow:hidden;border:1px solid #e1e7ef;border-radius:12px;background:#fff;transition:border-color .15s,box-shadow .15s}.ml-card:hover{border-color:#bdcbd9;box-shadow:0 3px 12px #26394d08}.ml-card.selected{border-color:#be203b;box-shadow:0 0 0 2px #be203b17}.binding-selection{position:absolute;top:10px;right:12px;z-index:2}.binding-selection .el-checkbox{height:26px}.part-card-heading{padding:14px 40px 10px 14px;min-height:85px;box-sizing:border-box}.part-card-heading strong{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:13px;line-height:1.6;height:42px;color:#243e56;overflow-wrap:anywhere}.part-card-heading code{display:block;margin-top:5px;color:#8391a1;font-size:11px}
@@ -292,6 +291,6 @@ onBeforeUnmount(()=>{partsRequest++;categoryRequest++;catalogPartsRequest++;cata
 .binding-import-tools{display:flex;align-items:center;gap:12px;margin-bottom:16px;flex-wrap:wrap}.binding-import-dialog :deep(.el-dialog__header){border-bottom:1px solid #e5eaf0;padding-bottom:16px}.binding-import-dialog :deep(.el-dialog__footer){border-top:1px solid #e5eaf0;padding-top:16px;margin-top:18px}.binding-import-dialog>p{color:#64748b;font-size:13px;line-height:1.7}.binding-import-tools .binding-template-download{color:#be203b;background:#fff;border-color:#be203b}.binding-import-tools .binding-template-download:hover,.binding-import-tools .binding-template-download:focus-visible{color:#a71930;background:#fff1f4;border-color:#a71930}
 @media(min-width:1600px){.binding-list{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:1080px){.binding-list{grid-template-columns:repeat(2,minmax(0,1fr))}.workbench-head{align-items:stretch;flex-direction:column}.search-row,.category-search{width:100%}.category-editor-layout{grid-template-columns:1fr}}
-@media(max-width:680px){.search-row,.category-search{grid-template-columns:1fr}.result-panel{padding:12px}.binding-list{gap:12px}.binding-visuals{margin:0 10px}.binding-visual{height:140px;padding-inline:5px}.part-card-heading{padding-left:11px}.binding-model{padding:10px 11px}.result-toolbar{align-items:flex-start}.selection-tools{justify-content:flex-start;margin-left:0}.batch-workbench .el-select{width:100%}.library-tabs:deep(.el-tabs__header){padding-right:38px}.library-refresh span{display:none}.library-refresh{padding:8px}}
+@media(max-width:680px){.search-row,.category-search{grid-template-columns:1fr}.result-panel{padding:12px}.binding-list{gap:12px}.binding-visuals{margin:0 10px}.binding-visual{height:140px;padding-inline:5px}.part-card-heading{padding-left:11px}.binding-model{padding:10px 11px}.result-toolbar{align-items:flex-start}.selection-tools{justify-content:flex-start;margin-left:0}.batch-workbench .el-select{width:100%}}
 @media(max-width:540px){.binding-list{grid-template-columns:minmax(0,1fr)}.binding-visual{height:168px}.part-card-heading{min-height:79px}.card-actions{min-height:44px}}
 </style>

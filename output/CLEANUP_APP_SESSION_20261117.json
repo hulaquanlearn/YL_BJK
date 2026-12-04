@@ -1,0 +1,19 @@
+{
+  "at": "2026-11-17T09:10:27.2909009+08:00",
+  "status": "passed",
+  "method": "Windows Recycle Bin",
+  "recycled": [
+    {
+      "action": "moved-to-system-recycle-bin",
+      "path": "D:\\wx_xiangm\\xiangmu\\.local\\app-persistent-session-20261117\\payload",
+      "bytes": 561946
+    },
+    {
+      "action": "moved-to-system-recycle-bin",
+      "path": "D:\\wx_xiangm\\xiangmu\\.local\\app-persistent-session-20261117\\payload.tar.gz",
+      "bytes": 216911
+    }
+  ],
+  "bytes": 778857,
+  "port8534Listening": false
+}

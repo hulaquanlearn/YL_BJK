@@ -1,4 +1,5 @@
 const F = require('./fire-inspection');
+const { compareBusinessNames } = require('./business-order');
 const { parseJson } = require('./utils');
 function scope(access, column, args) { if (access.canManage) return '1=1'; if (!access.areaIds.length) return '1=0'; args.push(...access.areaIds); return `${column} IN (${access.areaIds.map(() => '?').join(',')})`; }
 async function activePoint(db, pointId, lock = false) {
@@ -38,10 +39,15 @@ function inspectionPoint(point,mappings=[]){
  const completedAssetIds=assets.filter(a=>a.inspectionStatus==='checked').map(a=>Number(a.id));
  return{...point,assets,completedAssetIds,checkedAssetCount:completedAssetIds.length,assetCount:assets.length,totalAssetCount:assets.length,status:assets.length&&completedAssetIds.length===assets.length?'checked':'pending'};
 }
-async function assetMappings(db,cycleId,pointId){const[rows]=await db.query('SELECT asset_id,record_id,ra.result,r.actor_name,r.actual_checked_at FROM fire_record_assets ra LEFT JOIN fire_records r ON r.id=ra.record_id WHERE ra.cycle_id=? AND ra.point_id=? ORDER BY asset_id',[cycleId,pointId]);return rows;}
+async function assetMappings(db,cycleId,pointId){
+ const [rows]=await db.query(`SELECT ra.asset_id,r.id AS record_id,CASE WHEN r.id IS NOT NULL THEN ra.result END AS result,r.actor_name,r.actual_checked_at
+ FROM fire_record_assets ra LEFT JOIN fire_records r ON r.id=ra.record_id AND r.archived_at IS NULL
+ WHERE ra.cycle_id=? AND ra.point_id=? ORDER BY ra.asset_id`,[cycleId,pointId]);
+ return rows;
+}
 async function latestOpenCycle(db,access,pointId){const args=[pointId],[rows]=await db.query(`SELECT cp.cycle_id FROM fire_cycle_points cp JOIN fire_cycles c ON c.id=cp.cycle_id WHERE cp.point_id=? AND c.status='open' AND ${scope(access,'cp.area_id',args)} ORDER BY cp.cycle_id DESC LIMIT 1`,args);return rows.length?Number(rows[0].cycle_id):null;}
-async function record(db, recordId) {
- const [[row]] = await db.query('SELECT * FROM fire_records WHERE id=?', [recordId]); if (!row) return null;
+async function record(db, recordId, { includeArchived = true } = {}) {
+ const [[row]] = await db.query(`SELECT * FROM fire_records WHERE id=?${includeArchived ? '' : ' AND archived_at IS NULL'}`, [recordId]); if (!row) return null;
  const [photos] = await db.query('SELECT id,asset_id,mime,filename,created_at FROM fire_photos WHERE record_id=? ORDER BY id', [recordId]);
  return F.recordRow(row, photos.map(F.photoRow));
 }
@@ -50,7 +56,15 @@ async function points(db, access, query = {}) {
  if (query.cycleId) {
   const cycleId = F.id(query.cycleId), [[c]] = await db.query('SELECT * FROM fire_cycles WHERE id=?', [cycleId]); if (!c) F.fail(404, '盘点周期不存在');
   const issueArgs=[],issueScope=scope(access,'oi.area_id',issueArgs);
-  const [cp] = await db.query(`SELECT cp.*,r.id AS record_id,r.result,r.actor_name,r.actual_checked_at,(SELECT JSON_ARRAYAGG(JSON_OBJECT('asset_id',ra.asset_id,'record_id',ra.record_id,'result',ra.result,'actor_name',ar.actor_name,'actual_checked_at',ar.actual_checked_at)) FROM fire_record_assets ra LEFT JOIN fire_records ar ON ar.id=ra.record_id WHERE ra.cycle_id=cp.cycle_id AND ra.point_id=cp.point_id) AS completed_asset_ids,(SELECT status FROM fire_issues i WHERE i.record_id=r.id LIMIT 1) AS issue_status,(SELECT COUNT(*) FROM fire_issues oi WHERE oi.point_id=cp.point_id AND oi.status<>'closed' AND ${issueScope}) AS open_issue_count,(SELECT section_name FROM fire_points WHERE id=cp.point_id) AS current_section_name FROM fire_cycle_points cp LEFT JOIN fire_records r ON r.id=(SELECT MAX(rr.id) FROM fire_records rr WHERE rr.cycle_id=cp.cycle_id AND rr.point_id=cp.point_id) WHERE cp.cycle_id=? AND ${scope(access, 'cp.area_id', args)} ORDER BY cp.point_id`, [...issueArgs,cycleId, ...args]);
+  const [cp] = await db.query(`SELECT cp.*,r.id AS record_id,r.result,r.actor_name,r.actual_checked_at,
+   (SELECT JSON_ARRAYAGG(JSON_OBJECT('asset_id',ra.asset_id,'record_id',ar.id,'result',CASE WHEN ar.id IS NOT NULL THEN ra.result END,'actor_name',ar.actor_name,'actual_checked_at',ar.actual_checked_at))
+    FROM fire_record_assets ra LEFT JOIN fire_records ar ON ar.id=ra.record_id AND ar.archived_at IS NULL
+    WHERE ra.cycle_id=cp.cycle_id AND ra.point_id=cp.point_id) AS completed_asset_ids,
+   (SELECT status FROM fire_issues i WHERE i.record_id=r.id LIMIT 1) AS issue_status,
+   (SELECT COUNT(*) FROM fire_issues oi WHERE oi.point_id=cp.point_id AND oi.status<>'closed' AND ${issueScope}) AS open_issue_count,
+   (SELECT section_name FROM fire_points WHERE id=cp.point_id) AS current_section_name
+   FROM fire_cycle_points cp LEFT JOIN fire_records r ON r.id=(SELECT MAX(rr.id) FROM fire_records rr WHERE rr.cycle_id=cp.cycle_id AND rr.point_id=cp.point_id AND rr.archived_at IS NULL)
+   WHERE cp.cycle_id=? AND ${scope(access, 'cp.area_id', args)} ORDER BY cp.point_id`, [...issueArgs,cycleId, ...args]);
   if(!access.canManage&&!cp.length&&!String(c.name).startsWith('@monthly:'))F.fail(404,'点检月份不存在');
   cycle = F.cycleView(c);
   rows = cp.filter(p=>!cycle.automatic||(parseJson(p.snapshot_json,{}).assets||[]).length).map(p => ({ ...inspectionPoint(parseJson(p.snapshot_json, {}),parseJson(p.completed_asset_ids,[])), sectionName: parseJson(p.snapshot_json, {}).sectionName || p.current_section_name || '', recordId: p.record_id ? Number(p.record_id) : null, lastResult: p.result || null, hasIssue: Number(p.open_issue_count)>0, openIssueCount:Number(p.open_issue_count)||0, issueStatus: p.issue_status || null, lastCheckedAt: F.isoTime(p.actual_checked_at), lastCheckedBy: p.actor_name || '' }));
@@ -61,7 +75,7 @@ async function points(db, access, query = {}) {
   const grouped = new Map(); for (const a of as) { if (!grouped.has(Number(a.point_id))) grouped.set(Number(a.point_id), []); grouped.get(Number(a.point_id)).push(F.assetRow(a)); }
   rows = ps.map(p => ({ ...inspectionPoint(F.pointRow(p, grouped.get(Number(p.id)) || [])), hasIssue: Number(p.open_issue_count)>0, openIssueCount:Number(p.open_issue_count)||0, lastCheckedAt: null, lastCheckedBy: '' }));
  }
- rows = searchPoints(rows, query);
+ rows = searchPoints(rows, query).sort((a,b)=>compareBusinessNames(a.areaName,b.areaName)||compareBusinessNames(a.code,b.code)||Number(a.id)-Number(b.id));
  const stats = { total: rows.length, pending: rows.filter(p => p.status === 'pending').length, checked: rows.filter(p => p.status === 'checked').length, abnormal: rows.filter(p => p.hasIssue).length };
  if (query.status) rows = rows.filter(p => query.status === 'abnormal' ? p.hasIssue : p.status === query.status);
  return { items: rows, stats, cycle };

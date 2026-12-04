@@ -1,0 +1,52 @@
+{
+  "at": "2026-11-18T13:38:54.4794125+08:00",
+  "permanentDeletion": false,
+  "root": "D:\\wx_xiangm\\xiangmu\\.local\\maintenance-desktop-20261118",
+  "items": [
+    {
+      "permanentDeletion": false,
+      "status": "recycled",
+      "path": "D:\\wx_xiangm\\xiangmu\\.local\\maintenance-desktop-20261118\\build"
+    },
+    {
+      "permanentDeletion": false,
+      "status": "recycled",
+      "path": "D:\\wx_xiangm\\xiangmu\\.local\\maintenance-desktop-20261118\\build-final"
+    },
+    {
+      "permanentDeletion": false,
+      "status": "recycled",
+      "path": "D:\\wx_xiangm\\xiangmu\\.local\\maintenance-desktop-20261118\\build-ready"
+    },
+    {
+      "permanentDeletion": false,
+      "status": "recycled",
+      "path": "D:\\wx_xiangm\\xiangmu\\.local\\maintenance-desktop-20261118\\build-compact"
+    },
+    {
+      "permanentDeletion": false,
+      "status": "recycled",
+      "path": "D:\\wx_xiangm\\xiangmu\\.local\\maintenance-desktop-20261118\\web-dist-isolated"
+    },
+    {
+      "permanentDeletion": false,
+      "status": "recycled",
+      "path": "D:\\wx_xiangm\\xiangmu\\.local\\maintenance-desktop-20261118\\web-dist-production"
+    },
+    {
+      "permanentDeletion": false,
+      "status": "recycled",
+      "path": "D:\\wx_xiangm\\xiangmu\\.local\\maintenance-desktop-20261118\\payload"
+    },
+    {
+      "permanentDeletion": false,
+      "status": "recycled",
+      "path": "D:\\wx_xiangm\\xiangmu\\.local\\maintenance-desktop-20261118\\payload-production"
+    },
+    {
+      "permanentDeletion": false,
+      "status": "recycled",
+      "path": "D:\\wx_xiangm\\xiangmu\\.local\\maintenance-desktop-20261118\\temp"
+    }
+  ]
+}

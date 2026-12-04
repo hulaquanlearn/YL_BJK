@@ -1,0 +1,16 @@
+{
+  "at": "2026-11-18T01:39:25.075Z",
+  "id": "fire-recognition-details-20261118",
+  "status": "deployed-and-verified",
+  "checks": 14277,
+  "webFiles": 1066,
+  "changedWebFiles": 32,
+  "removedObsoleteWebFiles": 31,
+  "apiFiles": 0,
+  "protectedFiles": 2347,
+  "protectedPreserved": true,
+  "androidUnchanged": true,
+  "webAndApiProcessesPreserved": true,
+  "restarted": [],
+  "rollback": "/opt/spare-parts/rollback/fire-recognition-details-20261118"
+}

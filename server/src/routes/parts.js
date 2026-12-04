@@ -1,6 +1,7 @@
 const express = require('express');
 const crypto = require('crypto');
 const { createWarehouseArea, listWarehouseAreas } = require('../warehouse-areas');
+const { compareBusinessNames } = require('../business-order');
 const fs = require('fs');
 const path = require('path');
 const multer = require('multer');
@@ -8,18 +9,17 @@ const ExcelJS = require('exceljs');
 const { readSheet: readXlsxFile } = require('read-excel-file/node');
 const config = require('../config');
 const { pool } = require('../db');
-const { requireRole } = require('../auth');
 const { ApiError, asyncHandler, positiveInt, toPart } = require('../utils');
 const {
   parseInventoryId,
-  parseNonNegativeQuantity,
-  findPendingInventoryOrder
+  parseNonNegativeQuantity
 } = require('../inventory-guards');
 const {
   requireAnyWorkshopEditor,
   assertWorkshopWrite,
   normalizeWorkshopCode,
   workshopForRole,
+  partsReadScope,
   WORKSHOPS
 } = require('../workshop-scope');
 const { formatUnitTotals, buildAreaStats } = require('../stats-summary');
@@ -28,10 +28,10 @@ const { parseMovementMetadata, assertMovementAssociations } = require('../moveme
 const { buildReplenishmentItem } = require('../replenishment');
 const { buildMovementTrend } = require('../dashboard-stats');
 const { workshopImportSchema, makePartsTemplate, makePartsErrorWorkbook, makeModelBindingsTemplate, sendXlsx } = require('../import-workbook');
-const { duplicateLocationErrors } = require('../part-import-validation');
+const { duplicateLocationErrors, duplicateMaterialCodeErrors, quLedgerErrors } = require('../part-import-validation');
 const { changedSharedDescriptors } = require('../part-import-identity');
 const { deleteParts } = require('../part-deletion');
-const { modelId, assertModelWrite, resolveModel, bindPartModel, validateLedgerModels } = require('../model-bindings');
+const { modelId, assertModelWrite, bindPartModel, validateLedgerModels } = require('../model-bindings');
 const { readModelLedger, planModelLedger } = require('../model-ledger-import');
 const { assertAssetScope, withPartAssetWrite } = require('../part-asset-permissions');
 const { summarizeInventory, summarizeInventoryScopes } = require('../inventory-metrics');
@@ -39,8 +39,8 @@ const { warehouseJoin } = require('../warehouse-join');
 const modelReviews = require('../model-reviews');
 const WAREHOUSE_JOIN = warehouseJoin();
 
-async function inventoryMetrics(query) {
-  const where = buildPartWhere(query);
+async function inventoryMetrics(query, exactSearch) {
+  const where = buildPartWhere(query, exactSearch);
   const [rows] = await pool.query(`SELECT p.id AS partId,p.part_type AS partType,i.quantity,
     ${UNIT_SQL} AS unit,${PRICE_SQL} AS price,${SAFETY_STOCK_SQL} AS safetyStock,
     COALESCE(i.workshop_code,w.workshop_code,'raw_grain') AS workshopCode,
@@ -55,18 +55,20 @@ async function inventoryMetrics(query) {
 const router = express.Router();
 router.use(require('./part-model-reviews').createRouter(pool));
 
-const PENDING_INVENTORY_SQL = `EXISTS (
-  SELECT 1
-  FROM inventory_order_items pending_item
-  INNER JOIN inventory_orders pending_order ON pending_order.id = pending_item.order_id
-  WHERE pending_item.inventory_id = i.id
-    AND pending_order.approveStatus = '待审批'
-)`;
+function partsReadQuery(req) {
+  return { ...req.query, workshopCode: partsReadScope(req.user, req.query.workshopCode) };
+}
+
+async function visiblePartRows(user, rows) {
+  const workshop = partsReadScope(user);
+  const decorated = await modelReviews.decoratePartRows(pool, user, rows);
+  return workshop ? decorated.map(row => ({ ...row, assetWorkshopCodes: workshop })) : decorated;
+}
 
 const UNIT_SQL = "COALESCE(NULLIF(TRIM(i.unit_override), ''), NULLIF(TRIM(p.unit), ''), '未标单位')";
 const SAFETY_STOCK_SQL = 'COALESCE(i.safety_stock_override, p.safety_stock)';
 const MAX_STOCK_SQL = 'COALESCE(i.max_stock_override, p.max_stock)';
-const PRICE_SQL = 'COALESCE(i.price_override, p.price)';
+const PRICE_SQL = "CASE WHEN i.workshop_code='qu_making' THEN NULLIF(COALESCE(i.price_override,p.price),0) ELSE COALESCE(i.price_override,p.price) END";
 
 const PART_SELECT = `
   SELECT i.id, p.id AS partId,
@@ -93,7 +95,6 @@ const PART_SELECT = `
          COALESCE(i.workshop_code, w.workshop_code, 'raw_grain') AS workshopCode,
          COALESCE(ws.name, '原粮车间') AS workshopName,
          CASE
-           WHEN ${PENDING_INVENTORY_SQL} THEN '待审批'
            WHEN i.last_inventory_date = CURDATE() THEN '已完成'
            ELSE '未盘点'
          END AS inventoryStatus,
@@ -117,7 +118,7 @@ const SORT_SQL = {
   codeDesc: 'p.code DESC, i.id ASC'
 };
 
-function buildPartWhere(query) {
+function buildPartWhere(query, exactSearch) {
   const conditions = ['COALESCE(p.active, 1) = 1', 'COALESCE(i.active, 1) = 1'];
   const params = [];
 
@@ -151,12 +152,27 @@ function buildPartWhere(query) {
     conditions.push('i.layer = ?');
     params.push(query.layer);
   }
-  if (query.searchKeyword) {
+  if (exactSearch?.code) {
+    conditions.push('p.code = ?');
+    params.push(exactSearch.code);
+  } else if (exactSearch?.subject) {
+    const columns = ['p.name','p.code','p.spec','p.brand','p.part_type','p.usage_description','i.location','i.location_note','i.warehouse','w.name'];
+    const searchable = "CONCAT_WS(' '," + columns.map(column => `CONVERT(${column} USING utf8mb4) COLLATE utf8mb4_general_ci`).join(',') + ')';
+    if (exactSearch.modelPattern) {
+      conditions.push(`REGEXP_LIKE(${searchable},?,'i')`);
+      params.push(exactSearch.modelPattern);
+    } else {
+      conditions.push(`LOCATE(?,${searchable})>0`);
+      params.push(exactSearch.subject);
+    }
+  } else if (query.searchKeyword) {
     conditions.push(`(p.name LIKE ? OR p.code LIKE ? OR p.spec LIKE ? OR p.brand LIKE ?
       OR p.part_type LIKE ? OR p.usage_description LIKE ? OR i.location LIKE ? OR i.location_note LIKE ?
       OR i.warehouse LIKE ? OR w.name LIKE ?
-      OR CAST(i.shelf AS CHAR) LIKE ? OR CAST(i.layer AS CHAR) LIKE ?
-      OR CAST(i.direction AS CHAR) LIKE ? OR CAST(i.slot AS CHAR) LIKE ?)`);
+      OR CONVERT(CAST(i.shelf AS CHAR) USING utf8mb4) COLLATE utf8mb4_general_ci LIKE ?
+      OR CONVERT(CAST(i.layer AS CHAR) USING utf8mb4) COLLATE utf8mb4_general_ci LIKE ?
+      OR CONVERT(CAST(i.direction AS CHAR) USING utf8mb4) COLLATE utf8mb4_general_ci LIKE ?
+      OR CONVERT(CAST(i.slot AS CHAR) USING utf8mb4) COLLATE utf8mb4_general_ci LIKE ?)`);
     const keyword = `%${String(query.searchKeyword).trim()}%`;
     params.push(keyword, keyword, keyword, keyword, keyword, keyword, keyword, keyword,
       keyword, keyword, keyword, keyword, keyword, keyword);
@@ -266,12 +282,16 @@ async function parsePartLedger(buffer) {
     const source = sheetRows[index];
     const row = {};
     headers.forEach((header, columnIndex) => { if (header) row[header] = source[columnIndex] ?? ''; });
-    const materialCode = ledgerText(firstLedgerValue(row, ['物料编码', '编码'])).replace(/\.0$/, '');
+    const rawMaterialCode = firstLedgerValue(row, ['物料编码', '编码']);
+    const materialCode = ledgerText(rawMaterialCode);
     const materialDesc = ledgerText(firstLedgerValue(row, ['物料描述', '物料名称', '备件名称', '名称']));
     if (!materialCode && !materialDesc) continue;
     if (!materialCode) errors.push({ row: index + 1, field: '物料编码', reason: '关键字段为空', suggestion: '填写唯一的物料编码' });
+    if (typeof rawMaterialCode === 'number' && !Number.isSafeInteger(rawMaterialCode)) {
+      errors.push({ row: index + 1, field: '物料编码', reason: '数字格式无法确认完整编码', suggestion: '把物料编码列设为文本并填写原始编码' });
+    }
     if (!materialDesc) errors.push({ row: index + 1, field: '物料名称', reason: '关键字段为空', suggestion: '填写完整物料名称' });
-    const stockRaw = firstLedgerValue(row, ['实际库存量', '库存量', '当前库存', '数量']);
+    const stockRaw = firstLedgerValue(row, ['实盘数量', '实际库存量', '库存量', '当前库存', '数量']);
     const stockValue = ledgerNumber(stockRaw);
     if (ledgerText(stockRaw) && stockValue === null) errors.push({ row: index + 1, field: '库存量', reason: `“${ledgerText(stockRaw)}”不是有效数字`, suggestion: '填写大于或等于0的数字' });
     if (stockValue !== null && stockValue < 0) errors.push({ row: index + 1, field: '库存量', reason: '库存量不能小于0', suggestion: '改为0或正数' });
@@ -281,25 +301,28 @@ async function parsePartLedger(buffer) {
       errors.push({ row: index + 1, field: '六位库位码', reason: '库位码必须是6位数字', suggestion: '例如011101；无固定库位时留空' });
     }
     if (!materialCode || !materialDesc) continue;
-    for (const [field, aliases] of [['订购点', ['订购点','安全库存']], ['最高储备', ['最高储备','最高库存']], ['不含税单价', ['不含税单价','单价']]]) {
+    for (const [field, aliases] of [['订购点', ['订购点','订购值','定购值','安全库存']], ['最高储备', ['最高储备','最高储备值','最高库存']], ['不含税单价', ['不含税单价','单价']]]) {
       const raw = firstLedgerValue(row, aliases);
       const number = ledgerNumber(raw);
       if (ledgerText(raw) && (number === null || number < 0)) errors.push({ row: index + 1, field, reason: '必须是大于或等于0的有效数字', suggestion: '填写0或正数；未知时留空表示未配置' });
     }
     const totalStock = Math.max(0, stockValue || 0);
+    const unit = ledgerText(firstLedgerValue(row, ['单位']));
     records.push({
       materialCode,
       materialDesc,
-      unit: ledgerText(firstLedgerValue(row, ['单位'])) || '个',
+      unit: unit || '个',
+      unitProvided: Boolean(unit),
       spec: ledgerText(firstLedgerValue(row, ['规格型号', '规格'])) || null,
       modelName: ledgerText(firstLedgerValue(row, ['模型名称'])) || null,
       partType: ledgerText(firstLedgerValue(row, ['备件类型', '易损件/质保件', '类型'])) || null,
       usageDescription: ledgerText(firstLedgerValue(row, ['用途', '使用位置'])) || null,
-      reorderPoint: ledgerNumber(firstLedgerValue(row, ['订购点', '安全库存'])),
-      maxStock: ledgerNumber(firstLedgerValue(row, ['最高储备', '最高库存'])),
+      reorderPoint: ledgerNumber(firstLedgerValue(row, ['订购点', '订购值', '定购值', '安全库存'])),
+      maxStock: ledgerNumber(firstLedgerValue(row, ['最高储备', '最高储备值', '最高库存'])),
       price: ledgerNumber(firstLedgerValue(row, ['不含税单价', '单价'])),
-      remark: ledgerText(firstLedgerValue(row, ['备注'])) || null,
+      remark: ledgerText(firstLedgerValue(row, ['备注', '差异原因'])) || null,
       totalStock,
+      stockProvided: stockValue !== null,
       warehouseAreaName: ledgerText(firstLedgerValue(row, ['货区', '库区', '仓库', '存放区域'])) || '',
       locationNote: ledgerText(firstLedgerValue(row, ['存放位置', '位置说明'])) || null,
       sourceRow: index + 1,
@@ -314,8 +337,19 @@ async function parsePartLedger(buffer) {
 }
 
 async function validatePartLedgerLocations(records, workshopCode) {
+  if (workshopCode === 'qu_making') {
+    if (!records.length) return [];
+    const [conflicts] = await pool.query(
+      `SELECT p.code FROM parts p JOIN inventory i ON i.part_id=p.id
+       WHERE p.workshop_code='qu_making' AND i.workshop_code='qu_making' AND COALESCE(i.active,1)=1
+         AND p.code IN (?) GROUP BY p.id,p.code HAVING COUNT(*)>1`,
+      [[...new Set(records.map(record => record.materialCode))]]
+    );
+    return quLedgerErrors(records, new Set(conflicts.map(row => String(row.code).toLowerCase())));
+  }
+  const repeatedCodes = duplicateMaterialCodeErrors(records);
   const locationCodes = [...new Set(records.map(record => record.locationCode).filter(Boolean))];
-  if (!locationCodes.length) return duplicateLocationErrors(records);
+  if (!locationCodes.length) return [...repeatedCodes, ...duplicateLocationErrors(records)];
   const placeholders = locationCodes.map(() => '?').join(',');
   const [rows] = await pool.query(
     `SELECT i.location AS locationCode, p.code AS materialCode
@@ -326,7 +360,115 @@ async function validatePartLedgerLocations(records, workshopCode) {
        AND i.location IN (${placeholders})`,
     [workshopCode, ...locationCodes]
   );
-  return duplicateLocationErrors(records, rows);
+  return [...repeatedCodes, ...duplicateLocationErrors(records, rows)];
+}
+
+async function importQuStock(connection, partId, record) {
+  const [matches] = await connection.query(
+    `SELECT id,quantity FROM inventory WHERE part_id=? AND workshop_code='qu_making'
+       AND COALESCE(active,1)=1 ORDER BY id LIMIT 2 FOR UPDATE`, [partId]
+  );
+  if (matches.length > 1) throw new ApiError(409, `物料 ${record.materialCode} 有多条有效库存，请核对后重新导入`);
+  const existing = matches[0];
+  const before = Number(existing?.quantity) || 0;
+  const quantity = record.stockProvided === false ? before : record.totalStock;
+  if (existing) {
+    await connection.query(
+      `UPDATE inventory SET location_type='free_text',location_note=COALESCE(?,location_note),
+         quantity=?,unit_override='个',safety_stock_override=COALESCE(?,safety_stock_override),
+         max_stock_override=COALESCE(?,max_stock_override),price_override=COALESCE(?,price_override)
+       WHERE id=? AND workshop_code='qu_making'`,
+      [record.locationNote, quantity, record.reorderPoint, record.maxStock, record.price, existing.id]
+    );
+    return { id: existing.id, existing: true, before, quantity };
+  }
+  const [inserted] = await connection.query(
+    `INSERT INTO inventory(part_id,warehouse,workshop_code,location_type,location_note,quantity,unit_override,
+       safety_stock_override,max_stock_override,price_override,active)
+     VALUES (?,NULL,'qu_making','free_text',?,?,'个',?,?,?,1)`,
+    [partId, record.locationNote, quantity, record.reorderPoint, record.maxStock, record.price]
+  );
+  return { id: inserted.insertId, existing: false, before, quantity };
+}
+
+async function importLocatedStock(connection, partId, record, workshopCode, defaultWarehouse) {
+  const [stockRows] = await connection.query(
+    `SELECT id, quantity, warehouse, location, shelf, direction, layer, slot, location_type, location_note
+     FROM inventory WHERE part_id=? AND COALESCE(workshop_code,'raw_grain')=? AND COALESCE(active,1)=1
+     ORDER BY id FOR UPDATE`, [partId, workshopCode]
+  );
+  let warehouseCode = defaultWarehouse.code;
+  let warehouseName = defaultWarehouse.name;
+  const namedArea = Boolean(record.warehouseAreaName);
+  if (namedArea) {
+    const [[warehouse]] = await connection.query(
+      'SELECT code,name FROM warehouses WHERE workshop_code=? AND (name=? OR code=?) ORDER BY (code=?) DESC LIMIT 1',
+      [workshopCode, record.warehouseAreaName, record.warehouseAreaName, record.warehouseAreaName]
+    );
+    warehouseCode = warehouse?.code || `${workshopCode.toUpperCase()}_${crypto.createHash('sha1').update(record.warehouseAreaName).digest('hex').slice(0, 10).toUpperCase()}`;
+    warehouseName = warehouse?.name || record.warehouseAreaName;
+  }
+
+  let existing = stockRows[0];
+  if (stockRows.length > 1) {
+    const matches = stockRows.filter(row => {
+      if (namedArea && ![warehouseCode, warehouseName, record.warehouseAreaName].includes(row.warehouse)) return false;
+      return record.locationCode ? row.location === record.locationCode :
+        record.locationNote && !row.location && String(row.location_note || '').trim() === record.locationNote;
+    });
+    if (matches.length !== 1) throw new ApiError(409, `物料 ${record.materialCode} 有多个库位，请填写能唯一对应现有记录的货区和库位`);
+    existing = matches[0];
+  }
+
+  if (record.locationCode && record.locationCode !== existing?.location) {
+    const [[occupied]] = await connection.query(
+      `SELECT id FROM inventory WHERE COALESCE(workshop_code,'raw_grain')=? AND location=? AND COALESCE(active,1)=1
+       LIMIT 1 FOR UPDATE`, [workshopCode, record.locationCode]
+    );
+    if (occupied) throw new ApiError(409, `库位 ${record.locationCode} 已被占用，请核对后重新导入`);
+  }
+
+  if (namedArea || !existing) {
+    await connection.query(
+      `INSERT INTO warehouses(code,name,workshop_code) VALUES(?,?,?)
+       ON DUPLICATE KEY UPDATE name=VALUES(name),workshop_code=VALUES(workshop_code)`,
+      [warehouseCode, warehouseName, workshopCode]
+    );
+  }
+  const hasPosition = Boolean(record.locationCode || record.locationNote);
+  const before = Number(existing?.quantity) || 0;
+  const quantity = record.stockProvided === false ? before : record.totalStock;
+  const location = !hasPosition && existing
+    ? [existing.location, existing.shelf, existing.direction, existing.layer, existing.slot, existing.location_type, existing.location_note]
+    : [record.locationCode, record.shelf, record.position, record.layer, record.location,
+      record.locationCode ? 'shelf' : 'free_text',
+      record.locationCode ? null : record.locationNote || `${warehouseName}（未提供固定库位码）`];
+  const warehouse = existing && !namedArea ? existing.warehouse : warehouseCode;
+  if (existing) {
+    await connection.query(
+      `UPDATE inventory SET warehouse=?,location=?,shelf=?,direction=?,layer=?,slot=?,location_type=?,location_note=?,
+        quantity=?,unit_override=COALESCE(?,unit_override),safety_stock_override=COALESCE(?,safety_stock_override),
+        max_stock_override=COALESCE(?,max_stock_override),price_override=COALESCE(?,price_override)
+       WHERE id=? AND COALESCE(workshop_code,'raw_grain')=?`,
+      [warehouse, ...location, quantity, record.unitProvided === false ? null : record.unit,
+        record.reorderPoint, record.maxStock, record.price, existing.id, workshopCode]
+    );
+    return { id: existing.id, existing: true, before, quantity };
+  }
+  const [inserted] = await connection.query(
+    `INSERT INTO inventory(part_id,warehouse,workshop_code,location,shelf,direction,layer,slot,location_type,location_note,
+      quantity,unit_override,safety_stock_override,max_stock_override,price_override,active)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1)`,
+    [partId, warehouse, workshopCode, ...location, quantity, record.unit, record.reorderPoint, record.maxStock, record.price]
+  );
+  return { id: inserted.insertId, existing: false, before, quantity };
+}
+
+function resolvePartLedgerWorkshop(user, requestedWorkshop) {
+  const workshopCode = normalizeWorkshopCode(requestedWorkshop) || workshopForRole(user?.role);
+  if (!workshopCode) throw new ApiError(400, '请选择要导入的车间');
+  assertWorkshopWrite(user, workshopCode);
+  return workshopCode;
 }
 
 const partLedgerUpload = multer({
@@ -350,13 +492,13 @@ router.get('/parts/model-bindings/template', requireAnyWorkshopEditor, asyncHand
 
 router.post('/parts/model-bindings/preview', requireAnyWorkshopEditor, partLedgerUpload, asyncHandler(async (req, res) => {
   if (!req.file) throw new ApiError(400, '请选择含模型名称的资料表');
-  const plan = await planModelLedger(pool, req.user, await readModelLedger(req.file.buffer));
+  const plan = await planModelLedger(pool, req.user, await readModelLedger(req.file.buffer), req.body?.workshopCode);
   res.json({ success: !plan.errors.length, msg: plan.errors.length ? '发现错误，尚未写入' : `校验通过，将修改${plan.changed}个绑定，库存不变`, data: plan });
 }));
 router.post('/parts/model-bindings/import', requireAnyWorkshopEditor, partLedgerUpload, asyncHandler(async (req, res) => {
   if (!req.file) throw new ApiError(400, '请选择含模型名称的资料表');
   const records = await readModelLedger(req.file.buffer);
-  const plan = await planModelLedger(pool, req.user, records);
+  const plan = await planModelLedger(pool, req.user, records, req.body?.workshopCode);
   if (plan.errors.length) throw new ApiError(422, '模型绑定校验失败，未写入任何数据', plan);
   const updates = plan.items.filter(item => !item.preserve);
   if (updates.length) await withPartAssetWrite(pool, req.user, updates.map(item => item.partId), async connection => {
@@ -365,7 +507,7 @@ router.post('/parts/model-bindings/import', requireAnyWorkshopEditor, partLedger
     for (const item of updates) {
       const [[part]] = await connection.query('SELECT code FROM parts WHERE id=?', [item.partId]);
       if (part.code !== item.code) throw new ApiError(409, '物料编码已变化，请重新校验');
-      await bindPartModel(connection, req.user, item.partId, { name: item.modelName });
+      await bindPartModel(connection, req.user, item.partId, { name: item.modelName }, item.workshopCode);
     }
   });
   res.json({ success: true, msg: `已导入${updates.length}个模型绑定；未修改库存、价格、库位和备件主信息`, data: { affected: updates.length, preserved: plan.preserved } });
@@ -474,11 +616,11 @@ async function resolveWarehouse(connection, data) {
   return { code: areaCode, name: areaCode, workshopCode };
 }
 
-router.get('/parts', asyncHandler(async (req, res) => {
-  const page = positiveInt(req.query.page, 1, 100000);
-  const pageSize = positiveInt(req.query.pageSize, 20, 200);
-  const where = buildPartWhere(req.query);
-  const orderSql = SORT_SQL[req.query.sort] || SORT_SQL.name;
+async function readPartsPage(query, exactSearch) {
+  const page = positiveInt(query.page, 1, 100000);
+  const pageSize = positiveInt(query.pageSize, 20, 200);
+  const where = buildPartWhere(query, exactSearch);
+  const orderSql = SORT_SQL[query.sort] || SORT_SQL.name;
   const [[[countRow]], [rows]] = await Promise.all([
     pool.query(
       `SELECT COUNT(*) AS total FROM inventory i
@@ -492,10 +634,15 @@ router.get('/parts', asyncHandler(async (req, res) => {
     )
   ]);
 
+  return { rows, total: Number(countRow.total) || 0, page, pageSize };
+}
+
+router.get('/parts', asyncHandler(async (req, res) => {
+  const { rows, total, page, pageSize } = await readPartsPage(partsReadQuery(req));
   res.json({
     success: true,
-    data: (await modelReviews.decoratePartRows(pool, req.user, rows)).map(toPart),
-    total: Number(countRow.total) || 0,
+    data: (await visiblePartRows(req.user, rows)).map(toPart),
+    total,
     page,
     pageSize
   });
@@ -503,19 +650,25 @@ router.get('/parts', asyncHandler(async (req, res) => {
 
 router.get('/parts/export', requireAnyWorkshopEditor, asyncHandler(async (req, res) => {
   const where = buildPartWhere(req.query);
+  const quLedger = normalizeWorkshopCode(req.query.workshopCode) === 'qu_making';
   const orderSql = SORT_SQL[req.query.sort] || SORT_SQL.name;
   const [rows] = await pool.query(`${PART_SELECT} ${where.sql} ORDER BY ${orderSql}`, where.params);
-  const columns = ['物料编码','物料名称','单位','规格型号','库存量','订购点','最高储备','不含税单价','备件类型','货区','六位库位码','存放位置','用途','备注','模型名称'];
+  const columns = workshopImportSchema(quLedger ? 'qu_making' : 'raw_grain').columns;
   const workbook = new ExcelJS.Workbook();
   workbook.creator = '备件管理中心';
   const sheet = workbook.addWorksheet('备件台账', { views: [{ state: 'frozen', ySplit: 1 }] });
-  sheet.columns = columns.map((header, index) => ({ header, key: `c${index}`, width: Math.max(14, Math.min(36, header.length * 3 + 5)) }));
+  sheet.columns = columns.map((header, index) => ({ header, key: `c${index}`, width: Math.max(14, Math.min(36, header.length * 3 + 5)),
+    ...(header === '物料编码' ? { style: { numFmt: '@' } } : {}) }));
   sheet.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } };
   sheet.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFB91C2B' } };
   sheet.autoFilter = { from: 'A1', to: `${sheet.getColumn(columns.length).letter}1` };
   for (const row of rows) {
     const part = toPart(row);
-    sheet.addRow([part.materialCode, part.materialDesc, part.unit, part.spec, part.totalStock, part.reorderPoint ?? '', part.maxStock ?? '', part.price ?? '', part.partType, part.warehouseAreaName, part.locationType === 'shelf' ? part.locationCode : '', part.locationType === 'free_text' ? (part.locationNote || '') : '', part.usageDescription, part.remark, part.categoryModelName || '']);
+    const values = [part.materialCode, part.materialDesc, part.unit, part.spec, part.totalStock, part.reorderPoint ?? '',
+      part.maxStock ?? '', quLedger && Number(part.price) === 0 ? '' : part.price ?? '', part.partType];
+    if (!quLedger) values.push(part.warehouseAreaName, part.locationType === 'shelf' ? part.locationCode : '');
+    values.push(quLedger || part.locationType === 'free_text' ? (part.locationNote || '') : '', part.usageDescription, part.remark, part.categoryModelName || '');
+    sheet.addRow(values);
   }
   const filename = `备件台账-${new Date().toISOString().slice(0, 10)}.xlsx`;
   res.set({ 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(filename)}`, 'Cache-Control': 'no-store' });
@@ -523,16 +676,17 @@ router.get('/parts/export', requireAnyWorkshopEditor, asyncHandler(async (req, r
 }));
 
 router.get('/stats', asyncHandler(async (req, res) => {
-  const metrics = await inventoryMetrics(req.query);
-  const scopedWhere = buildPartWhere(req.query);
+  const query = partsReadQuery(req);
+  const metrics = await inventoryMetrics(query);
+  const scopedWhere = buildPartWhere(query);
   const days = positiveInt(req.query.days, 30, 180);
   const periodStartSql = `DATE_SUB(CURDATE(), INTERVAL ${days - 1} DAY)`;
-  const workshopCode = req.query.workshopCode ? normalizeWorkshopCode(req.query.workshopCode) : '';
+  const workshopCode = query.workshopCode;
   const workshopSql = ` AND i.id IN (SELECT i.id FROM inventory i INNER JOIN parts p ON p.id=i.part_id ${WAREHOUSE_JOIN} ${scopedWhere.sql})`;
   const workshopParams = scopedWhere.params;
+  const physicalScope = " AND COALESCE(i.workshop_code, w.workshop_code, 'raw_grain')<>'qu_making'";
   const [
     [summaryRows],
-    [unitRows],
     [distributionRows],
     [lowRows],
     [areaRows],
@@ -554,15 +708,6 @@ router.get('/stats', asyncHandler(async (req, res) => {
       workshopParams
     ),
     pool.query(
-      `SELECT ${UNIT_SQL} AS unit,
-              COALESCE(SUM(i.quantity), 0) AS totalStock
-       FROM inventory i
-       INNER JOIN parts p ON p.id = i.part_id
-       WHERE COALESCE(i.active, 1) = 1 AND COALESCE(p.active, 1) = 1${workshopSql}
-       GROUP BY ${UNIT_SQL}`,
-      workshopParams
-    ),
-    pool.query(
       `SELECT COALESCE(w.name, i.warehouse, '未分区') AS area,
               i.shelf, i.layer,
               ${UNIT_SQL} AS unit,
@@ -571,7 +716,7 @@ router.get('/stats', asyncHandler(async (req, res) => {
        FROM inventory i
        INNER JOIN parts p ON p.id = i.part_id
        ${WAREHOUSE_JOIN}
-       WHERE COALESCE(i.active, 1) = 1 AND COALESCE(p.active, 1) = 1${workshopSql}
+       WHERE COALESCE(i.active, 1) = 1 AND COALESCE(p.active, 1) = 1${workshopSql}${physicalScope}
        GROUP BY COALESCE(w.name, i.warehouse, '未分区'), i.shelf, i.layer,
                 ${UNIT_SQL}`,
       workshopParams
@@ -591,7 +736,7 @@ router.get('/stats', asyncHandler(async (req, res) => {
        FROM inventory i
        INNER JOIN parts p ON p.id = i.part_id
        ${WAREHOUSE_JOIN}
-       WHERE COALESCE(i.active, 1) = 1 AND COALESCE(p.active, 1) = 1${workshopSql}
+       WHERE COALESCE(i.active, 1) = 1 AND COALESCE(p.active, 1) = 1${workshopSql}${physicalScope}
        GROUP BY COALESCE(w.name, i.warehouse, '未分区')
        ORDER BY inventoryRecords DESC, area ASC`,
       workshopParams
@@ -661,7 +806,7 @@ router.get('/stats', asyncHandler(async (req, res) => {
         partTypes: Number(row.partTypes) || 0,
         lowStock: Number(row.lowStock) || 0
       })),
-      lowStockParts: (await modelReviews.decoratePartRows(pool, req.user, lowRows)).map(toPart),
+      lowStockParts: (await visiblePartRows(req.user, lowRows)).map(toPart),
       movementPeriodDays: days,
       movementSummary: {
         total: Number(movementSummary.total) || 0,
@@ -688,14 +833,12 @@ router.get('/stats', asyncHandler(async (req, res) => {
 router.get('/stock-movements', asyncHandler(async (req, res) => {
   const page = positiveInt(req.query.page, 1, 100000);
   const pageSize = positiveInt(req.query.pageSize, 20, 200);
-  const where = buildMovementWhere(req.query);
+  const where = buildMovementWhere(partsReadQuery(req));
   const baseFrom = `FROM stock_movements sm
     INNER JOIN inventory i ON i.id = sm.inventory_id
     INNER JOIN parts p ON p.id = i.part_id
     ${WAREHOUSE_JOIN}
-    LEFT JOIN app_users u ON u.id = sm.operator_user_id
-    LEFT JOIN workshop_equipment equipment ON equipment.id = sm.equipment_id
-    LEFT JOIN maintenance_work_orders maintenance_order ON maintenance_order.id = sm.maintenance_order_id`;
+    LEFT JOIN app_users u ON u.id = sm.operator_user_id`;
 
   const [[[summary]], [rows]] = await Promise.all([
     pool.query(
@@ -709,8 +852,8 @@ router.get('/stock-movements', asyncHandler(async (req, res) => {
     pool.query(
       `SELECT sm.*, p.code AS material_code, p.name AS material_desc, p.spec, ${UNIT_SQL} AS unit,
               i.warehouse, COALESCE(w.name, i.warehouse) AS warehouse_area_name,
+              COALESCE(i.workshop_code, w.workshop_code, 'raw_grain') AS workshop_code, i.location_note,
               i.location AS location_code, i.shelf, i.direction, i.layer, i.slot,
-              equipment.equipment_name, maintenance_order.order_no AS maintenance_order_no,
               COALESCE(sm.operator_name, u.display_name, u.username, '系统') AS operator_name
        ${baseFrom} ${where.sql}
        ORDER BY sm.created_at DESC, sm.id DESC
@@ -737,7 +880,7 @@ router.get('/stock-movements', asyncHandler(async (req, res) => {
 router.get('/replenishment', asyncHandler(async (req, res) => {
   const page = positiveInt(req.query.page, 1, 100000);
   const pageSize = positiveInt(req.query.pageSize, 100, 200);
-  const where = buildPartWhere({ ...req.query, lowStock: '1' });
+  const where = buildPartWhere({ ...partsReadQuery(req), lowStock: '1' });
   const baseFrom = `FROM inventory i
     INNER JOIN parts p ON p.id = i.part_id
     ${WAREHOUSE_JOIN}`;
@@ -774,7 +917,7 @@ router.get('/replenishment', asyncHandler(async (req, res) => {
 
   res.json({
     success: true,
-    data: (await modelReviews.decoratePartRows(pool, req.user, rows)).map(row => buildReplenishmentItem(toPart(row))),
+    data: (await visiblePartRows(req.user, rows)).map(row => buildReplenishmentItem(toPart(row))),
     total: Number(summary.total) || 0,
     page,
     pageSize,
@@ -792,47 +935,53 @@ router.get('/replenishment', asyncHandler(async (req, res) => {
 router.get('/parts/:id/movements', asyncHandler(async (req, res) => {
   const inventoryId = parseInventoryId(req.params.id);
   const pageSize = positiveInt(req.query.pageSize, 20, 100);
+  const workshop = partsReadScope(req.user);
+  const workshopCondition = workshop
+    ? " AND EXISTS (SELECT 1 FROM inventory i WHERE i.id=sm.inventory_id AND COALESCE(i.workshop_code,'raw_grain')=?)" : '';
   const [rows] = await pool.query(
-    `SELECT sm.*, equipment.equipment_name, maintenance_order.order_no AS maintenance_order_no,
+    `SELECT sm.*,
             COALESCE(sm.operator_name, u.display_name, u.username, '系统') AS operator_name
      FROM stock_movements sm
      LEFT JOIN app_users u ON u.id = sm.operator_user_id
-     LEFT JOIN workshop_equipment equipment ON equipment.id = sm.equipment_id
-     LEFT JOIN maintenance_work_orders maintenance_order ON maintenance_order.id = sm.maintenance_order_id
-     WHERE sm.inventory_id = ?
+     WHERE sm.inventory_id = ?${workshopCondition}
      ORDER BY sm.created_at DESC, sm.id DESC
      LIMIT ?`,
-    [inventoryId, pageSize]
+    workshop ? [inventoryId, workshop, pageSize] : [inventoryId, pageSize]
   );
   res.json({ success: true, data: rows.map(toMovement) });
 }));
 
 router.get('/parts/import-template', requireAnyWorkshopEditor, asyncHandler(async (req, res) => {
-  const workshopCode = normalizeWorkshopCode(req.query?.workshopCode, 'raw_grain');
-  assertWorkshopWrite(req.user, workshopCode);
+  const workshopCode = resolvePartLedgerWorkshop(req.user, req.query?.workshopCode);
   const schema = workshopImportSchema(workshopCode);
   const buffer = await makePartsTemplate(workshopCode);
   sendXlsx(res, `${schema.name}备件导入模板.xlsx`, buffer);
 }));
 
 router.get('/parts/:id', asyncHandler(async (req, res) => {
+  const workshop = partsReadScope(req.user);
+  const workshopCondition = workshop ? " AND COALESCE(i.workshop_code,'raw_grain') = ?" : '';
   const [rows] = await pool.query(
-    `${PART_SELECT} WHERE i.id = ? AND COALESCE(i.active, 1) = 1 AND COALESCE(p.active, 1) = 1 LIMIT 1`,
-    [req.params.id]
+    `${PART_SELECT} WHERE i.id = ? AND COALESCE(i.active, 1) = 1 AND COALESCE(p.active, 1) = 1${workshopCondition} LIMIT 1`,
+    workshop ? [req.params.id, workshop] : [req.params.id]
   );
   if (!rows.length) throw new ApiError(404, '备件库存记录不存在');
-  res.json({ success: true, data: toPart((await modelReviews.decoratePartRows(pool, req.user, rows))[0]) });
+  res.json({ success: true, data: toPart((await visiblePartRows(req.user, rows))[0]) });
 }));
 
 router.post('/parts', requireAnyWorkshopEditor, asyncHandler(async (req, res) => {
   const data = req.body || {};
   const workshopCode = normalizeWorkshopCode(data.workshopCode, 'raw_grain');
   assertWorkshopWrite(req.user, workshopCode);
+  const quStock = workshopCode === 'qu_making';
   const code = String(data.materialCode || '').trim();
   const name = String(data.materialDesc || '').trim();
   if (!code) throw new ApiError(400, '物料编码不能为空');
   if (!name) throw new ApiError(400, '物料描述不能为空');
   const totalStock = parseNonNegativeQuantity(data.totalStock ?? 0, '初始库存');
+  if (quStock && (data.unit && data.unit !== '个' || !Number.isInteger(totalStock) || totalStock > 2147483647)) {
+    throw new ApiError(400, '制曲备件单位为“个”，库存量须为有效非负整数');
+  }
   for (const [field, label] of [['reorderPoint','订购点'],['maxStock','最高储备'],['price','不含税单价']]) {
     if (data[field] !== '' && data[field] != null) data[field] = parseNonNegativeQuantity(data[field], label);
   }
@@ -841,8 +990,8 @@ router.post('/parts', requireAnyWorkshopEditor, asyncHandler(async (req, res) =>
   try {
     await connection.beginTransaction();
     const [existingParts] = await connection.query(
-      'SELECT id,name,spec,part_type,usage_description,remark FROM parts WHERE code = ? LIMIT 1 FOR UPDATE',
-      [code]
+      'SELECT id,name,spec,part_type,usage_description,remark FROM parts WHERE code = ? AND workshop_code=? LIMIT 1 FOR UPDATE',
+      [code, workshopCode]
     );
     const existingPart = existingParts.length > 0;
     let partId;
@@ -879,26 +1028,29 @@ router.post('/parts', requireAnyWorkshopEditor, asyncHandler(async (req, res) =>
       const brand = name.includes(',') ? name.split(',')[0].trim() : null;
       const [partResult] = await connection.query(
         `INSERT INTO parts
-         (code, name, spec, unit, brand, safety_stock, max_stock, part_type, usage_description, price, remark, active)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+         (code, name, spec, unit, brand, safety_stock, max_stock, part_type, usage_description, price, remark, workshop_code, active)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
         [code, name, optionalValue(data.spec), data.unit || '个', brand, optionalValue(data.reorderPoint ?? data.safetyStock),
           optionalValue(data.maxStock), optionalValue(data.partType), optionalValue(data.usageDescription),
-          optionalValue(data.price), data.remark || null]
+          optionalValue(data.price), data.remark || null, workshopCode]
       );
       partId = partResult.insertId;
     }
 
     if (Object.hasOwn(data, 'modelId')) await bindPartModel(connection, req.user, partId, data.modelId, workshopCode);
 
-    const warehouse = await resolveWarehouse(connection, data);
-    const locationCode = optionalValue(data.locationCode);
-    const locationType = data.locationType === 'free_text' ? 'free_text' : 'shelf';
+    const warehouse = quStock ? { code: null } : await resolveWarehouse(connection, data);
+    const locationCode = quStock ? null : optionalValue(data.locationCode);
+    const locationType = quStock || data.locationType === 'free_text' ? 'free_text' : 'shelf';
     const locationNote = optionalValue(data.locationNote);
-    const shelf = optionalValue(data.shelf);
-    const position = optionalValue(data.position);
-    const layer = optionalValue(data.layer);
-    const location = optionalValue(data.location);
-    const [duplicateLocations] = await connection.query(
+    const shelf = quStock ? null : optionalValue(data.shelf);
+    const position = quStock ? null : optionalValue(data.position);
+    const layer = quStock ? null : optionalValue(data.layer);
+    const location = quStock ? null : optionalValue(data.location);
+    const [duplicateLocations] = quStock ? await connection.query(
+      "SELECT i.id FROM inventory i WHERE i.part_id=? AND i.workshop_code='qu_making' AND COALESCE(i.active,1)=1 LIMIT 1 FOR UPDATE",
+      [partId]
+    ) : await connection.query(
       `SELECT i.id
        FROM inventory i
        ${warehouseJoin('i', 'existing_warehouse')}
@@ -912,7 +1064,7 @@ router.post('/parts', requireAnyWorkshopEditor, asyncHandler(async (req, res) =>
        FOR UPDATE`,
       [partId, workshopCode, warehouse.code, warehouse.name, locationCode, shelf, position, layer, location]
     );
-    if (duplicateLocations.length) throw new ApiError(409, '该物料的完整库位已存在');
+    if (duplicateLocations.length) throw new ApiError(409, quStock ? '该制曲物料已存在库存，请编辑原记录' : '该物料的完整库位已存在');
 
     const [inventoryResult] = await connection.query(
       `INSERT INTO inventory
@@ -920,7 +1072,7 @@ router.post('/parts', requireAnyWorkshopEditor, asyncHandler(async (req, res) =>
         quantity, unit_override, safety_stock_override, max_stock_override, price_override, active)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
       [partId, warehouse.code, workshopCode, locationCode, shelf, position, layer, location, locationType, locationNote,
-        totalStock, optionalValue(data.unit), optionalValue(data.reorderPoint ?? data.safetyStock),
+        totalStock, quStock ? '个' : optionalValue(data.unit), optionalValue(data.reorderPoint ?? data.safetyStock),
         optionalValue(data.maxStock), optionalValue(data.price)]
     );
     if (totalStock > 0) {
@@ -953,8 +1105,7 @@ router.post('/parts', requireAnyWorkshopEditor, asyncHandler(async (req, res) =>
 
 router.post('/parts/import-preview', requireAnyWorkshopEditor, partLedgerUpload, asyncHandler(async (req, res) => {
   if (!req.file) throw new ApiError(400, '请选择要校验的 .xlsx 台账文件');
-  const workshopCode = normalizeWorkshopCode(req.body?.workshopCode, 'raw_grain');
-  assertWorkshopWrite(req.user, workshopCode);
+  const workshopCode = resolvePartLedgerWorkshop(req.user, req.body?.workshopCode);
   const { records, errors: parseErrors } = await parsePartLedger(req.file.buffer);
   const errors = [...parseErrors, ...await validatePartLedgerLocations(records, workshopCode), ...await validateLedgerModels(pool, records, workshopCode)];
   res.json({
@@ -966,8 +1117,7 @@ router.post('/parts/import-preview', requireAnyWorkshopEditor, partLedgerUpload,
 
 router.post('/parts/import-error-report', requireAnyWorkshopEditor, partLedgerUpload, asyncHandler(async (req, res) => {
   if (!req.file) throw new ApiError(400, '请选择要生成错误修正表的 .xlsx 台账文件');
-  const workshopCode = normalizeWorkshopCode(req.body?.workshopCode, 'raw_grain');
-  assertWorkshopWrite(req.user, workshopCode);
+  const workshopCode = resolvePartLedgerWorkshop(req.user, req.body?.workshopCode);
   const { records, errors: parseErrors } = await parsePartLedger(req.file.buffer);
   const errors = [...parseErrors, ...await validatePartLedgerLocations(records, workshopCode), ...await validateLedgerModels(pool, records, workshopCode)];
   if (!errors.length) throw new ApiError(400, '当前台账校验通过，无需生成错误修正表');
@@ -978,8 +1128,7 @@ router.post('/parts/import-error-report', requireAnyWorkshopEditor, partLedgerUp
 
 router.post('/parts/import', requireAnyWorkshopEditor, partLedgerUpload, asyncHandler(async (req, res) => {
   if (!req.file) throw new ApiError(400, '请选择要导入的 .xlsx 台账文件');
-  const workshopCode = normalizeWorkshopCode(req.body?.workshopCode, 'raw_grain');
-  assertWorkshopWrite(req.user, workshopCode);
+  const workshopCode = resolvePartLedgerWorkshop(req.user, req.body?.workshopCode);
   const { records, errors: parseErrors } = await parsePartLedger(req.file.buffer);
   const errors = [...parseErrors, ...await validatePartLedgerLocations(records, workshopCode), ...await validateLedgerModels(pool, records, workshopCode)];
   if (errors.length) throw new ApiError(422, `导入校验失败，共 ${errors.length} 个问题；未写入任何数据`, { errors });
@@ -993,15 +1142,12 @@ router.post('/parts/import', requireAnyWorkshopEditor, partLedgerUpload, asyncHa
   let updated = 0;
   try {
     await connection.beginTransaction();
-    await connection.query(
-      `INSERT INTO warehouses (code, name, workshop_code) VALUES (?, ?, ?)
-       ON DUPLICATE KEY UPDATE name=VALUES(name), workshop_code=VALUES(workshop_code)`,
-      [defaultWarehouse.code, defaultWarehouse.name, workshopCode]
-    );
+    const quLedger = workshopCode === 'qu_making';
+    const importedParts = new Set();
     for (const record of records) {
       const [[existingPart]] = await connection.query(
-        'SELECT id,name,spec,part_type,usage_description,remark FROM parts WHERE code=? LIMIT 1 FOR UPDATE',
-        [record.materialCode]
+        'SELECT id,name,spec,part_type,usage_description,remark FROM parts WHERE code=? AND workshop_code=? LIMIT 1 FOR UPDATE',
+        [record.materialCode, workshopCode]
       );
       let sharedMaster = false;
       if (existingPart && req.user.role !== 'admin') {
@@ -1015,89 +1161,34 @@ router.post('/parts/import', requireAnyWorkshopEditor, partLedgerUpload, asyncHa
         }
       }
       if (!sharedMaster) {
-      await connection.query(
-        `INSERT INTO parts
-         (code, name, spec, unit, safety_stock, max_stock, part_type, usage_description, price, remark, active)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
-         ON DUPLICATE KEY UPDATE name=VALUES(name), spec=COALESCE(VALUES(spec), spec),
-           unit=VALUES(unit), safety_stock=COALESCE(VALUES(safety_stock), safety_stock),
-           max_stock=COALESCE(VALUES(max_stock), max_stock), part_type=COALESCE(VALUES(part_type), part_type),
-           usage_description=COALESCE(VALUES(usage_description), usage_description),
-           price=COALESCE(VALUES(price), price), remark=COALESCE(VALUES(remark), remark), active=1`,
-        [record.materialCode, record.materialDesc, record.spec, record.unit, record.reorderPoint,
-          record.maxStock, record.partType, record.usageDescription, record.price, record.remark]
-      );
-      }
-      const [[part]] = await connection.query('SELECT id FROM parts WHERE code=? LIMIT 1 FOR UPDATE', [record.materialCode]);
-      if (record.modelName) await bindPartModel(connection, req.user, part.id, { name: record.modelName }, workshopCode);
-      const warehouseName = record.warehouseAreaName || defaultWarehouse.name;
-      let warehouseCode = defaultWarehouse.code;
-      if (record.warehouseAreaName) {
-        const [[warehouse]] = await connection.query(
-          'SELECT code FROM warehouses WHERE workshop_code=? AND name=? LIMIT 1',
-          [workshopCode, record.warehouseAreaName]
-        );
-        if (warehouse) warehouseCode = warehouse.code;
-        else {
-          warehouseCode = `${workshopCode.toUpperCase()}_${crypto.createHash('sha1').update(record.warehouseAreaName).digest('hex').slice(0, 10).toUpperCase()}`;
-          await connection.query(
-            `INSERT INTO warehouses (code, name, workshop_code) VALUES (?, ?, ?)
-             ON DUPLICATE KEY UPDATE name=VALUES(name), workshop_code=VALUES(workshop_code)`,
-            [warehouseCode, record.warehouseAreaName, workshopCode]
-          );
-        }
-      }
-      const locationType = record.locationCode ? 'shelf' : 'free_text';
-      const defaultLocationNote = `${warehouseName}（未提供固定库位码）`;
-      const locationNote = record.locationCode ? null : (String(record.locationNote || '').trim() || defaultLocationNote);
-      const [existingRows] = await connection.query(
-        `SELECT id, quantity FROM inventory
-         WHERE part_id=? AND COALESCE(workshop_code, 'raw_grain')=? AND COALESCE(active,1)=1
-           AND NULLIF(location,'') <=> ? AND (warehouse=? OR warehouse=?)
-           AND (? IS NOT NULL OR COALESCE(NULLIF(TRIM(location_note),''),?)=?)
-         ORDER BY id ASC LIMIT 1 FOR UPDATE`,
-        [part.id, workshopCode, record.locationCode, warehouseCode, warehouseName,
-          record.locationCode, defaultLocationNote, locationNote]
-      );
-      if (existingRows.length) {
-        const pending = await findPendingInventoryOrder(connection, [existingRows[0].id]);
-        if (pending) throw new ApiError(409, `物料 ${record.materialCode} 正在盘点中，导入已全部回滚`);
-      }
-      let inventoryId;
-      let beforeQuantity = 0;
-      if (existingRows.length) {
-        inventoryId = existingRows[0].id;
-        beforeQuantity = Number(existingRows[0].quantity) || 0;
         await connection.query(
-          `UPDATE inventory SET warehouse=?, workshop_code=?, location=?, shelf=?, direction=?, layer=?, slot=?,
-             location_type=?, location_note=?, quantity=?, unit_override=?, safety_stock_override=?,
-             max_stock_override=?, price_override=?, active=1 WHERE id=?`,
-          [warehouseCode, workshopCode, record.locationCode, record.shelf, record.position, record.layer,
-            record.location, locationType, locationNote, record.totalStock, record.unit, record.reorderPoint,
-            record.maxStock, record.price, inventoryId]
+          `INSERT INTO parts
+           (code, name, spec, unit, safety_stock, max_stock, part_type, usage_description, price, remark, workshop_code, active)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+           ON DUPLICATE KEY UPDATE name=VALUES(name), spec=COALESCE(VALUES(spec), spec),
+             unit=IF(?,VALUES(unit),unit), safety_stock=COALESCE(VALUES(safety_stock), safety_stock),
+             max_stock=COALESCE(VALUES(max_stock), max_stock), part_type=COALESCE(VALUES(part_type), part_type),
+             usage_description=COALESCE(VALUES(usage_description), usage_description),
+             price=COALESCE(VALUES(price), price), remark=COALESCE(VALUES(remark), remark), active=1`,
+          [record.materialCode, record.materialDesc, record.spec, record.unit, record.reorderPoint,
+            record.maxStock, record.partType, record.usageDescription, record.price, record.remark, workshopCode,
+            quLedger || record.unitProvided !== false]
         );
-        updated += 1;
-      } else {
-        const [inventoryResult] = await connection.query(
-          `INSERT INTO inventory
-           (part_id, warehouse, workshop_code, location, shelf, direction, layer, slot, location_type,
-            location_note, quantity, unit_override, safety_stock_override, max_stock_override, price_override, active)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
-          [part.id, warehouseCode, workshopCode, record.locationCode, record.shelf, record.position,
-            record.layer, record.location, locationType, locationNote, record.totalStock, record.unit,
-            record.reorderPoint, record.maxStock, record.price]
-        );
-        inventoryId = inventoryResult.insertId;
-        inserted += 1;
       }
-      if (beforeQuantity !== record.totalStock) {
+      const [[part]] = await connection.query('SELECT id FROM parts WHERE code=? AND workshop_code=? LIMIT 1 FOR UPDATE', [record.materialCode, workshopCode]);
+      if (importedParts.has(part.id)) throw new ApiError(409, `物料 ${record.materialCode} 在本次台账重复`);
+      importedParts.add(part.id);
+      if (record.modelName) await bindPartModel(connection, req.user, part.id, { name: record.modelName }, workshopCode);
+      const stock = quLedger ? await importQuStock(connection, part.id, record)
+        : await importLocatedStock(connection, part.id, record, workshopCode, defaultWarehouse);
+      if (stock.existing) updated += 1;
+      else inserted += 1;
+      if (stock.before !== stock.quantity) {
         await connection.query(
           `INSERT INTO stock_movements
-           (inventory_id, movement_type, quantity, before_quantity, after_quantity, reason,
-            operator_user_id, operator_name)
+           (inventory_id,movement_type,quantity,before_quantity,after_quantity,reason,operator_user_id,operator_name)
            VALUES (?, 'inventory_adjustment', ?, ?, ?, '备件台账导入', ?, ?)`,
-          [inventoryId, Math.abs(record.totalStock - beforeQuantity), beforeQuantity, record.totalStock,
-            req.user.id, req.user.displayName]
+          [stock.id, Math.abs(stock.quantity - stock.before), stock.before, stock.quantity, req.user.id, req.user.displayName]
         );
       }
     }
@@ -1115,6 +1206,13 @@ router.post('/parts/import', requireAnyWorkshopEditor, partLedgerUpload, asyncHa
   }
 }));
 
+function readStockThresholds(data) {
+  const reorderPoint = data.reorderPoint === '' || data.reorderPoint == null ? null : parseNonNegativeQuantity(data.reorderPoint, '订购点');
+  const maxStock = data.maxStock === '' || data.maxStock == null ? null : parseNonNegativeQuantity(data.maxStock, '最高储备');
+  if (reorderPoint !== null && maxStock !== null && maxStock < reorderPoint) throw new ApiError(400, '最高储备不能低于订购点');
+  return { reorderPoint, maxStock };
+}
+
 router.patch('/parts/:id', requireAnyWorkshopEditor, asyncHandler(async (req, res) => {
   const inventoryId = parseInventoryId(req.params.id);
   const data = req.body || {};
@@ -1122,7 +1220,7 @@ router.patch('/parts/:id', requireAnyWorkshopEditor, asyncHandler(async (req, re
   try {
     await connection.beginTransaction();
     const [rows] = await connection.query(
-      `SELECT i.part_id AS partId, COALESCE(i.workshop_code,'raw_grain') AS workshopCode,
+      `SELECT i.part_id AS partId, i.warehouse, COALESCE(i.workshop_code,'raw_grain') AS workshopCode,
               p.code, p.name, p.spec, p.unit, p.brand, p.part_type AS partType,
               p.usage_description AS usageDescription, p.remark
        FROM inventory i INNER JOIN parts p ON p.id=i.part_id
@@ -1132,8 +1230,22 @@ router.patch('/parts/:id', requireAnyWorkshopEditor, asyncHandler(async (req, re
     if (!rows.length) throw new ApiError(404, '备件库存记录不存在或已停用');
     const current = rows[0];
     assertWorkshopWrite(req.user, current.workshopCode);
-    const pendingOrder = await findPendingInventoryOrder(connection, [inventoryId]);
-    if (pendingOrder) throw new ApiError(409, `该库存正在盘点单${pendingOrder.inventoryNo || pendingOrder.id}中等待审批，暂不能编辑`);
+    const quStock = current.workshopCode === 'qu_making';
+
+    if (quStock && Object.keys(data).length === 2 && Object.hasOwn(data, 'reorderPoint') && Object.hasOwn(data, 'maxStock')) {
+      const { reorderPoint, maxStock } = readStockThresholds(data);
+      await connection.query('UPDATE inventory SET safety_stock_override=?, max_stock_override=? WHERE id=?', [reorderPoint, maxStock, inventoryId]);
+      const [[saved]] = await connection.query(
+        `SELECT ${SAFETY_STOCK_SQL} AS reorderPoint, ${MAX_STOCK_SQL} AS maxStock
+         FROM inventory i INNER JOIN parts p ON p.id=i.part_id WHERE i.id=?`,
+        [inventoryId]
+      );
+      if (saved.reorderPoint != null && saved.maxStock != null && saved.maxStock < saved.reorderPoint) {
+        throw new ApiError(400, '最高储备不能低于订购点');
+      }
+      await connection.commit();
+      return res.json({ success: true, msg: '储备设置已保存', data: saved });
+    }
 
     const code = String(data.materialCode ?? current.code).trim();
     const name = String(data.materialDesc ?? current.name).trim();
@@ -1144,7 +1256,7 @@ router.patch('/parts/:id', requireAnyWorkshopEditor, asyncHandler(async (req, re
       code,
       name,
       spec: optionalValue(data.spec),
-      unit: optionalValue(data.unit) || '个',
+      unit: quStock ? '个' : optionalValue(data.unit) || '个',
       brand: optionalValue(data.brand),
       partType: optionalValue(data.partType),
       usageDescription: optionalValue(data.usageDescription),
@@ -1163,15 +1275,13 @@ router.patch('/parts/:id', requireAnyWorkshopEditor, asyncHandler(async (req, re
       sharedAcrossWorkshops = Number(usage.workshopCount) > 1;
       if (globalChanged && sharedAcrossWorkshops) throw new ApiError(403, '该物料被多个车间共用，物料主信息只能由总管理员修改');
     }
-    const [codeRows] = await connection.query('SELECT id FROM parts WHERE code=? AND id<>? LIMIT 1', [code, current.partId]);
+    const [codeRows] = await connection.query('SELECT id FROM parts WHERE code=? AND workshop_code=? AND id<>? LIMIT 1', [code, current.workshopCode, current.partId]);
     if (codeRows.length) throw new ApiError(409, '该物料编码已被其他备件使用');
 
-    const reorderPoint = data.reorderPoint === '' || data.reorderPoint == null ? null : parseNonNegativeQuantity(data.reorderPoint, '订购点');
-    const maxStock = data.maxStock === '' || data.maxStock == null ? null : parseNonNegativeQuantity(data.maxStock, '最高储备');
+    const { reorderPoint, maxStock } = readStockThresholds(data);
     const price = data.price === '' || data.price == null ? null : parseNonNegativeQuantity(data.price, '不含税单价');
-    if (reorderPoint !== null && maxStock !== null && maxStock < reorderPoint) throw new ApiError(400, '最高储备不能低于订购点');
 
-    const locationType = data.locationType === 'free_text' ? 'free_text' : 'shelf';
+    const locationType = quStock || data.locationType === 'free_text' ? 'free_text' : 'shelf';
     const locationCode = locationType === 'shelf' ? String(data.locationCode || '').trim() : '';
     let shelf = null;
     let position = null;
@@ -1194,7 +1304,7 @@ router.patch('/parts/:id', requireAnyWorkshopEditor, asyncHandler(async (req, re
       );
       if (occupied.length) throw new ApiError(409, `库位${locationCode}已被物料${occupied[0].code}占用`);
     }
-    const warehouse = await resolveWarehouse(connection, { ...data, workshopCode: current.workshopCode });
+    const warehouse = quStock ? { code: current.warehouse } : await resolveWarehouse(connection, { ...data, workshopCode: current.workshopCode });
 
     await connection.query(
       `UPDATE parts SET code=?,name=?,spec=?,unit=?,brand=?,part_type=?,usage_description=?,remark=? WHERE id=?`,
@@ -1245,7 +1355,7 @@ router.post('/parts/:id/stock', requireAnyWorkshopEditor, asyncHandler(async (re
   const connection = await pool.getConnection();
   try {
     await connection.beginTransaction();
-    await assertMovementAssociations(connection, metadata);
+    assertMovementAssociations(metadata);
     const [rows] = await connection.query(
       `SELECT i.quantity, COALESCE(i.workshop_code, 'raw_grain') AS workshop_code
        FROM inventory i
@@ -1256,10 +1366,7 @@ router.post('/parts/:id/stock', requireAnyWorkshopEditor, asyncHandler(async (re
     );
     if (!rows.length) throw new ApiError(404, '备件库存记录不存在或已停用');
     assertWorkshopWrite(req.user, rows[0].workshop_code);
-    const pendingOrder = await findPendingInventoryOrder(connection, [inventoryId]);
-    if (pendingOrder) {
-      throw new ApiError(409, `该库存正在盘点单${pendingOrder.inventoryNo || pendingOrder.id}中等待审批，暂停出入库`);
-    }
+
     const currentStock = Number(rows[0].quantity) || 0;
     const newStock = type === 'in' ? currentStock + quantity : currentStock - quantity;
     if (newStock < 0) throw new ApiError(400, '库存不足');
@@ -1287,15 +1394,15 @@ router.post('/parts/:id/stock', requireAnyWorkshopEditor, asyncHandler(async (re
 }));
 
 router.get('/warehouse-areas', asyncHandler(async (req, res) => {
-  res.json({ success: true, data: await listWarehouseAreas(pool, req.query.workshopCode) });
+  res.json({ success: true, data: await listWarehouseAreas(pool, partsReadScope(req.user, req.query.workshopCode)) });
 }));
 
 router.post('/warehouse-areas', requireAnyWorkshopEditor, asyncHandler(async (req, res) => {
   res.json({ success: true, data: await createWarehouseArea(pool, req.user, req.body) });
 }));
 
-router.get('/filters', asyncHandler(async (req, res) => {
-  const workshopCode = req.query.workshopCode ? normalizeWorkshopCode(req.query.workshopCode) : '';
+async function readInventoryFilters(query) {
+  const workshopCode = query.workshopCode ? normalizeWorkshopCode(query.workshopCode) : '';
   const workshopSql = workshopCode ? " AND COALESCE(i.workshop_code, 'raw_grain') = ?" : '';
   const workshopParams = workshopCode ? [workshopCode] : [];
   const [[rows], [partTypeRows]] = await Promise.all([
@@ -1319,6 +1426,7 @@ router.get('/filters', asyncHandler(async (req, res) => {
   const shelfMap = {};
   const layerMap = {};
   rows.forEach(row => {
+    if (workshopCode === 'qu_making' || row.workshopCode === 'qu_making') return;
     const area = row.warehouseAreaName || row.warehouse || '未指定';
     const shelfDisplay = row.shelf === null ? '未指定' : `${row.shelf}号`;
     const layerDisplay = row.layer === null ? '未指定' : `${row.layer}层`;
@@ -1329,29 +1437,28 @@ router.get('/filters', asyncHandler(async (req, res) => {
     if (!layerMap[area][shelfDisplay]) layerMap[area][shelfDisplay] = [];
     if (!layerMap[area][shelfDisplay].includes(layerDisplay)) layerMap[area][shelfDisplay].push(layerDisplay);
   });
-  res.json({ success: true, data: {
-    areas, shelfMap, layerMap, workshops: WORKSHOPS,
-    partTypes: partTypeRows.map(row => row.partType).filter(Boolean)
-  } });
+  return {
+    areas: areas.sort(compareBusinessNames),
+    shelfMap: Object.fromEntries(Object.entries(shelfMap).map(([area,shelves])=>[area,shelves.sort(compareBusinessNames)])),
+    layerMap: Object.fromEntries(Object.entries(layerMap).map(([area,shelves])=>[area,Object.fromEntries(Object.entries(shelves).map(([shelf,layers])=>[shelf,layers.sort(compareBusinessNames)]))])),
+    workshops: WORKSHOPS,
+    partTypes: partTypeRows.map(row => row.partType).filter(Boolean).sort(compareBusinessNames)
+  };
+}
+
+router.get('/filters', asyncHandler(async (req, res) => {
+  const filters = await readInventoryFilters(partsReadQuery(req));
+  const workshop = partsReadScope(req.user);
+  if (workshop) filters.workshops = filters.workshops.filter(item => item.code === workshop);
+  res.json({ success: true, data: filters });
 }));
 
 router.get('/dashboard', asyncHandler(async (req, res) => {
-  const metrics = await inventoryMetrics(req.query);
-  const where = buildPartWhere(req.query);
-  const assignedWorkshop = req.user?.role === 'admin' ? ''
-    : workshopForRole(req.user?.role) || req.user?.workshopCode || '';
-  const requestedWorkshop = req.query.workshopCode ? normalizeWorkshopCode(req.query.workshopCode) : '';
-  const pendingWorkshop = assignedWorkshop || requestedWorkshop;
-  const canSeePending = req.user?.role === 'admin'
-    || (Boolean(assignedWorkshop) && (!requestedWorkshop || requestedWorkshop === assignedWorkshop));
-  const [[lowRows], [[pendingRow]]] = await Promise.all([
-    pool.query(`${PART_SELECT} ${where.sql} AND ${SAFETY_STOCK_SQL} IS NOT NULL AND i.quantity <= ${SAFETY_STOCK_SQL} ORDER BY i.quantity ASC,i.id ASC LIMIT 3`, where.params),
-    canSeePending
-      ? pool.query(`SELECT COUNT(*) AS pendingApproval FROM inventory_orders WHERE approveStatus = '待审批'${pendingWorkshop ? ' AND workshop_code = ?' : ''}`,
-        pendingWorkshop ? [pendingWorkshop] : [])
-      : Promise.resolve([[{ pendingApproval: 0 }]])
-  ]);
-  res.json({ success:true, data:{ dashboard:{ ...metrics, totalStock: metrics.unitTotals.length === 1 ? metrics.unitTotals[0].total : null, pendingApproval:Number(pendingRow.pendingApproval)||0 }, lowStockParts:(await modelReviews.decoratePartRows(pool, req.user, lowRows)).map(toPart) } });
+  const query = partsReadQuery(req);
+  const metrics = await inventoryMetrics(query);
+  const where = buildPartWhere(query);
+  const [lowRows] = await pool.query(`${PART_SELECT} ${where.sql} AND ${SAFETY_STOCK_SQL} IS NOT NULL AND i.quantity <= ${SAFETY_STOCK_SQL} ORDER BY i.quantity ASC,i.id ASC LIMIT 3`, where.params);
+  res.json({ success:true, data:{ dashboard:{ ...metrics, totalStock: metrics.unitTotals.length === 1 ? metrics.unitTotals[0].total : null }, lowStockParts:(await visiblePartRows(req.user, lowRows)).map(toPart) } });
 }));
 
 const partImageDir = config.parts.uploadDir;
@@ -1510,7 +1617,8 @@ async function assertValidGlb(file) {
 }
 
 router.get('/part-model-library', asyncHandler(async (req, res) => {
-  const workshopCode = normalizeWorkshopCode(req.query.workshopCode, '');
+  const ownWorkshop = partsReadScope(req.user);
+  const workshopCode = partsReadScope(req.user, req.query.workshopCode);
   const search = String(req.query.search || '').trim();
   const where = ['COALESCE(p.active, 1) = 1'];
   const params = [];
@@ -1518,6 +1626,7 @@ router.get('/part-model-library', asyncHandler(async (req, res) => {
     where.push("COALESCE(i.workshop_code, 'raw_grain') = ?");
     params.push(workshopCode);
   }
+  if (ownWorkshop) where.push('i.id IS NOT NULL');
   if (search) {
     where.push('(p.code LIKE ? OR p.name LIKE ? OR p.spec LIKE ? OR c.name LIKE ? OR cm.name LIKE ?)');
     const keyword = `%${search}%`;
@@ -1550,7 +1659,8 @@ router.get('/part-model-library', asyncHandler(async (req, res) => {
     const key = String(row.id);
     const existing = byPart.get(key);
     if (!existing) {
-      byPart.set(key, { ...row, workshopCodes: String(row.assetWorkshopCodes || row.workshopCode || '').split(',').filter(Boolean) });
+      const assetWorkshopCodes = ownWorkshop || row.assetWorkshopCodes;
+      byPart.set(key, { ...row, assetWorkshopCodes, workshopCodes: String(assetWorkshopCodes || row.workshopCode || '').split(',').filter(Boolean) });
       continue;
     }
     if (row.workshopCode && !existing.workshopCodes.includes(row.workshopCode)) existing.workshopCodes.push(row.workshopCode);
@@ -1631,7 +1741,10 @@ function categoryModelPayload(body, requireName = true, fallback = {}) {
 
 router.get('/part-models', asyncHandler(async (req, res) => {
   const search = String(req.query?.search || '').trim();
-  const params = [];
+  const workshop = partsReadScope(req.user);
+  const visiblePart = workshop ? ` AND EXISTS (SELECT 1 FROM inventory i WHERE i.part_id=p.id
+      AND COALESCE(i.active,1)=1 AND COALESCE(i.workshop_code,'raw_grain')=?)` : '';
+  const params = workshop ? [workshop] : [];
   const where = ['pcm.active=1'];
   if (search) {
     where.push('(pcm.name LIKE ? OR pcm.keywords LIKE ? OR pcm.description LIKE ?)');
@@ -1641,7 +1754,7 @@ router.get('/part-models', asyncHandler(async (req, res) => {
     `SELECT pcm.id,pcm.name,pcm.keywords,pcm.description,pcm.model_url AS modelUrl,pcm.image_url AS imageUrl,
             pcm.model_scale AS modelScale,COALESCE(pcm.front_rotation_y,0) AS frontRotationY,
             pcm.workshop_code AS workshopCode,pcm.quality AS quality,pcm.built_in AS builtIn,pcm.created_at AS createdAt,pcm.updated_at AS updatedAt,
-            (SELECT COUNT(*) FROM parts p WHERE p.bound_model_id=pcm.id AND COALESCE(p.active,1)=1) AS associatedParts
+            (SELECT COUNT(*) FROM parts p WHERE p.bound_model_id=pcm.id AND COALESCE(p.active,1)=1${visiblePart}) AS associatedParts
      FROM part_models pcm WHERE ${where.join(' AND ')}
      ORDER BY pcm.id ASC`,
     params
@@ -1752,3 +1865,4 @@ router.post('/parts/batch-images', requireAnyWorkshopEditor, asyncHandler(async 
 }));
 
 module.exports = router;
+module.exports.inquiryInventory = { readPartsPage, readInventoryFilters, inventoryMetrics };

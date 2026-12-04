@@ -1,0 +1,197 @@
+[
+  {
+    "path": "D:\\wx_xiangm\\xiangmu\\server\\src\\raw-duties.js",
+    "action": "recycled",
+    "at": "2026-11-18T13:19:44.9753313+08:00"
+  },
+  {
+    "path": "D:\\wx_xiangm\\xiangmu\\server\\src\\raw-duty-ai-summary.js",
+    "action": "recycled",
+    "at": "2026-11-18T13:19:45.0031565+08:00"
+  },
+  {
+    "path": "D:\\wx_xiangm\\xiangmu\\server\\src\\raw-duty-cadence-summary.js",
+    "action": "recycled",
+    "at": "2026-11-18T13:19:45.0274883+08:00"
+  },
+  {
+    "path": "D:\\wx_xiangm\\xiangmu\\server\\src\\raw-duty-cadence.js",
+    "action": "recycled",
+    "at": "2026-11-18T13:19:45.0502791+08:00"
+  },
+  {
+    "path": "D:\\wx_xiangm\\xiangmu\\server\\src\\raw-duty-export.js",
+    "action": "recycled",
+    "at": "2026-11-18T13:19:45.0730616+08:00"
+  },
+  {
+    "path": "D:\\wx_xiangm\\xiangmu\\server\\src\\raw-duty-progress.js",
+    "action": "recycled",
+    "at": "2026-11-18T13:19:45.0964080+08:00"
+  },
+  {
+    "path": "D:\\wx_xiangm\\xiangmu\\server\\src\\raw-duty-store.js",
+    "action": "recycled",
+    "at": "2026-11-18T13:19:45.1215403+08:00"
+  },
+  {
+    "path": "D:\\wx_xiangm\\xiangmu\\server\\src\\raw-duty-summary-quota.js",
+    "action": "recycled",
+    "at": "2026-11-18T13:19:45.1508853+08:00"
+  },
+  {
+    "path": "D:\\wx_xiangm\\xiangmu\\server\\src\\raw-duty-template.js",
+    "action": "recycled",
+    "at": "2026-11-18T13:19:45.1836603+08:00"
+  },
+  {
+    "path": "D:\\wx_xiangm\\xiangmu\\server\\src\\raw-duty-week-table.js",
+    "action": "recycled",
+    "at": "2026-11-18T13:19:45.2116631+08:00"
+  },
+  {
+    "path": "D:\\wx_xiangm\\xiangmu\\server\\test\\raw-duties.test.js",
+    "action": "recycled",
+    "at": "2026-11-18T13:19:45.2463194+08:00"
+  },
+  {
+    "path": "D:\\wx_xiangm\\xiangmu\\server\\test\\raw-duty-ai-summary.test.js",
+    "action": "recycled",
+    "at": "2026-11-18T13:19:45.2819455+08:00"
+  },
+  {
+    "path": "D:\\wx_xiangm\\xiangmu\\server\\test\\raw-duty-cadence.test.js",
+    "action": "recycled",
+    "at": "2026-11-18T13:19:45.3051161+08:00"
+  },
+  {
+    "path": "D:\\wx_xiangm\\xiangmu\\server\\test\\raw-duty-clients.test.js",
+    "action": "recycled",
+    "at": "2026-11-18T13:19:45.3274362+08:00"
+  },
+  {
+    "path": "D:\\wx_xiangm\\xiangmu\\server\\test\\raw-duty-progress.test.js",
+    "action": "recycled",
+    "at": "2026-11-18T13:19:45.3542885+08:00"
+  },
+  {
+    "path": "D:\\wx_xiangm\\xiangmu\\server\\test\\raw-duty-results.test.js",
+    "action": "recycled",
+    "at": "2026-11-18T13:19:45.4213511+08:00"
+  },
+  {
+    "path": "D:\\wx_xiangm\\xiangmu\\server\\test\\raw-duty-summary-quota.test.js",
+    "action": "recycled",
+    "at": "2026-11-18T13:19:45.4473082+08:00"
+  },
+  {
+    "path": "D:\\wx_xiangm\\xiangmu\\spare-parts-web-release\\src\\utils\\raw-duty-cadence-summary.mjs",
+    "action": "recycled",
+    "at": "2026-11-18T13:19:45.4985053+08:00"
+  },
+  {
+    "path": "D:\\wx_xiangm\\xiangmu\\spare-parts-web-release\\src\\utils\\raw-duty-editable-view.mjs",
+    "action": "recycled",
+    "at": "2026-11-18T13:19:45.5306674+08:00"
+  },
+  {
+    "path": "D:\\wx_xiangm\\xiangmu\\spare-parts-web-release\\src\\utils\\raw-duty-progress.mjs",
+    "action": "recycled",
+    "at": "2026-11-18T13:19:45.5703177+08:00"
+  },
+  {
+    "path": "D:\\wx_xiangm\\xiangmu\\spare-parts-web-release\\src\\utils\\raw-duty-week-table.mjs",
+    "action": "recycled",
+    "at": "2026-11-18T13:19:45.5889315+08:00"
+  },
+  {
+    "path": "D:\\wx_xiangm\\xiangmu\\spare-parts-web-release\\src\\components\\RawDutySummary.vue",
+    "action": "recycled",
+    "at": "2026-11-18T13:19:45.6264358+08:00"
+  },
+  {
+    "path": "D:\\wx_xiangm\\xiangmu\\spare-parts-web-release\\src\\components\\RawDutyWeekTable.vue",
+    "action": "recycled",
+    "at": "2026-11-18T13:19:45.6468691+08:00"
+  },
+  {
+    "path": "D:\\wx_xiangm\\xiangmu\\spare-parts-web-release\\test\\raw-duty-editable-view.test.mjs",
+    "action": "recycled",
+    "at": "2026-11-18T13:19:45.6696544+08:00"
+  },
+  {
+    "path": "D:\\wx_xiangm\\xiangmu\\spare-parts-web-release\\test\\raw-duty-save-interaction.test.mjs",
+    "action": "recycled",
+    "at": "2026-11-18T13:19:45.6890932+08:00"
+  },
+  {
+    "path": "D:\\wx_xiangm\\xiangmu\\server\\src\\routes\\raw-duties.js",
+    "action": "recycled",
+    "at": "2026-11-18T13:19:45.7108649+08:00"
+  },
+  {
+    "path": "D:\\wx_xiangm\\xiangmu\\server\\src\\routes\\work-storage.js",
+    "action": "recycled",
+    "at": "2026-11-18T13:19:45.7317647+08:00"
+  },
+  {
+    "path": "D:\\wx_xiangm\\xiangmu\\server\\src\\work-storage.js",
+    "action": "recycled",
+    "at": "2026-11-18T13:19:45.7517904+08:00"
+  },
+  {
+    "path": "D:\\wx_xiangm\\xiangmu\\server\\sql\\migration_raw_duties_20261015.sql",
+    "action": "recycled",
+    "at": "2026-11-18T13:19:45.7781887+08:00"
+  },
+  {
+    "path": "D:\\wx_xiangm\\xiangmu\\server\\sql\\migration_storage_audit_20261028.sql",
+    "action": "recycled",
+    "at": "2026-11-18T13:19:45.7987799+08:00"
+  },
+  {
+    "path": "D:\\wx_xiangm\\xiangmu\\server\\test\\raw-photo-storage.test.js",
+    "action": "recycled",
+    "at": "2026-11-18T13:19:45.8187010+08:00"
+  },
+  {
+    "path": "D:\\wx_xiangm\\xiangmu\\server\\test\\work-storage.test.js",
+    "action": "recycled",
+    "at": "2026-11-18T13:19:45.8379685+08:00"
+  },
+  {
+    "path": "D:\\wx_xiangm\\xiangmu\\server\\test\\work-storage-batch.test.js",
+    "action": "recycled",
+    "at": "2026-11-18T13:19:45.8591618+08:00"
+  },
+  {
+    "path": "D:\\wx_xiangm\\xiangmu\\server\\test\\fixtures\\raw-duty-preview.cjs",
+    "action": "recycled",
+    "at": "2026-11-18T13:19:45.9599191+08:00"
+  },
+  {
+    "path": "D:\\wx_xiangm\\xiangmu\\server\\test\\fixtures\\work-storage-preview.cjs",
+    "action": "recycled",
+    "at": "2026-11-18T13:19:45.9832998+08:00"
+  },
+  {
+    "path": "D:\\wx_xiangm\\xiangmu\\spare-parts-web-release\\src\\views\\RawDuties.vue",
+    "action": "recycled",
+    "at": "2026-11-18T13:19:46.0099155+08:00"
+  },
+  {
+    "path": "D:\\wx_xiangm\\xiangmu\\spare-parts-web-release\\src\\api\\raw-duties.js",
+    "action": "recycled",
+    "at": "2026-11-18T13:19:46.0347074+08:00"
+  },
+  {
+    "path": "D:\\wx_xiangm\\xiangmu\\spare-parts-web-release\\test\\work-storage-batch-ui.test.mjs",
+    "action": "recycled",
+    "at": "2026-11-18T13:19:46.0560457+08:00"
+  },
+  {
+    "path": "D:\\wx_xiangm\\xiangmu\\miniprogram\\packages\\work",
+    "action": "recycled",
+    "at": "2026-11-18T13:19:46.2677541+08:00"
+  }
+]

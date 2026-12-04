@@ -1,0 +1,27 @@
+<view class="records">
+  <view class="record-scope">{{workshopName}}</view>
+  <view class="error" wx:if="{{error}}" bindtap="retry">{{error}} · 重试</view>
+  <view class="record" wx:for="{{rows}}" wx:key="_id" data-id="{{item._id}}" bindtap="open">
+    <view class="record-head"><text>{{item.inventoryDate}} 盘点</text><text class="status">{{item.approveStatus}}</text></view>
+    <view class="meta">{{item.inventoryUser}} · {{item.inventoryAllList.length}}项</view>
+    <view class="meta">{{item.inventoryNo}}</view>
+  </view>
+  <view class="empty" wx:if="{{!loading&&!error&&!rows.length}}">还没有盘点记录</view>
+  <view class="empty" wx:if="{{loading}}">读取中…</view>
+  <view class="overlay" wx:if="{{detail}}">
+    <view class="detail">
+      <view class="record-head"><text>盘点明细</text><button size="mini" bindtap="close">关闭</button></view>
+      <scroll-view scroll-y class="items">
+        <view class="item" wx:for="{{detail.inventoryAllList}}" wx:key="partId">
+          <view>{{item.partName||item.materialDesc}}</view>
+          <view class="meta">{{item.materialCode}}</view>
+          <view class="meta">账面 {{item.bookDisplay}} · 实盘 {{item.actualDisplay}} {{item.sysStockUnit}}</view>
+          <block wx:if="{{detail.workshopCode === 'qu_making'}}">
+            <view class="meta">差异数 {{item.deltaDisplay}} · 最高储备 {{item.maxDisplay}} · 订购值 {{item.reorderDisplay}}</view>
+            <view class="meta" wx:if="{{item.hasDifference || item.differenceReason}}">差异原因 {{item.differenceReason || '未记录'}}</view>
+          </block>
+        </view>
+      </scroll-view>
+    </view>
+  </view>
+</view>

@@ -1,0 +1,31 @@
+{
+  "status": "passed",
+  "checks": 32,
+  "results": [
+    {
+      "mobile": true,
+      "detail": {
+        "height": 492.25,
+        "width": 374,
+        "scrollWidth": 374,
+        "clientWidth": 374,
+        "headingFont": "18px"
+      },
+      "pdfPages": 25,
+      "savedCountItems": 2
+    },
+    {
+      "mobile": false,
+      "detail": {
+        "height": 542.0625,
+        "width": 1000,
+        "scrollWidth": 1000,
+        "clientWidth": 1000,
+        "headingFont": "19px"
+      },
+      "pdfPages": 25,
+      "savedCountItems": 0
+    }
+  ],
+  "errors": []
+}

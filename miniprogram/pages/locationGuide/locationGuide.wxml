@@ -1,4 +1,4 @@
-<view class="container">
+<view class="container" wx:if="{{allowed}}">
   <view class="section">
     <view class="section-title">货架位置图</view>
     <view class="image-wrap">
@@ -15,6 +15,7 @@
     </view>
   </view>
 </view>
+<view class="container" wx:else>原粮车间库位说明仅在可查看原粮库存时开放。</view>
 
 <view class="preview-modal" wx:if="{{showPreview}}" bindtap="closePreview">
   <view class="preview-header">

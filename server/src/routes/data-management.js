@@ -1,4 +1,5 @@
-const express=require('express'),{asyncHandler}=require('../utils'),{requireStorageAdmin}=require('../work-storage');
+const express=require('express'),{asyncHandler,ApiError}=require('../utils');
+function requireStorageAdmin(req,_res,next){if(req.user?.role!=='admin')return next(new ApiError(403,'仅系统管理员可管理资料'));next()}
 function createRouter({pool=require('../db').pool,library=require('../robot-library').defaultLibrary,config=require('../config'),manager=require('../data-management').createManager({pool,library,config})}={}){
  const router=express.Router();router.use(requireStorageAdmin);router.use((_req,res,next)=>{res.set('Cache-Control','private, no-store');next()});const ok=(res,data)=>res.json({success:true,data});
  router.get('/',asyncHandler(async(_req,res)=>ok(res,await manager.catalog())));

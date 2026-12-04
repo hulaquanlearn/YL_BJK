@@ -1,5 +1,6 @@
 const config = require('../config.js');
 const auth = require('./auth.js');
+const { assignedInventoryWorkshop, canBrowseWorkshops } = require('./inventory-display.js');
 
 function buildQuery(params = {}) {
   const query = Object.keys(params)
@@ -17,9 +18,9 @@ function request(path, options = {}) {
     return Promise.reject(Object.assign(new Error('原粮车间员工仅可查看备件'), {statusCode:403}));
   }
   if (auth.isViewer() && !['GET','HEAD','OPTIONS'].includes(method.toUpperCase())
-    && !['/auth/login','/auth/logout','/auth/change-password','/auth/profile','/ai/chat',
+    && !['/auth/login','/auth/logout','/auth/change-password','/auth/profile','/ai/inquiry',
       ...(auth.canSubmitInventory() ? ['/inventory-orders'] : [])].includes(path.split('?')[0])) {
-    const error=new Error('权限不足：车间人员可提交所属车间盘点单，但不能修改备件或审批');
+    const error=new Error('权限不足：车间人员可提交所属车间盘点单，但不能修改备件');
     error.statusCode=403;
     return Promise.reject(error);
   }
@@ -69,8 +70,16 @@ function request(path, options = {}) {
   });
 }
 
+function readInventory(path, params, fixedWorkshop = false) {
+  if (!auth.isAdmin?.() && (fixedWorkshop || (auth.isViewer() && !canBrowseWorkshops(auth)))) {
+    const workshopCode = assignedInventoryWorkshop(auth);
+    if (!workshopCode) return Promise.reject(Object.assign(new Error('请联系管理员分配所属车间'), { statusCode: 403 }));
+    params = { ...params, workshopCode };
+  }
+  return request(path + buildQuery(params));
+}
+
 module.exports = {
-  health: () => request('/health', { public: true }),
   login: data => request('/auth/login', { method: 'POST', data, public: true }),
   getMe: () => request('/auth/me'),
   logout: () => request('/auth/logout', { method: 'POST' }),
@@ -79,24 +88,18 @@ module.exports = {
   createUser: data => request('/users', { method: 'POST', data }),
   updateUser: (id, data) => request(`/users/${encodeURIComponent(id)}`, { method: 'PATCH', data }),
   resetUserPassword: (id, password) => request(`/users/${encodeURIComponent(id)}/reset-password`, { method: 'POST', data: { password } }),
-  getDashboard: () => request('/dashboard'),
-  getStats: () => request('/stats'),
-  getFilters: params => request(`/filters${buildQuery(params)}`),
-  getParts: params => request(`/parts${buildQuery(params)}`),
-  getPart: id => request(`/parts/${encodeURIComponent(id)}`),
+  getDashboard: params => readInventory('/dashboard', params),
+  getStats: params => readInventory('/stats', params),
+  getFilters: params => readInventory('/filters', params),
+  getParts: params => readInventory('/parts', params),
+  getPart: id => readInventory(`/parts/${encodeURIComponent(id)}`),
   addPart: data => request('/parts', { method: 'POST', data }),
-  getPartModels: () => request('/part-models'),
-  bindPartModel: (partId, modelId) => request('/parts/batch-model', { method: 'POST', data: { partIds: [partId], modelId } }),
-  deletePart: id => request(`/parts/${encodeURIComponent(id)}`, { method: 'DELETE' }),
-  updateStock: (id, data) => request(`/parts/${encodeURIComponent(id)}/stock`, { method: 'POST', data }),
-  getInventoryOrders: params => request(`/inventory-orders${buildQuery(params)}`),
-  getInventoryOrder: id => request(`/inventory-orders/${encodeURIComponent(id)}`),
+  getInventoryOrders: params => readInventory('/inventory-orders', params, true),
+  getInventoryOrder: id => readInventory(`/inventory-orders/${encodeURIComponent(id)}`, undefined, true),
   createInventoryOrder: data => request('/inventory-orders', { method: 'POST', data }),
-  approveInventoryOrder: (id, data) => request(`/inventory-orders/${encodeURIComponent(id)}/approve`, { method: 'POST', data }),
-  aiChannels: () => request('/ai/channels?feature=knowledge'),
-  chat: messages => request('/ai/chat', {
+  inquire: data => request('/ai/inquiry', {
     method: 'POST',
-    data: { messages },
+    data,
     timeout: config.aiRequestTimeout
   })
 };

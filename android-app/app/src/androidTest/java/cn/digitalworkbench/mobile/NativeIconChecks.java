@@ -8,7 +8,7 @@ import android.graphics.drawable.Drawable;
 final class NativeIconChecks {
     static int run(Instrumentation test) {
         int checks=0;
-        for(String name:new String[]{"grid","bell","person","star","arrow","logout","refresh","book","inventory","movement","cart","layers","check","duties","fire","agv"}) {
+        for(String name:new String[]{"grid","person","star","arrow","logout","refresh","robot","book","inquiry","inventory","movement","cart","layers","check","fire","agv","camera","maintenance","password","inspection"}) {
             Drawable icon=test.getTargetContext().getDrawable(NativeIcons.resource(name));
             Bitmap bitmap=Bitmap.createBitmap(96,96,Bitmap.Config.ARGB_8888);
             icon.setBounds(0,0,96,96);icon.draw(new Canvas(bitmap));int visible=0;

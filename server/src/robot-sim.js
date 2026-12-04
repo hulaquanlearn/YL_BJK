@@ -87,7 +87,6 @@ const num=value=>{
   if(value&&value.kind==='array')return value.items.length;
   return NaN;
 };
-const bool=value=>typeof value==='boolean'?value:num(value)!==0;
 const boolValue=value=>typeof value==='boolean'?value:num(value)!==0;
 
 function arrayToPoseValue(value,type){
@@ -806,7 +805,6 @@ function evalCall(node,env){
   throw new Blocked('unsupported-function','未实现的函数 '+node.name);
 }
 function posOf(value){return value&&Array.isArray(value.pos)?value.pos:[0,0,0]}
-function frameArgValueLegacy(){return null}
 function bindRoutine(routine,args,named,env,argNodes=[],namedNodes=[]){
   const locals={},varBindings=[],optionalArguments={};let position=0;
   for(const parameter of routine.parameters){
@@ -1319,7 +1317,7 @@ function executeCall(node,env,frame,state){
 
 // Substitutions for protected BaseMod are visible events, not silent skips.
 function executeCellExternal(node,env,frame,state){
- const key=node.name.toLowerCase();const g=state.globals;
+ const key=node.name.toLowerCase();
  if(key==='duqu_zaomian_gaodu'){
   if(!state.signals.do178_duqu_zaomian_gaodu){state.signals.do178_duqu_zaomian_gaodu=1;updateCell(state,env.events)}
   if(!state.signals.di177_zaomian_celiang_ok){state.stop={type:'wait',kind:'sensor',line:node.line,autoSeconds:Math.max(.01,(state.cell.sensors?.height?.readyAt||0)-(state.virtualTime||0)),message:'等待 DS77pro 模拟测高'};return 'stop'}

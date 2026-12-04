@@ -1,0 +1,16 @@
+{
+  "at": "2026-11-18T01:30:35.618Z",
+  "id": "agv-confirmed-description-20261118",
+  "status": "deployed-and-verified",
+  "checks": 14229,
+  "webFiles": 1066,
+  "changedWebFiles": 32,
+  "removedObsoleteWebFiles": 31,
+  "apiFiles": 0,
+  "protectedFiles": 2335,
+  "protectedPreserved": true,
+  "androidUnchanged": true,
+  "webAndApiProcessesPreserved": true,
+  "restarted": [],
+  "rollback": "/opt/spare-parts/rollback/agv-confirmed-description-20261118"
+}

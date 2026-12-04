@@ -1,0 +1,17 @@
+CREATE TABLE IF NOT EXISTS qu_maintenance_references (
+ record_id BIGINT UNSIGNED NOT NULL,
+ kind VARCHAR(12) CHARACTER SET ascii NOT NULL,
+ snapshot JSON NOT NULL,
+ PRIMARY KEY(record_id,kind)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE IF NOT EXISTS qu_maintenance_corrections (
+ record_id BIGINT UNSIGNED NOT NULL,
+ revision INT UNSIGNED NOT NULL,
+ actor_id BIGINT UNSIGNED NOT NULL,
+ actor_name VARCHAR(80) NOT NULL,
+ note TEXT NOT NULL,
+ changes JSON NOT NULL,
+ corrected_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ PRIMARY KEY(record_id,revision)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;

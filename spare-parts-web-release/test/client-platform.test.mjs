@@ -10,6 +10,6 @@ test('browser, Android shell and embedded mini-program requests have separate cl
  assert.equal(clientPlatform('Mozilla/5.0 Android; wv DigitalWorkbenchAndroid/1.9.10-android.4',false),'android')
  assert.equal(clientPlatform('Mozilla/5.0 MicroMessenger miniProgram',false),'miniprogram')
  assert.equal(clientPlatform('Mozilla/5.0 MicroMessenger',true),'miniprogram')
- for(const file of ['index.js','raw-duties.js'])assert.match(fs.readFileSync(new URL('../src/api/'+file,import.meta.url),'utf8'),/'X-Client-Platform':clientPlatform\(\)/)
+ for(const file of ['index.js'])assert.match(fs.readFileSync(new URL('../src/api/'+file,import.meta.url),'utf8'),/'X-Client-Platform':clientPlatform\(\)/)
  assert.match(fs.readFileSync(new URL('../../android-app/app/src/main/java/cn/digitalworkbench/mobile/MainActivity.java',import.meta.url),'utf8'),/setUserAgentString\(settings.getUserAgentString\(\) \+ " DigitalWorkbenchAndroid\/" \+ AppUpdater.version\(this\)\)/)
 })

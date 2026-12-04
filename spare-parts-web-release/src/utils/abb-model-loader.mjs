@@ -1,3 +1,4 @@
+import {TextureLoader} from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
 import {getToken} from '../auth.js'
@@ -18,7 +19,24 @@ export async function preloadAbbModel(url,{signal}={}){
 export async function loadAbbModel(url,{signal,onProgress}={}){
  const target=await modelTarget(url)
  const bytes=await cache.read(target,{signal,onProgress});if(signal?.aborted)throw new DOMException('加载取消','AbortError')
- onProgress?.({phase:'prepare'});const result=await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(bytes,'');return result.scene
+ onProgress?.({phase:'prepare'})
+ const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
+ // Embedded CAD images use blob URLs. Load them through img-src rather than the
+ // default bitmap loader, whose fetch is blocked by the production connect-src.
+ loader.register(parser=>{
+  const images=new TextureLoader(loader.manager)
+  return {
+   name:'ABB_embedded_images',
+   loadTexture(index){
+    const sourceIndex=parser.json.textures[index].source
+    const source=parser.json.images?.[sourceIndex]
+    if(source?.bufferView===undefined)return null
+    return parser.loadTextureImage(index,sourceIndex,images)
+   }
+  }
+ })
+ const result=await loader.parseAsync(bytes,'')
+ return result.scene
 }
 export function modelLoadingText(progress,label){
  if(progress?.phase==='prepare'||progress?.phase==='cached')return '正在装配'+label+'…'

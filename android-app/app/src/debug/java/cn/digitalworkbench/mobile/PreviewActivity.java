@@ -27,7 +27,7 @@ public class PreviewActivity extends Activity {
             workspace[0]=new NativeHome(this,snapshot,new NativeHome.Actions(){
                 public void navigate(String p,String t){new AlertDialog.Builder(PreviewActivity.this).setTitle(t).setMessage("演示入口："+p).setPositiveButton("确定",null).show();}
                 public void logout(){navigate("退出登录","账号");}
-                public void tab(int index){nav.removeAllViews();nav.addView(NativeHome.navigation(PreviewActivity.this,snapshot,index,target->workspace[0].select(target)));}
+                public void tab(int index){nav.removeAllViews();nav.addView(NativeHome.navigation(PreviewActivity.this,index,target->workspace[0].select(target)));}
             });
             root.addView(workspace[0],new LinearLayout.LayoutParams(-1,0,1));root.addView(nav,new LinearLayout.LayoutParams(-1,-2));
         } catch (JSONException e) { throw new IllegalStateException(e); }

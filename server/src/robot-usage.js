@@ -1,9 +1,18 @@
 const fs=require('node:fs/promises'),path=require('node:path'),crypto=require('node:crypto');
 const {ApiError}=require('./utils');
-const {workshopForRole}=require('./workshop-scope');
+const {WORKSHOPS,workshopForRole}=require('./workshop-scope');
 const LIMIT=3,active=new Set();
 const BATCH_QUESTION='结合完整程序与信号配置，只解释本批次行范围：关键变量、例程目的、调用、等待、I/O与异常路径。本范围内每个例程至少给出一条目的与条件说明；最多80条简洁中文注释，区分源码事实、名称推测、现场待确认，不根据点位名称或轴配置断言工具朝向。';
-const canAnalyze=user=>user?.role==='admin'||Boolean(workshopForRole(user?.role));
+const readableWorkshops=new Set(['qu_making','brewing']);
+const workshopCodes=new Set(WORKSHOPS.map(workshop=>workshop.code));
+function canReadRobotProgram(user){
+ if(user?.role==='admin')return true;
+ const workshop=user?.role==='viewer'
+  ? [user.staffWorkshopCode,user.workshopCode].find(code=>workshopCodes.has(code))
+  : workshopForRole(user?.role);
+ return readableWorkshops.has(workshop);
+}
+const canAnalyze=user=>canReadRobotProgram(user)&&user.role!=='viewer';
 function windowAt(now){const time=new Date(now);if(!Number.isFinite(time.getTime()))throw Error('Invalid quota clock');const date=new Date(time.getTime()+8*3600000).toISOString().slice(0,10);return {date,resetAt:new Date(Date.parse(date+'T00:00:00+08:00')+86400000).toISOString()}}
 const targetKey=t=>`${t.fileId}:${t.startLine}-${t.endLine}`;
 function annotationPlan(saved,{scope='full',fileId}={}){
@@ -61,4 +70,4 @@ function createUsage(libraryRoot,{now=()=>new Date()}={}){
  }
  return {usage,startAnnotations,execute};
 }
-module.exports={LIMIT,BATCH_QUESTION,canAnalyze,windowAt,targetKey,annotationPlan,createUsage};
+module.exports={LIMIT,BATCH_QUESTION,canReadRobotProgram,canAnalyze,windowAt,targetKey,annotationPlan,createUsage};

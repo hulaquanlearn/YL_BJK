@@ -1,0 +1,311 @@
+{
+  "status": "passed",
+  "synthetic": true,
+  "count": 76,
+  "checks": [
+    {
+      "scenario": "app-qu",
+      "name": "portal shows warehouse model according to assigned workshop"
+    },
+    {
+      "scenario": "app-qu",
+      "name": "missing fields and placeholder warehouse omitted"
+    },
+    {
+      "scenario": "app-qu",
+      "name": "warehouse and type filters omitted"
+    },
+    {
+      "scenario": "app-qu",
+      "name": "stock entry follows role"
+    },
+    {
+      "scenario": "app-qu",
+      "name": "detail displays reorder point and max stock"
+    },
+    {
+      "scenario": "app-qu",
+      "name": "detail preserves actual remark"
+    },
+    {
+      "scenario": "app-qu",
+      "name": "detail omits unsupported and empty sections"
+    },
+    {
+      "scenario": "app-qu",
+      "name": "real text location appears without internal warehouse"
+    },
+    {
+      "scenario": "app-qu",
+      "name": "bound model action opens visuals"
+    },
+    {
+      "scenario": "app-qu",
+      "name": "replenishment hides fake location and zero estimate"
+    },
+    {
+      "scenario": "app-qu",
+      "name": "replenishment opens exact record"
+    },
+    {
+      "scenario": "app-qu",
+      "name": "stock ledger suppresses missing specification and internal warehouse"
+    },
+    {
+      "scenario": "app-qu",
+      "name": "no horizontal overflow"
+    },
+    {
+      "scenario": "app-qu",
+      "name": "no uncaught browser errors"
+    },
+    {
+      "scenario": "desktop-qu",
+      "name": "portal shows warehouse model according to assigned workshop"
+    },
+    {
+      "scenario": "desktop-qu",
+      "name": "missing fields and placeholder warehouse omitted"
+    },
+    {
+      "scenario": "desktop-qu",
+      "name": "warehouse and type filters omitted"
+    },
+    {
+      "scenario": "desktop-qu",
+      "name": "stock entry follows role"
+    },
+    {
+      "scenario": "desktop-qu",
+      "name": "detail displays reorder point and max stock"
+    },
+    {
+      "scenario": "desktop-qu",
+      "name": "detail preserves actual remark"
+    },
+    {
+      "scenario": "desktop-qu",
+      "name": "detail omits unsupported and empty sections"
+    },
+    {
+      "scenario": "desktop-qu",
+      "name": "real text location appears without internal warehouse"
+    },
+    {
+      "scenario": "desktop-qu",
+      "name": "replenishment hides fake location and zero estimate"
+    },
+    {
+      "scenario": "desktop-qu",
+      "name": "replenishment opens exact record"
+    },
+    {
+      "scenario": "desktop-qu",
+      "name": "statistics use workshop totals and suppress empty warehouse dimensions"
+    },
+    {
+      "scenario": "desktop-qu",
+      "name": "statistics opens exact record"
+    },
+    {
+      "scenario": "desktop-qu",
+      "name": "stock ledger suppresses missing specification and internal warehouse"
+    },
+    {
+      "scenario": "desktop-qu",
+      "name": "data quality uses workshop-specific location label"
+    },
+    {
+      "scenario": "desktop-qu",
+      "name": "quality edit provides text position only"
+    },
+    {
+      "scenario": "desktop-qu",
+      "name": "no horizontal overflow"
+    },
+    {
+      "scenario": "desktop-qu",
+      "name": "no uncaught browser errors"
+    },
+    {
+      "scenario": "app-admin",
+      "name": "portal shows warehouse model according to assigned workshop"
+    },
+    {
+      "scenario": "app-admin",
+      "name": "missing fields and placeholder warehouse omitted"
+    },
+    {
+      "scenario": "app-admin",
+      "name": "warehouse and type filters omitted"
+    },
+    {
+      "scenario": "app-admin",
+      "name": "stock entry follows role"
+    },
+    {
+      "scenario": "app-admin",
+      "name": "detail displays reorder point and max stock"
+    },
+    {
+      "scenario": "app-admin",
+      "name": "detail preserves actual remark"
+    },
+    {
+      "scenario": "app-admin",
+      "name": "detail omits unsupported and empty sections"
+    },
+    {
+      "scenario": "app-admin",
+      "name": "in-page switch restores raw grain 3D and warehouse"
+    },
+    {
+      "scenario": "app-admin",
+      "name": "real text location appears without internal warehouse"
+    },
+    {
+      "scenario": "app-admin",
+      "name": "bound model action opens visuals"
+    },
+    {
+      "scenario": "app-admin",
+      "name": "replenishment hides fake location and zero estimate"
+    },
+    {
+      "scenario": "app-admin",
+      "name": "replenishment opens exact record"
+    },
+    {
+      "scenario": "app-admin",
+      "name": "stock ledger suppresses missing specification and internal warehouse"
+    },
+    {
+      "scenario": "app-admin",
+      "name": "no horizontal overflow"
+    },
+    {
+      "scenario": "app-admin",
+      "name": "no uncaught browser errors"
+    },
+    {
+      "scenario": "desktop-admin",
+      "name": "portal shows warehouse model according to assigned workshop"
+    },
+    {
+      "scenario": "desktop-admin",
+      "name": "missing fields and placeholder warehouse omitted"
+    },
+    {
+      "scenario": "desktop-admin",
+      "name": "warehouse and type filters omitted"
+    },
+    {
+      "scenario": "desktop-admin",
+      "name": "stock entry follows role"
+    },
+    {
+      "scenario": "desktop-admin",
+      "name": "detail displays reorder point and max stock"
+    },
+    {
+      "scenario": "desktop-admin",
+      "name": "detail preserves actual remark"
+    },
+    {
+      "scenario": "desktop-admin",
+      "name": "detail omits unsupported and empty sections"
+    },
+    {
+      "scenario": "desktop-admin",
+      "name": "in-page switch restores raw grain 3D and warehouse"
+    },
+    {
+      "scenario": "desktop-admin",
+      "name": "real text location appears without internal warehouse"
+    },
+    {
+      "scenario": "desktop-admin",
+      "name": "replenishment hides fake location and zero estimate"
+    },
+    {
+      "scenario": "desktop-admin",
+      "name": "replenishment opens exact record"
+    },
+    {
+      "scenario": "desktop-admin",
+      "name": "statistics use workshop totals and suppress empty warehouse dimensions"
+    },
+    {
+      "scenario": "desktop-admin",
+      "name": "statistics opens exact record"
+    },
+    {
+      "scenario": "desktop-admin",
+      "name": "stock ledger suppresses missing specification and internal warehouse"
+    },
+    {
+      "scenario": "desktop-admin",
+      "name": "data quality uses workshop-specific location label"
+    },
+    {
+      "scenario": "desktop-admin",
+      "name": "quality edit provides text position only"
+    },
+    {
+      "scenario": "desktop-admin",
+      "name": "no horizontal overflow"
+    },
+    {
+      "scenario": "desktop-admin",
+      "name": "no uncaught browser errors"
+    },
+    {
+      "scenario": "app-viewer-qu",
+      "name": "portal shows warehouse model according to assigned workshop"
+    },
+    {
+      "scenario": "app-viewer-qu",
+      "name": "missing fields and placeholder warehouse omitted"
+    },
+    {
+      "scenario": "app-viewer-qu",
+      "name": "warehouse and type filters omitted"
+    },
+    {
+      "scenario": "app-viewer-qu",
+      "name": "stock entry follows role"
+    },
+    {
+      "scenario": "app-viewer-qu",
+      "name": "detail displays reorder point and max stock"
+    },
+    {
+      "scenario": "app-viewer-qu",
+      "name": "detail preserves actual remark"
+    },
+    {
+      "scenario": "app-viewer-qu",
+      "name": "detail omits unsupported and empty sections"
+    },
+    {
+      "scenario": "app-viewer-qu",
+      "name": "replenishment hides fake location and zero estimate"
+    },
+    {
+      "scenario": "app-viewer-qu",
+      "name": "replenishment opens exact record"
+    },
+    {
+      "scenario": "app-viewer-qu",
+      "name": "stock ledger suppresses missing specification and internal warehouse"
+    },
+    {
+      "scenario": "app-viewer-qu",
+      "name": "no horizontal overflow"
+    },
+    {
+      "scenario": "app-viewer-qu",
+      "name": "no uncaught browser errors"
+    }
+  ]
+}

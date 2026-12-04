@@ -13,7 +13,7 @@ test('fire assignments open only the fire function and their work centre, indepe
   assert.equal(preferredWorkPath(assigned),'/fire-inspection')
   const work=mobileModules(assigned).find(group=>group.id==='work')
   assert.equal(work.path,'/fire-inspection')
-  assert.deepEqual(work.links.filter(link=>!link.disabled).map(link=>link.path),['/fire-inspection'])
+  assert.deepEqual(work.links.filter(link=>!link.disabled).map(link=>link.path),['/fire-inspection','/maintenance-records'])
   assert.equal(work.links.find(link=>link.path==='/control-passwords')?.disabled,true)
   assert.equal(isMobileNavigationAllowed(assigned,'/control-passwords'),false)
   assert.equal(isMobileNavigationAllowed(assigned,'/fire-inspection?point=43'),true)

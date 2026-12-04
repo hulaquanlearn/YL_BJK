@@ -9,7 +9,7 @@ export const pendantKeys=[
  {id:'preset-3',label:'可编程键 3',x:112,y:65,r:22,text:'可编程键 3；本次备份未提供已核验的按键动作。'},
  {id:'mechanical-unit',label:'选择机械单元',x:27,y:137,r:21,text:'循环选择可微动控制的机械单元。当前模型只有 ROB_1，不切换到其他页面。'},
  {id:'axis-group',label:'切换轴 1–3 / 4–6',x:27,y:235.5,r:23,text:'切换关节 1–3 / 4–6，摇杆三个方向对应当前轴组。'},
- {id:'motion-mode',label:'切换运动模式',x:27,y:186.5,r:23,text:'在直线与重定向之间切换；轴组键可切回关节模式。'},
+ {id:'motion-mode',label:'切换运动模式',x:27,y:186.5,r:23,text:'离线面板在关节、直线和重定位之间切换；轴组键可直接切回关节模式。'},
  {id:'increment',label:'切换增量',x:27,y:284,r:21,text:'切换微动控制的增量设置；可选小、中、大或连续。'},
  {id:'backward',label:'后退一步',x:29.5,y:350,r:21,text:'实机为按指令步退。本网页尚未实现RAPID指令步退，点击会明确提示，不能用姿态历史代替。'},
  {id:'stop',label:'停止键',x:68,y:379.5,r:21,text:'停止程序执行，保留当前位置与程序指针。'},
@@ -17,6 +17,16 @@ export const pendantKeys=[
  {id:'start',label:'启动键',x:73,y:329,r:21,text:'开始或继续程序执行；手动模式还需满足使能条件。'}
 ]
 export function pendantKeyAt(u,v){return pendantKeys.find(k=>Math.hypot((u-k.x/150)*150,((1-v)-k.y/419)*419)<=k.r)?.id||''}
+// Screen input uses right, up and clockwise. The channel order follows
+// 3HAC050941. These signs are fixed for the displayed offline control layout.
+export function pendantJogComponents([horizontal,vertical,clockwise],mode,group=0){
+ if(mode==='joint')return group===0?[horizontal,-vertical,clockwise]:[-horizontal,-vertical,-clockwise]
+ return [-vertical,horizontal,-clockwise]
+}
+export function pendantJogLegend(mode,group=0){
+ if(mode==='joint')return group===0?'→ J1+　↓ J2+　↻ J3+':'← J4+　↓ J5+　↺ J6+'
+ return mode==='linear'?'↓ X+　→ Y+　↺ Z+':'↓ Rx+　→ Ry+　↺ Rz+'
+}
 export function pendantSurfacePoint(mesh,u,v){
  const g=mesh?.geometry;if(!g)return null
  const uv=g.attributes.uv,p=g.attributes.position,normal=g.attributes.normal,index=g.index
@@ -35,5 +45,5 @@ export function pendantSurfacePoint(mesh,u,v){
 }
 export function screenAreas(choices=[]){
  const columns=choices.length>4?2:1,rows=Math.ceil(choices.length/columns),height=Math.min(58,255/Math.max(1,rows))
- return choices.map((choice,i)=>{if(choice.rect){const [left,top,right,bottom]=choice.rect;return {id:choice.id,label:choice.label,left,top,right,bottom}}const x=22+(i%columns)*302,y=165+Math.floor(i/columns)*height;return {id:typeof choice==='string'?choice:choice.id,label:typeof choice==='string'?choice:choice.label,left:x,right:x+(columns===1?601:291),top:y,bottom:y+height-7}})
+ return choices.map((choice,i)=>{if(choice.rect){const {rect,...item}=choice,[left,top,right,bottom]=rect;return {...item,left,top,right,bottom}}const x=22+(i%columns)*302,y=165+Math.floor(i/columns)*height;return {id:typeof choice==='string'?choice:choice.id,label:typeof choice==='string'?choice:choice.label,left:x,right:x+(columns===1?601:291),top:y,bottom:y+height-7}})
 }

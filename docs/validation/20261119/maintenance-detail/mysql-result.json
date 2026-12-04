@@ -1,0 +1,7 @@
+{
+  "status": "passed",
+  "checks": 8,
+  "realMySQL": true,
+  "temporaryTablesOnly": true,
+  "productionBusinessRowsWritten": 0
+}

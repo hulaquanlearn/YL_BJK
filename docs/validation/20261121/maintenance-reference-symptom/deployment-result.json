@@ -1,0 +1,13 @@
+{
+  "id": "maintenance-reference-symptom-20261121",
+  "status": "deployed-and-verified",
+  "at": "2026-11-21T09:14:23.151Z",
+  "checks": 9409,
+  "webFiles": 1075,
+  "changedWebFiles": 38,
+  "removedObsoleteWebFiles": 35,
+  "apiFiles": 0,
+  "protectedFiles": 2386,
+  "indexSha256": "a9b6da68b86d7070d9ede0d3f96fdea8958a5dffbf42e3c736da124130e6e564",
+  "rollback": "/opt/spare-parts/rollback/maintenance-reference-symptom-20261121"
+}

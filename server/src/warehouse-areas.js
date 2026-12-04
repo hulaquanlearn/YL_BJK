@@ -1,5 +1,6 @@
 const crypto = require('crypto');
 const { ApiError } = require('./utils');
+const { compareBusinessNames } = require('./business-order');
 const { normalizeWorkshopCode, assertWorkshopWrite } = require('./workshop-scope');
 
 function areaScope(value) {
@@ -30,7 +31,7 @@ async function listWarehouseAreas(db, value) {
     ORDER BY name, code`, [workshopCode, workshopCode]);
   const unique = new Map();
   for (const row of rows) if (!unique.has(row.name)) unique.set(row.name, { ...row, workshopCode });
-  return [...unique.values()];
+  return [...unique.values()].sort((a,b)=>compareBusinessNames(a.name,b.name)||compareBusinessNames(a.code,b.code));
 }
 
 module.exports = { createWarehouseArea, listWarehouseAreas };

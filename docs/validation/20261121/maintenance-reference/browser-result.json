@@ -1,0 +1,25 @@
+{
+  "synthetic": true,
+  "results": [
+    {
+      "width": 320,
+      "readOnly": false,
+      "checks": 19
+    },
+    {
+      "width": 390,
+      "readOnly": false,
+      "checks": 19
+    },
+    {
+      "width": 1440,
+      "readOnly": false,
+      "checks": 12
+    },
+    {
+      "width": 390,
+      "readOnly": true,
+      "checks": 3
+    }
+  ]
+}

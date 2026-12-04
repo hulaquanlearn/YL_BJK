@@ -1,0 +1,46 @@
+{
+  "at": "2026-11-15T23:12:13.7980216+08:00",
+  "deployment": "knowledge-attribution-20261115-r2",
+  "method": "Windows Recycle Bin",
+  "preview": {
+    "released": true,
+    "action": "not-running",
+    "port": 8534
+  },
+  "recycled": [
+    {
+      "path": "D:\\wx_xiangm\\xiangmu\\.local\\knowledge-attribution-20261115\\build-temp",
+      "bytes": 2190336,
+      "action": "moved-to-system-recycle-bin"
+    },
+    {
+      "path": "D:\\wx_xiangm\\xiangmu\\.local\\knowledge-attribution-20261115\\build-dist-final",
+      "bytes": 215947955,
+      "action": "moved-to-system-recycle-bin"
+    },
+    {
+      "path": "D:\\wx_xiangm\\xiangmu\\.local\\knowledge-attribution-20261115\\production-assets",
+      "bytes": 8612860,
+      "action": "moved-to-system-recycle-bin"
+    },
+    {
+      "path": "D:\\wx_xiangm\\xiangmu\\.local\\knowledge-attribution-20261115\\payload",
+      "bytes": 3608265,
+      "action": "moved-to-system-recycle-bin"
+    },
+    {
+      "path": "D:\\wx_xiangm\\xiangmu\\.local\\knowledge-attribution-20261115\\payload.tar.gz",
+      "bytes": 1063776,
+      "action": "moved-to-system-recycle-bin"
+    }
+  ],
+  "notPresent": [],
+  "failed": [],
+  "bytes": 231423192,
+  "preserved": [
+    "D:\\wx_xiangm\\xiangmu\\.local\\knowledge-attribution-20261115\\web-dist-isolated",
+    "production-assets.tar.gz, baseline, logs, scripts, source and regression tests",
+    "server previous web/API rollback, config, uploads, business data"
+  ],
+  "status": "passed"
+}

@@ -1,12 +1,12 @@
 <template>
   <div class="inventory-page">
     <section class="phone-inventory-filters">
-      <div class="phone-inventory-search"><el-input v-model="query.searchKeyword" clearable placeholder="编码、名称、规格或库位" aria-label="搜索库存备件" @keyup.enter="search" @clear="search"><template #prefix><el-icon><Search /></el-icon></template></el-input><el-button type="primary" :loading="loading" @click="search">查询</el-button></div>
-      <details><summary><el-icon><Filter /></el-icon><span class="inventory-scope-label">筛选与排序 · {{query.workshopCode ? workshopName(query.workshopCode) : '全部车间'}}</span><el-icon><ArrowDown /></el-icon></summary><div class="phone-inventory-filter-grid">
-        <el-select v-model="query.workshopCode" clearable placeholder="全部车间" aria-label="查询车间范围" @change="workshopChanged"><el-option label="全部车间" value=""/><el-option v-for="item in workshops" :key="item.code" :label="item.name" :value="item.code"/></el-select>
-        <el-select v-model="query.warehouseAreaName" clearable filterable placeholder="全部货区" aria-label="筛选货区" @change="search"><el-option v-for="area in areas" :key="area" :label="area" :value="area"/></el-select>
+      <div class="phone-inventory-search"><el-input v-model="query.searchKeyword" clearable :placeholder="queryUsesArea ? '编码、名称、规格或库位' : '编码、名称或存放位置'" aria-label="搜索库存备件" @keyup.enter="search" @clear="search"><template #prefix><el-icon><Search /></el-icon></template></el-input><el-button type="primary" :loading="loading" @click="search">查询</el-button></div>
+      <details><summary><el-icon><Filter /></el-icon><span class="inventory-scope-label">筛选与排序 · {{workshopName(query.workshopCode)}}</span><el-icon><ArrowDown /></el-icon></summary><div class="phone-inventory-filter-grid">
+        <el-select v-model="query.workshopCode" v-if="canSwitchStockWorkshop" placeholder="选择车间" aria-label="查询车间范围" @change="workshopChanged"><el-option v-for="item in workshops" :key="item.code" :label="item.name" :value="item.code"/></el-select>
+        <el-select v-if="queryUsesArea" v-model="query.warehouseAreaName" clearable filterable placeholder="全部货区" aria-label="筛选货区" @change="search"><el-option v-for="area in areas" :key="area" :label="area" :value="area"/></el-select>
         <el-select v-model="query.stockStatus" clearable placeholder="全部库存状态" aria-label="筛选库存状态" @change="search"><el-option label="零库存" value="zero"/><el-option label="需要补充" value="low"/><el-option label="库存正常" value="normal"/><el-option label="订购点未配置" value="unconfigured"/></el-select>
-        <el-select v-model="query.partType" clearable placeholder="全部备件类型" aria-label="筛选备件类型" @change="search"><el-option v-for="item in partTypes" :key="item" :label="item" :value="item"/></el-select>
+        <el-select v-if="showPartTypeFilter" v-model="query.partType" clearable placeholder="全部备件类型" aria-label="筛选备件类型" @change="search"><el-option v-for="item in partTypes" :key="item" :label="item === '未填写' ? '未分类' : item" :value="item"/></el-select>
         <el-select v-model="query.sort" aria-label="库存排序方式" @change="search"><el-option label="名称顺序" value="name"/><el-option label="库存从低到高" value="stockAsc"/><el-option label="库存从高到低" value="stockDesc"/><el-option label="编码顺序" value="codeAsc"/></el-select><el-button v-if="hasActiveFilters" @click="resetFilters">重置筛选</el-button>
       </div></details>
     </section>
@@ -14,18 +14,19 @@
       <div class="filter-row">
         <div class="filter-field">
           <label>车间</label>
-          <el-select v-model="query.workshopCode" clearable placeholder="全部车间" style="width:100%" @change="workshopChanged">
-            <el-option label="全部车间" value="" />
+          <el-select v-model="query.workshopCode" v-if="canSwitchStockWorkshop" placeholder="选择车间" style="width:100%" @change="workshopChanged">
+
             <el-option v-for="item in workshops" :key="item.code" :label="item.name" :value="item.code" />
           </el-select>
+          <strong v-else>{{ workshopName(query.workshopCode) }}</strong>
         </div>
         <div class="filter-field">
           <label for="part-search">关键词</label>
-          <el-input id="part-search" v-model="query.searchKeyword" clearable placeholder="输入编码、名称、规格、品牌或库位" @keyup.enter="search" @clear="search">
+          <el-input id="part-search" v-model="query.searchKeyword" clearable :placeholder="queryUsesArea ? '输入编码、名称、规格、品牌或库位' : '输入编码、名称或存放位置'" @keyup.enter="search" @clear="search">
             <template #prefix><el-icon><Search /></el-icon></template>
           </el-input>
         </div>
-        <div class="filter-field">
+        <div v-if="queryUsesArea" class="filter-field">
           <label>货区</label>
           <el-select v-model="query.warehouseAreaName" clearable filterable placeholder="全部货区" style="width:100%" @change="search">
             <el-option v-for="area in areas" :key="area" :label="area" :value="area" />
@@ -48,14 +49,13 @@
     </section>
     <div v-if="loadError" class="inventory-load-error panel" role="alert"><strong>库存列表加载失败</strong><span>{{loadError}}；当前显示的数据可能未更新。</span><el-button :disabled="loading" @click="refreshAll">重新加载</el-button></div>
     <details v-if="!nativeAndroid" class="inventory-summary" :open="overviewOpen" @toggle="rememberOverview($event.target.open)">
-      <summary>库存概况 <span>{{ formatNumber(dashboard.partTypes) }} 种 · 低库存 {{ formatNumber(dashboard.lowStock) }} 条</span><el-button class="summary-refresh" :loading="loading" aria-label="刷新库存概况和列表" title="刷新库存概况和列表" @click.stop="refreshAll"><el-icon v-if="!loading"><Refresh /></el-icon></el-button></summary>
+      <summary>库存概况 <span>{{ formatNumber(dashboard.partTypes) }} 种 · 低库存 {{ formatNumber(dashboard.lowStock) }} 条</span></summary>
 
       <section class="inventory-metric-grid" aria-label="库存指标">
-        <button type="button" class="overview-card" @click="typeBreakdownVisible=true"><div class="overview-top"><span>备件种类</span><span class="overview-icon"><el-icon><Tickets /></el-icon></span></div><div class="overview-value">{{ formatNumber(dashboard.partTypes) }}<small>种</small></div><div class="overview-note">查看类型构成 <el-icon><ArrowRight /></el-icon></div></button>
-        <button v-if="!isRawEmployee(getUser())" type="button" class="overview-card overview-value-card" @click="goStatistics()"><div class="overview-top"><span>{{dashboard.missingPrice?'已知库存价值':'库存总价值'}}</span><span class="overview-icon"><el-icon><Money /></el-icon></span></div><div class="overview-value overview-currency">{{ formatCurrency(dashboard.totalValue) }}</div><div class="overview-note"><span>库存 × 不含税单价<template v-if="dashboard.missingPrice"> · {{ dashboard.missingPrice }} 条缺价格</template></span><el-icon><ArrowRight /></el-icon></div></button>
+        <component :is="queryUsesArea ? 'button' : 'div'" :type="queryUsesArea ? 'button' : undefined" class="overview-card" @click="queryUsesArea && (typeBreakdownVisible=true)"><div class="overview-top"><span>备件种类</span><span class="overview-icon"><el-icon><Tickets /></el-icon></span></div><div class="overview-value">{{ formatNumber(dashboard.partTypes) }}<small>种</small></div><div v-if="queryUsesArea" class="overview-note">查看类型构成 <el-icon><ArrowRight /></el-icon></div></component>
+        <button v-if="queryUsesArea && !isRawEmployee(getUser())" type="button" class="overview-card overview-value-card" @click="goStatistics()"><div class="overview-top"><span>{{dashboard.missingPrice?'已知库存价值':'库存总价值'}}</span><span class="overview-icon"><el-icon><Money /></el-icon></span></div><div class="overview-value overview-currency">{{ formatCurrency(dashboard.totalValue) }}</div><div class="overview-note"><span>库存 × 不含税单价<template v-if="dashboard.missingPrice"> · {{ dashboard.missingPrice }} 条缺价格</template></span><el-icon><ArrowRight /></el-icon></div></button>
         <button v-if="dashboard.lowStock || query.lowStock" type="button" class="overview-card overview-alert" @click="showLowStock"><div class="overview-top"><span>低库存预警</span><span class="overview-icon"><el-icon><Warning /></el-icon></span></div><div class="overview-value">{{ formatNumber(dashboard.lowStock) }}<small>条</small></div><div class="overview-note">已达到或低于订购点 <el-icon><ArrowRight /></el-icon></div></button>
         <button v-if="!isRawEmployee(getUser()) && dashboard.missingReorderPoint" type="button" class="overview-card overview-quality" @click="goScoped('/data-quality', { issue:'missing_reorder_point' })"><div class="overview-top"><span>订购点未配置</span><span class="overview-icon"><el-icon><CircleClose /></el-icon></span></div><div class="overview-value">{{ formatNumber(dashboard.missingReorderPoint) }}<small>条</small></div><div class="overview-note">不参与低库存判断 <el-icon><ArrowRight /></el-icon></div></button>
-        <button v-if="!isRawEmployee(getUser()) && dashboard.pendingApproval" type="button" class="overview-card" @click="goScoped('/check', { status:'待审批' })"><div class="overview-top"><span>待审批盘点</span><span class="overview-icon"><el-icon><DocumentChecked /></el-icon></span></div><div class="overview-value">{{ formatNumber(dashboard.pendingApproval) }}<small>条</small></div><div class="overview-note">进入盘点审批 <el-icon><ArrowRight /></el-icon></div></button>
       </section>
       <button v-if="!isRawEmployee(getUser())" type="button" class="inventory-stock-summary" @click="goStatistics()">
         <span class="stock-summary-heading"><strong>库存数量</strong><small>按单位分别统计</small></span>
@@ -66,7 +66,7 @@
     <el-dialog v-model="columnConfigVisible" title="自定义列" width="min(440px,94vw)" align-center><div class="column-picker"><el-checkbox-group v-model="visibleColumns"><el-checkbox v-for="item in columnOptions" :key="item.value" :value="item.value">{{item.label}}</el-checkbox></el-checkbox-group></div></el-dialog>
     <el-dialog v-model="typeBreakdownVisible" title="备件种类与价值分布" width="min(1240px,96vw)" align-center>
       <p class="scope-dialog-note">按当前筛选统计各车间、货区；数量按单位列出，价值按库存 × 不含税单价计算。相同备件出现在多个货区时，货区种类数不能直接相加。</p>
-      <div class="scope-dialog-total"><strong>共 {{ formatNumber(dashboard.partTypes) }} 种</strong><span>已知库存价值 {{ formatCurrency(dashboard.totalValue) }}</span><span v-if="dashboard.missingPrice">{{ dashboard.missingPrice }} 条未填写价格</span></div>
+      <div class="scope-dialog-total"><strong>共 {{ formatNumber(dashboard.partTypes) }} 种</strong><span>已知库存价值 {{ formatCurrency(dashboard.totalValue) }}</span><span v-if="dashboard.missingPrice">{{ dashboard.missingPrice }} 条缺少单价</span></div>
       <el-table class="scope-breakdown-table" :data="dashboard.scopeBreakdown || []" stripe max-height="58vh" empty-text="当前筛选没有库存">
         <el-table-column prop="workshopName" label="车间" width="110" fixed/><el-table-column prop="warehouseAreaName" label="货区" min-width="120" fixed/>
         <el-table-column v-for="type in ['易损件','质保件']" :key="type" :label="type"><el-table-column label="种类" width="75"><template #default="{row}">{{ scopeType(row,type).partTypes || 0 }}</template></el-table-column><el-table-column label="库存数量" min-width="155"><template #default="{row}">{{ quantities(scopeType(row,type).unitTotals) }}</template></el-table-column><el-table-column label="库存价值" min-width="150"><template #default="{row}">{{ formatCurrency(scopeType(row,type).totalValue) }}<small v-if="scopeType(row,type).missingPrice" class="scope-missing">{{ scopeType(row,type).missingPrice }} 条缺价格</small></template></el-table-column></el-table-column>
@@ -83,9 +83,12 @@
           <el-tag v-if="query.stockStatus" class="active-stock-filter" type="danger" closable @close="query.stockStatus='';search()">库存状态：{{stockStatusLabel}}</el-tag>
         </div>
         <div class="table-actions">
-          <el-button v-write="canEditAny" v-if="!nativeAndroid && ($showControl(canEditAny))" type="primary" size="small" @click="openCreate"><el-icon><Plus /></el-icon>新增备件</el-button>
-          <ActionMenu v-if="!nativeAndroid" aria-label="库存更多操作" :items="[{key:'import',label:'导入备件',visible:$showControl(canEditAny),disabled:!canEditAny},{key:'export',label:exporting?'正在导出…':'导出备件',visible:$showControl(canEditAny),disabled:!canEditAny || !total || loading || exporting},{key:'columns',label:'自定义列',divided:true}]" @select="inventoryAction" />
           <el-button v-if="query.lowStock" type="danger" plain size="small" @click="clearLowStock">退出预警筛选</el-button>
+          <template v-if="!nativeAndroid">
+            <el-button v-if="$showControl(canEditAny)" v-write="canEditAny" :disabled="!canEditAny" size="small" @click="openImport">导入备件</el-button>
+            <el-button v-if="$showControl(canEditAny)" :disabled="!canEditAny || !total || loading || exporting" :loading="exporting" size="small" @click="exportCurrent">导出备件</el-button>
+            <el-button v-if="$showControl(canEditAny)" v-write="canEditAny" type="primary" size="small" @click="openCreate"><el-icon><Plus /></el-icon>新增备件</el-button>
+          </template>
         </div>
       </div>
 
@@ -105,9 +108,9 @@
       <div class="mobile-parts" v-loading="loading">
         <article v-for="row in list" :key="row._id" class="mobile-part">
           <header><el-checkbox v-if="$showControl(canEditAny)" :disabled="!canEditWorkshop(row.workshopCode)" :aria-label="'选择 '+row.materialDesc" :model-value="selectedRows.some(item=>item._id===row._id)" @change="value=>inventoryTable?.toggleRowSelection(row,value)"/><strong>{{ row.materialDesc || '未命名备件' }}</strong></header>
-          <div class="mobile-part-summary"><code>{{ row.materialCode || '编码未填写' }}</code><b :class="{'is-low':isLow(row)}"><small>库存</small>{{ formatNumber(row.totalStock) }} {{ row.unit || '个' }}</b></div>
-          <p v-if="row.spec && row.spec!==row.materialDesc" class="mobile-part-spec">规格：{{ row.spec }}</p><p class="mobile-part-location">{{ locationText(row) }}</p>
-          <p v-if="row.inventoryStatus==='待审批'" class="stock-pending-note">盘点待审批，暂停出入库</p><footer><div class="mobile-part-state"><el-tag :type="inventoryHealth(row).type" size="small">{{ stockQuantityLabel(row) }}</el-tag></div><div class="mobile-part-actions"><el-button v-write="canEditWorkshop(row.workshopCode)" v-if="$showControl(canEditWorkshop(row.workshopCode))" link :disabled="loading || !!loadError || row.inventoryStatus === '待审批'" @click="openStock(row)">出入库</el-button><el-button link @click="locate3d(row)">3D定位</el-button><el-button link @click="openDetail(row)">详情</el-button></div></footer>
+          <div class="mobile-part-summary"><code v-if="row.materialCode">{{ row.materialCode }}</code><b :class="{'is-low':isLow(row)}"><small>库存</small>{{ formatNumber(row.totalStock) }} {{ row.unit || '个' }}</b></div>
+          <p v-if="row.spec && row.spec!==row.materialDesc" class="mobile-part-spec">规格：{{ row.spec }}</p><p v-if="locationText(row)" class="mobile-part-location">{{ locationText(row) }}</p>
+          <footer><div class="mobile-part-state"><el-tag :type="inventoryHealth(row).type" size="small">{{ stockQuantityLabel(row) }}</el-tag></div><div class="mobile-part-actions"><el-button v-write="canEditWorkshop(row.workshopCode)" v-if="$showControl(canEditWorkshop(row.workshopCode))" link :disabled="loading || !!loadError" @click="openStock(row)">出入库</el-button><el-button v-if="locationAction(row)" link @click="locate3d(row)">{{ locationAction(row) }}</el-button><el-button link @click="openDetail(row)">详情</el-button></div></footer>
         </article><el-empty v-if="!loading&&!loadError&&!list.length" description="没有找到符合条件的备件"/>
       </div>
       <el-table v-if="!nativeAndroid" class="desktop-inventory-table" ref="inventoryTable" :data="list" v-loading="loading" row-key="_id" empty-text="没有找到符合条件的备件" @selection-change="onSelectionChange">
@@ -120,14 +123,21 @@
         <el-table-column prop="materialCode" label="物料编码" width="138">
           <template #default="{ row }"><code class="material-code-cell">{{ row.materialCode || '-' }}</code></template>
         </el-table-column>
-        <el-table-column v-if="columnVisible('model')" label="绑定模型" min-width="160"><template #default="{row}">{{ row.categoryModelName || '未绑定' }}</template></el-table-column>
         <el-table-column v-if="columnVisible('spec')" prop="spec" label="规格型号" min-width="220" show-overflow-tooltip>
-          <template #default="{ row }"><span class="spec-cell">{{ row.spec || '未填写' }}</span></template>
+          <template #default="{ row }"><span class="spec-cell">{{ row.spec || '—' }}</span></template>
         </el-table-column>
-        <el-table-column v-if="columnVisible('location')" min-width="190">
-          <template #header><div class="table-filter-head"><span>货区 / 库位</span><el-popover trigger="click" placement="bottom" :width="230"><template #reference><button class="header-filter-button" :class="{active:query.warehouseAreaName}" title="筛选货区"><el-icon><Filter /></el-icon></button></template><el-select v-model="query.warehouseAreaName" clearable filterable placeholder="全部货区" style="width:100%" @change="search"><el-option v-for="area in areas" :key="area" :label="area" :value="area" /></el-select></el-popover></div></template>
+        <el-table-column v-if="columnVisible('partType')" prop="partType" min-width="118" show-overflow-tooltip>
+          <template #header><div class="table-filter-head"><span>备件类型</span><el-popover v-if="showPartTypeFilter" trigger="click" placement="bottom" :width="210"><template #reference><button class="header-filter-button" :class="{active:query.partType}" title="筛选备件类型"><el-icon><Filter /></el-icon></button></template><el-select v-model="query.partType" clearable filterable placeholder="全部类型" style="width:100%" @change="search"><el-option v-for="item in partTypes" :key="item" :label="item === '未填写' ? '未分类' : item" :value="item" /></el-select></el-popover></div></template>
+          <template #default="{ row }">{{ row.partType || '—' }}</template>
+        </el-table-column>
+        <el-table-column v-if="columnVisible('model')" label="绑定模型" min-width="160"><template #default="{row}">{{ row.categoryModelName || (queryUsesArea ? '未绑定' : '—') }}</template></el-table-column>
+        <el-table-column v-if="columnVisible('workshop')" prop="workshopName" min-width="112" show-overflow-tooltip>
+          <template #header><div class="table-filter-head"><span>所属车间</span><el-popover v-if="canSwitchStockWorkshop" trigger="click" placement="bottom" :width="210"><template #reference><button class="header-filter-button" :class="{active:query.workshopCode}" title="筛选车间"><el-icon><Filter /></el-icon></button></template><el-select v-model="query.workshopCode" placeholder="选择车间" style="width:100%" @change="workshopChanged"><el-option v-for="item in workshops" :key="item.code" :label="item.name" :value="item.code" /></el-select></el-popover></div></template>
+        </el-table-column>
+        <el-table-column v-if="columnVisible('location')" class-name="inventory-location-column" min-width="190">
+          <template #header><div class="table-filter-head"><span>{{queryUsesArea?'货区 / 库位':'存放位置'}}</span><el-popover v-if="queryUsesArea" trigger="click" placement="bottom" :width="230"><template #reference><button class="header-filter-button" :class="{active:query.warehouseAreaName}" title="筛选货区"><el-icon><Filter /></el-icon></button></template><el-select v-model="query.warehouseAreaName" clearable filterable placeholder="全部货区" style="width:100%" @change="search"><el-option v-for="area in areas" :key="area" :label="area" :value="area" /></el-select></el-popover></div></template>
           <template #default="{ row }">
-            <span class="location-cell"><el-icon><Location /></el-icon>{{ locationText(row) }}</span>
+            <span class="inventory-location-value">{{ locationText(row) || '—' }}</span>
           </template>
         </el-table-column>
         <el-table-column label="当前库存" width="112" align="center" sortable :sort-method="(a,b) => a.totalStock-b.totalStock">
@@ -136,15 +146,6 @@
             <span style="margin-left:4px;color:#8a93a4;font-size:11px">{{ row.unit || '个' }}</span>
           </template>
         </el-table-column>
-        <el-table-column v-if="columnVisible('partType')" prop="partType" min-width="118" show-overflow-tooltip>
-          <template #header><div class="table-filter-head"><span>备件类型</span><el-popover trigger="click" placement="bottom" :width="210"><template #reference><button class="header-filter-button" :class="{active:query.partType}" title="筛选备件类型"><el-icon><Filter /></el-icon></button></template><el-select v-model="query.partType" clearable filterable placeholder="全部类型" style="width:100%" @change="search"><el-option v-for="item in partTypes" :key="item" :label="item" :value="item" /></el-select></el-popover></div></template>
-          <template #default="{ row }">{{ row.partType || '未填写' }}</template>
-        </el-table-column>
-        <el-table-column v-if="columnVisible('workshop')" prop="workshopName" min-width="112" show-overflow-tooltip>
-          <template #header><div class="table-filter-head"><span>所属车间</span><el-popover trigger="click" placement="bottom" :width="210"><template #reference><button class="header-filter-button" :class="{active:query.workshopCode}" title="筛选车间"><el-icon><Filter /></el-icon></button></template><el-select v-model="query.workshopCode" clearable placeholder="全部车间" style="width:100%" @change="workshopChanged"><el-option label="全部车间" value="" /><el-option v-for="item in workshops" :key="item.code" :label="item.name" :value="item.code" /></el-select></el-popover></div></template>
-        </el-table-column>
-
-
         <el-table-column v-if="columnVisible('reorderPoint')" label="订购点" width="100" align="center">
           <template #default="{ row }">{{ row.reorderPoint ?? '-' }}</template>
         </el-table-column>
@@ -156,11 +157,19 @@
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="235" align="right" fixed="right">
+        <el-table-column label="操作" width="160" align="right" fixed="right">
+          <template #header>
+            <div class="inventory-action-heading">
+              <span>操作</span>
+              <button type="button" class="inventory-row-icon" aria-label="自定义列" title="自定义列" @click="columnConfigVisible=true"><el-icon aria-hidden="true"><Setting /></el-icon></button>
+            </div>
+          </template>
           <template #default="{ row }">
-            <div class="inventory-row-actions"><el-button v-write="canEditWorkshop(row.workshopCode)" v-if="$showControl(canEditWorkshop(row.workshopCode))" link type="primary" :disabled="canEditWorkshop(row.workshopCode) && row.inventoryStatus === '待审批'" @click="openStock(row)">出入库</el-button>
-            <el-button link type="primary" @click="locate3d(row)">3D定位</el-button>
-            <el-button link type="primary" @click="openDetail(row)">详情</el-button></div>
+            <div class="inventory-row-actions">
+              <el-button v-write="canEditWorkshop(row.workshopCode)" v-if="$showControl(canEditWorkshop(row.workshopCode))" link type="primary" @click="openStock(row)">出入库</el-button>
+              <button v-if="locationAction(row)" type="button" class="inventory-row-icon" :aria-label="`${row.materialDesc || row.materialCode}：${locationAction(row)}`" :title="locationAction(row)" @click="locate3d(row)"><el-icon aria-hidden="true"><Location /></el-icon></button>
+              <button type="button" class="inventory-row-icon" :aria-label="`查看${row.materialDesc || row.materialCode}详情`" title="查看详情" @click="openDetail(row)"><el-icon aria-hidden="true"><View /></el-icon></button>
+            </div>
           </template>
         </el-table-column>
       </el-table>
@@ -179,8 +188,16 @@
       </div>
     </section>
 
-    <el-dialog v-model="detailVisible" title="备件详情" class="inventory-detail-dialog" width="min(900px, 94vw)" :show-close="false" align-center append-to-body>
-      <template #header><div class="inventory-dialog-heading"><h2>备件详情</h2><el-button data-workbench-close aria-label="关闭备件详情" @click="detailVisible=false"><el-icon><Close /></el-icon>关闭</el-button></div></template>
+    <el-dialog v-if="detailVisible" v-model="detailVisible" title="备件详情" class="inventory-detail-dialog" width="min(900px, 94vw)" :show-close="false" align-center append-to-body @close="detailVisible=false">
+      <template #header="{ titleId }">
+        <div class="inventory-dialog-heading">
+          <h2 :id="titleId">备件详情</h2>
+          <button v-if="nativeAndroid && currentPart && canEditWorkshop(currentPart.workshopCode)" v-write="canEditWorkshop(currentPart.workshopCode)" type="button" class="detail-stock-action" :disabled="loading || !!loadError || reserveSaving" @click="openStock(currentPart, true)">出入库</button>
+          <button type="button" class="inventory-detail-close" data-workbench-close aria-label="关闭备件详情" @click="detailVisible=false">
+            <el-icon aria-hidden="true"><Close /></el-icon>
+          </button>
+        </div>
+      </template>
           <div v-if="currentPart" class="detail-card">
             <div class="detail-card-body">
               <div class="detail-hero">
@@ -193,39 +210,52 @@
                   <span>当前库存</span>
                 </div>
               </div>
-              <PartModelDetail v-if="detailVisible" :key="currentPart._id" :part="currentPart" :compact="nativeAndroid" :collapsible="nativeAndroid" :inventory-return="route.fullPath" />
-              <div class="drawer-section">
-                <h3>库存与位置</h3>
-                <dl class="detail-fields">
-                  <div v-if="currentPart.warehouseAreaName" class="detail-field"><dt>货区</dt><dd>{{ currentPart.warehouseAreaName }}</dd></div>
-                  <div v-if="currentPart.workshopName" class="detail-field"><dt>所属车间</dt><dd>{{ currentPart.workshopName }}</dd></div>
-                  <div class="detail-field detail-field-wide"><dt>{{currentPart.locationCode?'库位编码':'存放位置'}}</dt><dd>{{ currentPart.locationCode || currentPart.locationNote || locationText(currentPart) }}</dd></div>
-                  <div v-if="currentPart.shelf" class="detail-field"><dt>货架</dt><dd>{{ valueText(currentPart.shelf, '号') }}</dd></div>
-                  <div v-if="currentPart.layer" class="detail-field"><dt>层数</dt><dd>{{ valueText(currentPart.layer, '层') }}</dd></div>
-                  <div v-if="currentPart.position" class="detail-field"><dt>方位</dt><dd>{{ sideText(currentPart.position) }}</dd></div>
-                  <div v-if="currentPart.location != null" class="detail-field"><dt>货位</dt><dd>{{ currentPart.location }}</dd></div>
+              <PartModelDetail :key="currentPart._id" :suppress-empty-visual="usesTextPartLocation(currentPart.workshopCode)" :initially-open="detailShowsModel" :part="currentPart" :compact="nativeAndroid" :collapsible="nativeAndroid" :inventory-return="route.fullPath" :hide-document-link="!nativeAndroid" />
+              <div v-if="detailLocation.primary || detailShowsWorkshop" class="drawer-section">
+                <h3 v-if="!nativeAndroid">{{ usesTextPartLocation(currentPart.workshopCode) ? '备件归属' : '库存与位置' }}</h3>
+                <dl v-if="nativeAndroid" class="compact-detail-fields">
+                  <div v-if="detailShowsWorkshop" class="detail-field-wide"><dt>所属车间</dt><dd>{{ currentPart.workshopName }}</dd></div>
+                  <div v-if="detailLocation.primary" class="detail-field-wide"><dt>存放位置</dt><dd>{{ detailLocation.primary }}<small v-if="detailLocation.secondary">{{ detailLocation.secondary }}</small></dd></div>
+                </dl>
+                <dl v-else class="detail-fields">
+                  <div v-for="[label, value, wide] in desktopLocationFields" :key="label" class="detail-field" :class="{'detail-field-wide':wide}">
+                    <dt>{{ label }}</dt><dd>{{ value }}</dd>
+                  </div>
                 </dl>
               </div>
-              <component :is="nativeAndroid ? 'details' : 'div'" :key="currentPart._id" class="drawer-section detail-material-section">
-                <summary v-if="nativeAndroid">物料信息</summary>
-                <h3 v-else>物料信息</h3>
-                <dl class="detail-fields">
-                  <div v-if="currentPart.spec" class="detail-field detail-field-wide"><dt>规格型号</dt><dd>{{ currentPart.spec }}</dd></div>
-                  <div v-if="currentPart.usageDescription" class="detail-field detail-field-wide"><dt>用途</dt><dd>{{ currentPart.usageDescription }}</dd></div>
-                  <div v-if="currentPart.partType" class="detail-field"><dt>备件类型</dt><dd>{{ currentPart.partType }}</dd></div>
-                  <div v-if="currentPart.reorderPoint != null" class="detail-field"><dt>订购点</dt><dd>{{ currentPart.reorderPoint }}</dd></div>
-                  <div v-if="currentPart.maxStock != null" class="detail-field"><dt>最高储备</dt><dd>{{ currentPart.maxStock }}</dd></div>
-                  <div v-if="currentPart.price != null" class="detail-field"><dt>不含税单价</dt><dd>{{ currentPart.price }} 元</dd></div>
-                  <div class="detail-field"><dt>盘点状态</dt><dd>
-                    <el-tag :type="inventoryTag(currentPart.inventoryStatus)" effect="plain" size="small">{{ currentPart.inventoryStatus || '未盘点' }}</el-tag>
-                  </dd></div>
-                  <div v-if="currentPart.lastInventoryDate" class="detail-field"><dt>最近盘点</dt><dd>{{ currentPart.lastInventoryDate }}</dd></div>
+              <div v-if="showReserveSettings" class="drawer-section detail-reserve">
+                <div class="detail-reserve-heading">
+                  <h3>储备设置</h3>
+                  <button v-if="canEditWorkshop(currentPart.workshopCode) && !reserveEditing" v-write="canEditWorkshop(currentPart.workshopCode)" type="button" class="detail-stock-action" @click="editReserve">编辑储备</button>
+                </div>
+                <form v-if="reserveEditing" class="detail-reserve-form" @submit.prevent="saveReserve">
+                  <label>最高储备<input v-model="reserveForm.maxStock" type="number" min="0" step="0.0001" inputmode="decimal" :disabled="reserveSaving" /></label>
+                  <label>订购值<input v-model="reserveForm.reorderPoint" type="number" min="0" step="0.0001" inputmode="decimal" :disabled="reserveSaving" /></label>
+                  <div class="detail-reserve-actions">
+                    <el-button :disabled="reserveSaving" @click="reserveEditing=false">取消</el-button>
+                    <el-button v-write="canEditWorkshop(currentPart.workshopCode)" native-type="submit" type="primary" :loading="reserveSaving">保存储备</el-button>
+                  </div>
+                </form>
+                <dl v-else class="compact-detail-fields">
+                  <div><dt>最高储备</dt><dd>{{ currentPart.maxStock ?? '未设置' }}</dd></div>
+                  <div><dt>订购值</dt><dd>{{ currentPart.reorderPoint ?? '未设置' }}</dd></div>
                 </dl>
-              </component>
+              </div>
+              <div v-if="detailMaterialFields.length" class="drawer-section detail-material-section">
+                <h3>物料信息</h3>
+                <dl :class="nativeAndroid ? 'compact-detail-fields' : 'detail-fields'">
+                  <div v-for="[label, value, wide] in detailMaterialFields" :key="label" :class="{ 'detail-field': !nativeAndroid, 'detail-field-wide': wide }">
+                    <dt>{{ label }}</dt><dd><el-tag v-if="label==='盘点状态'" :type="inventoryTag(value)" effect="plain" size="small">{{ value }}</el-tag><template v-else>{{ value }}</template></dd>
+                  </div>
+                </dl>
+              </div>
             </div>
             <div class="detail-card-footer">
-              <el-button v-if="!nativeAndroid && (canBindModel(currentPart))" @click="openBinding(currentPart)">绑定 / 更换模型</el-button>
-              <el-button v-write="canEditWorkshop(currentPart.workshopCode)" v-if="!nativeAndroid && ($showControl(canEditWorkshop(currentPart.workshopCode)))" :disabled="canEditWorkshop(currentPart.workshopCode) && currentPart.inventoryStatus === '待审批'" @click="openEdit(currentPart)">编辑信息</el-button>
+              <router-link v-if="desktopDocumentsRoute" :to="desktopDocumentsRoute" custom v-slot="{ href, navigate }">
+                <el-button tag="a" :href="href" @click="navigate">查找备件资料</el-button>
+              </router-link>
+              <el-button v-if="canBindModel(currentPart) && (!usesTextPartLocation(currentPart.workshopCode) || currentPart.categoryModelId)" @click="openBinding(currentPart)">绑定 / 更换模型</el-button>
+              <el-button v-write="canEditWorkshop(currentPart.workshopCode)" v-if="!nativeAndroid && ($showControl(canEditWorkshop(currentPart.workshopCode)))" @click="openEdit(currentPart)">编辑信息</el-button>
               <el-button v-write="canEditWorkshop(currentPart.workshopCode)" v-if="!nativeAndroid && $showControl(canEditWorkshop(currentPart.workshopCode))" type="danger" plain @click="removePart(currentPart)">删除备件</el-button>
               <el-button v-if="isLow(currentPart)" type="danger" plain @click="goReplenishment"><el-icon><ShoppingCartFull /></el-icon>补货</el-button>
             </div>
@@ -245,7 +275,7 @@
         <el-form-item label="不含税单价"><el-input-number v-model="createForm.price" :min="0" :precision="2" :controls="false" placeholder="选填" /></el-form-item>
         <el-form-item label="物料名称" required><el-input v-model="createForm.materialDesc" maxlength="300" /></el-form-item>
         <el-form-item label="订购点"><el-input-number v-model="createForm.reorderPoint" :min="0" :controls="false" placeholder="选填" /></el-form-item>
-        <el-form-item label="单位" required><el-select v-model="createForm.unit" filterable allow-create default-first-option><el-option v-for="unit in ['个','根','米','台','套','条','只','件']" :key="unit" :value="unit" :label="unit" /></el-select></el-form-item>
+        <el-form-item label="单位" required><el-select v-if="createUsesArea" v-model="createForm.unit" filterable allow-create default-first-option><el-option v-for="unit in ['个','根','米','台','套','条','只','件']" :key="unit" :value="unit" :label="unit" /></el-select><el-input v-else model-value="个" disabled /></el-form-item>
         <el-form-item label="最高储备"><el-input-number v-model="createForm.maxStock" :min="0" :controls="false" placeholder="选填" /></el-form-item>
         <el-form-item label="规格型号"><el-input v-model="createForm.spec" maxlength="180" placeholder="选填" /></el-form-item>
         <el-form-item label="用途"><el-input v-model="createForm.usageDescription" maxlength="300" placeholder="选填" /></el-form-item>
@@ -253,11 +283,11 @@
         <el-form-item label="备注"><el-input v-model="createForm.remark" maxlength="500" placeholder="选填" /></el-form-item>
         <PartLocationEntry v-model="createLocation" v-model:area="createForm.warehouseAreaName" :workshop-code="createForm.workshopCode" :workshop-name="workshops.find(w=>w.code===createForm.workshopCode)?.name" />
       </el-form>
-      <section class="ledger-model-section"><h3>3D 模型展示</h3><el-radio-group v-model="createModelMode"><el-radio value="bound">关联指定模型</el-radio><el-radio value="public">使用公共模型</el-radio></el-radio-group>
+      <section class="ledger-model-section"><h3>3D 模型展示</h3><el-radio-group v-model="createModelMode"><el-radio value="bound">关联指定模型</el-radio><el-radio v-if="createUsesArea" value="public">使用公共模型</el-radio><el-radio v-else value="unbound">未绑定模型</el-radio></el-radio-group>
         <PartModelBinding v-if="createModelMode==='bound'" v-model="createForm.modelId" :workshop-code="createForm.workshopCode" />
-        <el-alert v-else title="未关联专属模型，将显示公共模型，可后续更换。" type="warning" :closable="false" show-icon />
+        <el-alert v-else-if="createUsesArea" title="未关联专属模型，将显示公共模型，可后续更换。" type="warning" :closable="false" show-icon />
       </section><p class="ledger-form-note">单价、订购点、最高储备等选填项留空表示未配置；同编码物料已有模型绑定时沿用原绑定。</p>
-      <template #footer><el-button @click="createVisible=false">取消</el-button><el-button v-write type="primary" :loading="createSubmitting" @click="submitCreate">{{ createModelMode==='public' ? '使用公共模型并保存' : '保存备件' }}</el-button></template>
+      <template #footer><el-button @click="createVisible=false">取消</el-button><el-button v-write type="primary" :loading="createSubmitting" @click="submitCreate">{{ createUsesArea && createModelMode==='public' ? '使用公共模型并保存' : '保存备件' }}</el-button></template>
     </el-dialog>
 
     <el-dialog v-model="editVisible" title="编辑备件信息" width="min(760px, 96vw)" align-center append-to-body destroy-on-close>
@@ -270,7 +300,7 @@
         <el-form-item label="备件类型"><el-input v-model="editForm.partType" maxlength="80" /></el-form-item>
         <el-form-item label="绑定模型" class="span-2"><PartModelBinding v-model="editForm.modelId" :workshop-code="editForm.workshopCode" :disabled="!canBindModel(editTarget)" /></el-form-item>
         <el-form-item label="品牌"><el-input v-model="editForm.brand" maxlength="100" /></el-form-item>
-        <el-form-item label="单位"><el-input v-model="editForm.unit" maxlength="20" /></el-form-item>
+        <el-form-item label="单位"><el-input v-model="editForm.unit" :disabled="!editUsesArea" maxlength="20" /></el-form-item>
         <el-form-item v-if="editUsesArea" label="货区 / 仓库" required><WarehouseAreaPicker v-model="editForm.warehouseAreaName" :workshop-code="editForm.workshopCode" :workshop-name="workshops.find(w=>w.code===editForm.workshopCode)?.name" /></el-form-item>
         <el-form-item v-if="editUsesArea" label="六位库位码"><el-input v-model="editForm.locationCode" maxlength="6" placeholder="例如：011101；无固定库位可留空" /></el-form-item>
         <el-form-item v-if="editUsesArea&&!editForm.locationCode" label="无固定库位说明" class="span-2"><el-input v-model="editForm.locationNote" maxlength="200" placeholder="例如：货区内待确认位置" /></el-form-item>
@@ -284,21 +314,25 @@
       <template #footer><el-button @click="editVisible=false">取消</el-button><el-button v-write type="primary" :loading="editSubmitting" @click="submitEdit">保存修改</el-button></template>
     </el-dialog>
 
-    <el-dialog v-model="importVisible" title="导入备件台账" class="ledger-entry-dialog" width="min(820px, 96vw)" destroy-on-close>
-
+    <el-dialog v-model="importVisible" title="导入备件台账" class="ledger-entry-dialog" width="min(820px, 96vw)" :close-on-click-modal="!importBusy" :close-on-press-escape="!importBusy" :show-close="!importBusy" destroy-on-close>
       <el-form label-position="left" label-width="112px" class="ledger-form import-workshop-form">
-        <el-form-item label="导入到车间" required><el-select v-model="importWorkshopCode"><el-option v-for="item in editableWorkshops" :key="item.code" :label="item.name" :value="item.code" /></el-select></el-form-item>
+        <el-form-item label="导入到车间" required>
+          <el-select v-if="importIsAdmin" v-model="importWorkshopCode" placeholder="请选择目标车间" :disabled="importBusy">
+            <el-option v-for="item in editableWorkshops" :key="item.code" :label="item.name" :value="item.code" />
+          </el-select>
+          <el-input v-else :model-value="workshopName(importAssignedWorkshop)" readonly />
+        </el-form-item>
       </el-form>
-      <div class="import-template-actions"><el-button v-if="!nativeAndroid" class="template-download" :loading="templateDownloading" @click="downloadImportTemplate"><el-icon><Download /></el-icon>下载导入模板</el-button><el-button link class="model-name-link" @click="router.push('/model-library')">查看模型名称 <el-icon><ArrowRight /></el-icon></el-button></div>
-      <el-upload v-write ref="importUploadRef" class="ledger-upload" drag :auto-upload="false" :limit="1" accept=".xlsx" :on-change="handleImportFile" :on-remove="clearImportFile">
+      <div class="import-template-actions"><el-button v-if="!nativeAndroid" class="template-download" :disabled="!importWorkshopCode || importBusy" :loading="templateDownloading" @click="downloadImportTemplate"><el-icon><Download /></el-icon>下载导入模板</el-button><el-button link class="model-name-link" :disabled="importBusy" @click="router.push('/model-library')">查看模型名称 <el-icon><ArrowRight /></el-icon></el-button></div>
+      <el-upload v-write ref="importUploadRef" class="ledger-upload" drag :disabled="!importWorkshopCode || importBusy" :auto-upload="false" :limit="1" accept=".xlsx" :on-change="handleImportFile" :on-remove="clearImportFile">
         <WorkbookUploadMark /><div class="el-upload__text">拖入 .xlsx 文件，或<em>点击选择</em></div>
       </el-upload>
       <details class="import-field-details"><summary>填写说明与示例</summary>
       <table v-if="!importPreview" class="import-example"><caption>填写示例</caption><thead><tr><th>物料编码</th><th>物料名称</th><th>模型名称</th></tr></thead><tbody><tr><td>502000268</td><td>微型断路器 IC65N</td><td>微型断路器1P</td></tr><tr><td>502000300</td><td>交流接触器</td><td>交流接触器</td></tr></tbody></table>
       <div class="import-rule-box"><p><b>1</b> 模型名称留空：保留原绑定；新备件未绑定时使用公共模型。</p></div>
       <p>物料编码 · 物料名称 · 单位 · 规格型号 · 备件类型 · 库存量 · 订购点 · 最高储备 · 不含税单价 · 用途 · 备注 · 模型名称<template v-if="importWorkshopCode!=='qu_making'"> · 货区 · 六位库位码</template> · 存放位置。单价和储备等选填项留空表示未配置。</p></details>
-      <el-table v-if="importPreview?.sample?.length && !importPreview.errorCount" :data="importPreview.sample" border max-height="240" class="ledger-sample-table"><el-table-column prop="materialCode" label="物料编码" width="145" /><el-table-column prop="materialDesc" label="物料名称" min-width="180" /><el-table-column prop="totalStock" label="库存量" width="85" /><el-table-column prop="modelName" label="模型名称" min-width="150"><template #default="{row}">{{ row.modelName || '未填写，沿用绑定 / 公共模型' }}</template></el-table-column></el-table>
-      <div v-if="importPreview" class="import-preview" :class="{'has-errors':importPreview.errorCount}"><div class="import-preview-head"><strong>{{ importPreview.errorCount ? `发现 ${importPreview.errorCount} 个问题` : `校验通过，共 ${importPreview.total} 条` }}</strong><el-button v-if="importPreview.errorCount" type="warning" plain :loading="errorReportDownloading" @click="downloadImportErrorReport">下载错误修正台账</el-button></div><el-table v-if="importPreview.errors?.length" :data="importPreview.errors" size="small" border max-height="220"><el-table-column prop="row" label="行" width="64"/><el-table-column prop="field" label="字段" width="110"/><el-table-column prop="reason" label="原因" min-width="190"/><el-table-column prop="suggestion" label="修改建议" min-width="190"/></el-table></div>
+      <el-table v-if="importPreview?.sample?.length && !importPreview.errorCount" :data="importPreview.sample" border max-height="240" class="ledger-sample-table"><el-table-column prop="materialCode" label="物料编码" width="145" /><el-table-column prop="materialDesc" label="物料名称" min-width="180" /><el-table-column prop="totalStock" label="库存量" width="85" /><el-table-column prop="modelName" label="模型名称" min-width="150"><template #default="{row}">{{ row.modelName || '沿用现有绑定或公共模型' }}</template></el-table-column></el-table>
+      <div v-if="importPreview" class="import-preview" :class="{'has-errors':importPreview.errorCount}"><div class="import-preview-head"><strong>{{ workshopName(importPreview.workshopCode) }} · {{ importPreview.errorCount ? `发现 ${importPreview.errorCount} 个问题` : `校验通过，共 ${importPreview.total} 条` }}</strong><el-button v-if="importPreview.errorCount" type="warning" plain :loading="errorReportDownloading" @click="downloadImportErrorReport">下载错误修正台账</el-button></div><el-table v-if="importPreview.errors?.length" :data="importPreview.errors" size="small" border max-height="220"><el-table-column prop="row" label="行" width="64"/><el-table-column prop="field" label="字段" width="110"/><el-table-column prop="reason" label="原因" min-width="190"/><el-table-column prop="suggestion" label="修改建议" min-width="190"/></el-table></div>
       <template #footer><el-button :disabled="importPreviewing || importSubmitting" @click="importVisible=false">取消</el-button><el-button v-if="!nativeAndroid && (importPreview && !importPreview.errorCount)" v-write type="primary" :loading="importSubmitting" @click="submitImport">确认导入</el-button><el-button v-else v-write type="primary" :disabled="!importFile || !importWorkshopCode" :loading="importPreviewing" @click="previewImport">校验文件</el-button></template>
     </el-dialog>
 
@@ -336,7 +370,7 @@
         </el-form>
         <p v-if="nativeAndroid" class="stock-adjust-operator"><span>经办人</span><strong>{{ getUser()?.displayName || getUser()?.username || '当前账号' }}</strong></p>
         <p v-if="stockError" class="stock-submit-error" role="alert">{{stockError}}</p>
-        <p v-if="!nativeAndroid" class="form-tip">出库数量不能超过当前库存。待审批盘点中的备件将暂停出入库。</p>
+        <p v-if="!nativeAndroid" class="form-tip">出库数量不能超过当前库存。</p>
       </template>
       <template #footer>
         <el-button :disabled="stockSubmitting" @click="closeStock()">取消</el-button>
@@ -359,10 +393,13 @@
 </style>
 <script setup>
 import {isAppSurface} from '../app/surface.mjs'
+import {useAppPullRefresh} from '../app/pull-refresh.mjs'
+import { useVisiblePageRefresh } from '../utils/visible-page-refresh.mjs'
 const nativeAndroid=isAppSurface()
 
 import PartModelDetail from '../components/PartModelDetail.vue'
-import ActionMenu from '../components/ActionMenu.vue'
+import { displayedPartModel } from '../utils/bound-part-model.mjs'
+import { showPartPrice, textPartLocation, usesTextPartLocation } from '../utils/inventory-presentation.mjs'
 import PartModelBinding from '../components/PartModelBinding.vue'
 import WorkbookUploadMark from '../components/WorkbookUploadMark.vue'
 import WarehouseAreaPicker from '../components/WarehouseAreaPicker.vue'
@@ -374,14 +411,16 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import { batchAssignPartCategoryModel, batchDeleteParts, batchUpdateStock, createPart, deletePart, downloadPartsImportErrorReport, downloadPartsImportTemplate, exportParts, getDashboard, getFilters, getMovementReasons, getPart, getParts, importParts, previewPartsImport, updatePart, updateStock } from '../api'
 import { isRawEmployee } from '../utils/feature-access.mjs'
-import { canEditAnyWorkshop, canEditWorkshop, showControl, getUser } from '../auth'
-import { INVENTORY_SCOPE_KEYS, defaultInventoryWorkshop, initialInventoryWorkshop, inventoryScope, inventoryRouteQuery } from '../utils/inventory-scope.mjs'
+import { canEditAnyWorkshop, canEditWorkshop, getToken, getUser } from '../auth'
+import { INVENTORY_SCOPE_KEYS, canReadAllStockWorkshops, defaultInventoryWorkshop, initialInventoryWorkshop, inventoryScope, inventoryRouteQuery, stockReadScope } from '../utils/inventory-scope.mjs'
 import { parseStockQuantity, stockQuantityStep } from '../utils/stock-quantity.mjs'
 import { stockHealth } from '../utils/stock-health.mjs'
 import { boundedPage, createListViewState, selectedRowsFromIds } from '../utils/list-view-state.mjs'
+import { partDocumentsRoute } from '../utils/spare-documents.mjs'
 
 const router = useRouter()
 const route = useRoute()
+const initialViewToken = getToken()
 function readStored(key, fallback) { try { const value=JSON.parse(window.localStorage.getItem(key)||'null'); return value ?? fallback } catch { return fallback } }
 const overviewStorageKey = `spare-parts-inventory-overview:${getUser()?.id || 'unknown'}`
 function initialOverview(){try{const stored=JSON.parse(sessionStorage.getItem(overviewStorageKey));if(typeof stored==='boolean')return stored}catch{}return window.innerWidth>760 && window.innerHeight>=850}
@@ -394,18 +433,32 @@ const total = ref(0)
 const areas = ref([])
 const partTypes = ref([])
 const workshops = ref([])
-const dashboard = ref({ partTypes:0, inventoryRecords:0, totalStock:0, totalValue:0, lowStock:0, missingPrice:0, missingReorderPoint:0, pendingApproval:0, unitTotals:[], scopeBreakdown:[] })
+const dashboard = ref({ partTypes:0, inventoryRecords:0, totalStock:0, totalValue:0, lowStock:0, missingPrice:0, missingReorderPoint:0, unitTotals:[], scopeBreakdown:[] })
 const hasRouteScope = route.query.scope || INVENTORY_SCOPE_KEYS.some(key => route.query[key] !== undefined)
-const defaultWorkshop = defaultInventoryWorkshop(getUser())
+const stockUser = getUser()
+const canSwitchStockWorkshop = canReadAllStockWorkshops(stockUser)
+const defaultWorkshop = defaultInventoryWorkshop(stockUser)
 const filterStorageKey = `spare-parts-inventory-filters-v2:${getUser()?.id || 'unknown'}:${defaultWorkshop || 'all'}`
 const savedQuery = hasRouteScope ? {} : readStored(filterStorageKey, {})
-const query = reactive({ page: 1, pageSize: 20, searchKeyword: '', warehouseAreaName: '', partType: '', stockStatus: '', sort: 'name', lowStock: undefined, ...savedQuery, ...(hasRouteScope ? inventoryScope(route.query) : {}), workshopCode: initialInventoryWorkshop(getUser(),route.query,savedQuery) })
+const query = reactive({ page: 1, pageSize: 20, searchKeyword: '', warehouseAreaName: '', partType: '', stockStatus: '', sort: 'name', lowStock: undefined, ...stockReadScope(stockUser, savedQuery), ...(hasRouteScope ? stockReadScope(stockUser, inventoryScope(route.query)) : {}), workshopCode: initialInventoryWorkshop(stockUser,route.query,savedQuery) })
 const returnState = createListViewState({ view:'inventory-v2', user:getUser(), scope:route.query, queryKeys:Object.keys(query) })
 const savedView = returnState.read()
-if (savedView) Object.assign(query, savedView.query)
+const returnedDetailId = router.options.history.state?.inventoryDetailId
+if (savedView) {
+  const scope = returnedDetailId && savedView.query.workshopCode
+    ? { ...route.query, workshopCode: savedView.query.workshopCode }
+    : route.query
+  Object.assign(query, stockReadScope(stockUser, savedView.query), { workshopCode: initialInventoryWorkshop(stockUser, scope) })
+}
+if ((savedView?.query?.workshopCode ?? savedQuery.workshopCode) !== query.workshopCode) { query.warehouseAreaName=''; query.page=1 }
+if (usesTextPartLocation(query.workshopCode)) {
+  query.warehouseAreaName = ''
+  if (query.partType === '未填写') query.partType = ''
+}
 query.page = boundedPage(query.page)
 query.pageSize = [20,50,100].includes(Number(query.pageSize)) ? Number(query.pageSize) : 20
-let viewAlive = true
+let viewAlive = true, initialReadComplete = false, pendingInventoryReads = 0, appliedInventoryQuery = ''
+let automaticRead
 const hasActiveFilters=computed(()=>Boolean(query.searchKeyword || query.workshopCode!==defaultWorkshop || query.warehouseAreaName || query.partType || query.stockStatus || query.lowStock || query.sort!=='name'))
 const stockStatusLabel = computed(() => ({zero:'零库存',low:'需要补充',normal:'库存正常',unconfigured:'订购点未配置'}[query.stockStatus] || '已筛选'))
 const typeBreakdownVisible = ref(false)
@@ -413,11 +466,74 @@ function scopeType(row,type){ return row.typeSummaries?.find(item=>item.partType
 function quantities(items=[]){ return items.map(item=>`${formatNumber(item.total)}${item.unit}`).join('、') || '—' }
 const detailVisible = ref(false)
 const currentPart = ref(null)
+const desktopDocumentsRoute = computed(() => nativeAndroid ? undefined : partDocumentsRoute(currentPart.value, getUser(), route.fullPath))
+const showReserveSettings = computed(() => nativeAndroid && currentPart.value?.workshopCode === 'qu_making')
+const reserveEditing = ref(false)
+const reserveSaving = ref(false)
+const reserveForm = reactive({ maxStock: '', reorderPoint: '' })
+const detailShowsWorkshop = computed(() => Boolean(currentPart.value?.workshopName && currentPart.value.workshopCode !== query.workshopCode))
+const detailLocation = computed(() => {
+  const row = currentPart.value
+  if (!row) return { primary: '', secondary: '' }
+  if (usesTextPartLocation(row.workshopCode) || row.locationType === 'free_text') return { primary: locationText(row), secondary: '' }
+  const shelf = [row.shelf && valueText(row.shelf, '号架'), row.layer && valueText(row.layer, '层'), row.position && sideText(row.position), row.location && valueText(row.location, '号位')].filter(Boolean).join(' · ')
+  const code = [row.warehouseAreaName, row.locationCode].filter(Boolean).join(' · ')
+  return { primary: code || shelf || '未设置库位', secondary: code ? shelf : '' }
+})
+const detailShowsCountStatus = computed(() => currentPart.value && (!usesTextPartLocation(currentPart.value.workshopCode) || currentPart.value.lastInventoryDate))
+function fillDetailRows(fields) {
+  const layout = []
+  let unpaired
+  for (const field of fields) {
+    const cell = [...field]
+    if (cell[2]) {
+      if (unpaired) unpaired[2] = true
+      unpaired = undefined
+    } else {
+      unpaired = unpaired ? undefined : cell
+    }
+    layout.push(cell)
+  }
+  if (unpaired) unpaired[2] = true
+  return layout
+}
+const desktopLocationFields = computed(() => {
+  const row = currentPart.value
+  if (!row) return []
+  const usesArea = !usesTextPartLocation(row.workshopCode)
+  const location = locationText(row)
+  return fillDetailRows([
+    usesArea && row.warehouseAreaName && ['货区', row.warehouseAreaName],
+    detailShowsWorkshop.value && ['所属车间', row.workshopName],
+    location && [usesArea && row.locationCode ? '库位编码' : '存放位置', usesArea ? row.locationCode || row.locationNote || location : location, true],
+    usesArea && row.shelf && ['货架', valueText(row.shelf, '号')],
+    usesArea && row.layer && ['层数', valueText(row.layer, '层')],
+    usesArea && row.position && ['方位', sideText(row.position)],
+    usesArea && row.location != null && ['货位', row.location]
+  ].filter(Boolean))
+})
+const detailMaterialFields = computed(() => {
+  if (!currentPart.value) return []
+  const row = currentPart.value
+  const fields = [
+    ['规格型号', row.spec, true],
+    ['用途', row.usageDescription, true],
+    ['备件类型', row.partType],
+    [usesTextPartLocation(row.workshopCode) ? '订购值' : '订购点', showReserveSettings.value ? null : row.reorderPoint],
+    ['最高储备', showReserveSettings.value ? null : row.maxStock],
+    ['不含税单价', showPartPrice(row) ? row.price + ' 元' : null],
+    ['最近盘点', row.lastInventoryDate],
+    ['备注', row.remark, true]
+  ].filter(([, value]) => value != null && String(value).trim() !== '')
+  if (detailShowsCountStatus.value) fields.push(['盘点状态', row.inventoryStatus || '未盘点'])
+  return nativeAndroid ? fields : fillDetailRows(fields)
+})
 const stockVisible = ref(false)
 const stockPart = ref(null)
 const stockSubmitting = ref(false)
 const stockError=ref(''), movementReasonsLoading=ref(false), movementReasonsError=ref('')
 let stockBaseline=''
+let stockFromDetail=false
 const stockForm = reactive({ type: 'in', quantity: 1, reasonCode: '', reasonDetail: '', recipient: '' })
 const movementReasons = ref({ in: [], out: [] })
 const selectedRows = ref([])
@@ -425,8 +541,6 @@ const inventoryTable = ref(null)
 const selectingAll = ref(false)
 const exporting = ref(false)
 const selectablePageRows = computed(() => list.value.filter(row => canEditWorkshop(row.workshopCode)))
-const pageSelected = computed(() => selectablePageRows.value.length > 0 && selectablePageRows.value.every(row => selectedRows.value.some(item => item._id === row._id)))
-const pageIndeterminate = computed(() => !pageSelected.value && selectablePageRows.value.some(row => selectedRows.value.some(item => item._id === row._id)))
 const allFilteredSelected = computed(() => total.value > 0 && selectedRows.value.length >= total.value)
 let selectAllToken = 0, syncingSelection = false
 function onSelectionChange(rows) { if (!syncingSelection) selectedRows.value = rows }
@@ -454,18 +568,44 @@ async function selectAllFiltered() {
 const deleteVisible = ref(false)
 const deleteChecking = ref(false)
 const deleteSubmitting = ref(false)
+const removingPart = ref(false)
 const deletePreview = ref({results:[],eligibleIds:[],eligibleCount:0,blockedCount:0})
 const batchVisible = ref(false)
 const batchSubmitting = ref(false)
 const batchRows = ref([])
 const batchForm = reactive({ type: 'out', reasonCode: '', reasonDetail: '', recipient: '' })
-const columnOptions = [
-  { value: 'model', label: '绑定模型' }, { value: 'workshop', label: '所属车间' }, { value: 'partType', label: '备件类型' }, { value: 'spec', label: '规格型号' },
+const baseColumnOptions = [
+  { value: 'spec', label: '规格型号' }, { value: 'partType', label: '备件类型' }, { value: 'model', label: '绑定模型' }, { value: 'workshop', label: '所属车间' },
   { value: 'location', label: '货区 / 库位' }, { value: 'reorderPoint', label: '订购点' }, { value: 'status', label: '库存状态' }
 ]
-const visibleColumns = ref(readStored('spare-parts-inventory-columns-v2', ['spec','location','reorderPoint','status']))
+const columnOptions = computed(() => baseColumnOptions.map(item =>
+  item.value === 'location' && !queryUsesArea.value ? { ...item, label: '存放位置' } : item))
+const defaultColumns = ['spec', 'partType', 'location', 'reorderPoint', 'status']
+const columnUser = getUser()
+const columnOwner = columnUser?.id || columnUser?._id || columnUser?.username
+const columnStoragePrefix = columnOwner ? `spare-parts-inventory-columns-v3:${encodeURIComponent(columnOwner)}` : ''
+const areaColumnKey = columnStoragePrefix && `${columnStoragePrefix}:area`
+const textLocationColumnKey = columnStoragePrefix && `${columnStoragePrefix}:text`
+function normalizeColumns(columns) {
+  return baseColumnOptions.map(item => item.value).filter(value => columns.includes(value))
+}
+function readColumns(key) {
+  const saved = key ? readStored(key, null) : null
+  return Array.isArray(saved) ? normalizeColumns(saved) : [...defaultColumns]
+}
+const areaColumns = ref(readColumns(areaColumnKey))
+const textLocationColumns = ref(readColumns(textLocationColumnKey))
+const visibleColumns = computed({
+  get: () => queryUsesArea.value ? areaColumns.value : textLocationColumns.value,
+  set: value => {
+    const [selection, key] = queryUsesArea.value ? [areaColumns, areaColumnKey] : [textLocationColumns, textLocationColumnKey]
+    selection.value = normalizeColumns(value)
+    if (key) {
+      try { window.localStorage.setItem(key, JSON.stringify(selection.value)) } catch { /* The current view still uses the selected columns. */ }
+    }
+  }
+})
 const columnConfigVisible=ref(false)
-function inventoryAction(action){if(action==='import')return openImport();if(action==='export')return exportCurrent();if(action==='columns')columnConfigVisible.value=true}
 const canEditAny = !nativeAndroid && canEditAnyWorkshop()
 const bindingVisible=ref(false), bindingTarget=ref(null), bindingId=ref(null), bindingSaving=ref(false)
 function canBindModel(row){ if(nativeAndroid || !row || !canEditAnyWorkshop())return false;const scopes=String(row.assetWorkshopCodes || row.workshopCode || '').split(',').filter(Boolean);return scopes.length>0 && scopes.every(canEditWorkshop) }
@@ -476,6 +616,10 @@ const createSubmitting = ref(false)
 const importVisible = ref(false)
 const importSubmitting = ref(false)
 const importPreviewing = ref(false)
+const importBusy = computed(() => importSubmitting.value || importPreviewing.value)
+const importRole = getUser()?.role
+const importIsAdmin = importRole === 'admin'
+const importAssignedWorkshop = canEditAny && !importIsAdmin ? importRole : ''
 const templateDownloading = ref(false)
 const errorReportDownloading = ref(false)
 const importWorkshopCode = ref('')
@@ -491,9 +635,11 @@ const editTarget = ref(null)
 const editForm = reactive({ workshopCode:'', materialCode:'', materialDesc:'', modelId:null, spec:'', partType:'', brand:'', unit:'个', warehouseAreaName:'', locationCode:'', locationNote:'', reorderPoint:null, maxStock:null, price:null, usageDescription:'', remark:'' })
 let listRequestToken = 0
 const editableWorkshops = computed(() => workshops.value.filter(item => canEditWorkshop(item.code)))
-const currentWorkshopName = computed(() => query.workshopCode ? `${workshops.value.find(item => item.code === query.workshopCode)?.name || '当前车间'}的` : '全部车间的')
 const currentReasonOptions = computed(() => movementReasons.value[stockForm.type] || [])
 const batchReasonOptions = computed(() => movementReasons.value[batchForm.type] || [])
+const queryUsesArea = computed(() => !usesTextPartLocation(query.workshopCode))
+const showPartTypeFilter = computed(() => queryUsesArea.value || partTypes.value.length > 0)
+const detailShowsModel = ref(false)
 const createUsesArea = computed(() => createForm.workshopCode !== 'qu_making')
 const editUsesArea = computed(() => editForm.workshopCode !== 'qu_making')
 const unitSummary = computed(() => (dashboard.value.unitTotals||[]).map(item=>`${formatNumber(item.total)}${item.unit}`).join('、') || '库存数量按单位独立统计')
@@ -507,21 +653,34 @@ const inventoryHealth = stockHealth
 function stockQuantityLabel(row){return ({zero:'库存量为零',low:'库存量不足',normal:'库存量充足',unconfigured:'订购点未配置'})[inventoryHealth(row).key]}
 function valueText(value, suffix) { return value === null || value === undefined || value === '' ? '-' : `${value}${suffix}` }
 function locationText(row) {
+  if (usesTextPartLocation(row.workshopCode)) return textPartLocation(row)
   if (row.locationType === 'free_text') return [row.warehouseAreaName, row.locationNote].filter(Boolean).join(' · ') || '位置待确认'
   if (row.locationCode) return `${row.warehouseAreaName || '未指定'} · ${row.locationCode}`
   const bits = [row.warehouseAreaName, valueText(row.shelf, '号架'), valueText(row.layer, '层')].filter(value => value && value !== '-')
   return bits.join(' · ') || '未设置库位'
 }
-function inventoryTag(status) { return status === '已完成' ? 'success' : status === '待审批' ? 'warning' : 'info' }
+function inventoryTag(status) { return status === '已完成' ? 'success' : 'info' }
 function sideText(value) { return String(value) === '1' ? '东侧' : String(value) === '2' ? '西侧' : '-' }
 function workshopName(code) { return workshops.value.find(item => item.code === code)?.name || ({raw_grain:'原粮车间',qu_making:'制曲车间',brewing:'酿酒车间'})[code] || code || '未分车间' }
 
+async function trackInventoryRead(request) {
+  pendingInventoryReads++
+  try {
+    return await request()
+  } finally {
+    pendingInventoryReads--
+  }
+}
+
 async function load() {
+  automaticRead?.abort()
   const token = ++listRequestToken
+  const requestedQuery = { ...query }
+  appliedInventoryQuery = JSON.stringify(requestedQuery)
   loading.value = true
   loadError.value = ''
   try {
-    const result = await getParts({ ...query })
+    const result = await trackInventoryRead(() => getParts(requestedQuery))
     if (token !== listRequestToken) return
     const lastPage = Math.max(1, Math.ceil((Number(result.total) || 0) / query.pageSize))
     if (query.page > lastPage) { query.page = lastPage; return load() }
@@ -542,14 +701,15 @@ async function loadFilters() {
   const result = await getFilters({ workshopCode: requestedWorkshop || undefined })
   if (token !== filterRequestToken || requestedWorkshop !== query.workshopCode) return
   areas.value = result.data?.areas || []
-  partTypes.value = result.data?.partTypes || []
+  const types = result.data?.partTypes || []
+  partTypes.value = usesTextPartLocation(requestedWorkshop) ? types.filter(type => type && type !== '未填写') : types
   workshops.value = result.data?.workshops || []
 }
 
 let dashboardToken=0
 async function loadDashboard() {
   const token=++dashboardToken
-  const result=await getDashboard({...query})
+  const result=await trackInventoryRead(()=>getDashboard({...query}))
   if(token!==dashboardToken)return
   dashboard.value=result.data?.dashboard||dashboard.value
 }
@@ -566,25 +726,117 @@ async function loadOperationOptions() {
 }
 
 async function refreshAll() {
-  await Promise.allSettled([load(), loadDashboard(), loadFilters()])
+  await Promise.allSettled([load(), loadDashboard(), trackInventoryRead(loadFilters)])
+}
+useAppPullRefresh(refreshAll,{blocked:()=>loading.value||detailVisible.value||stockVisible.value||createVisible.value||editVisible.value||importVisible.value||bindingVisible.value||batchVisible.value||deleteVisible.value})
+
+function canRefreshInventory() {
+  return viewAlive && initialReadComplete && Boolean(initialViewToken) && getToken() === initialViewToken
+    && document.visibilityState === 'visible' && route.path === '/inventory'
+    && !loading.value && !pendingInventoryReads && appliedInventoryQuery === JSON.stringify(query)
+    && !selectedRows.value.length && !selectingAll.value && !syncingSelection && !exporting.value
+    && ![detailVisible, stockVisible, createVisible, editVisible, importVisible, bindingVisible, batchVisible,
+      deleteVisible, columnConfigVisible, typeBreakdownVisible, reserveEditing, reserveSaving, stockSubmitting,
+      createSubmitting, editSubmitting, importSubmitting, importPreviewing, bindingSaving, batchSubmitting,
+      deleteSubmitting, deleteChecking, removingPart, movementReasonsLoading, templateDownloading, errorReportDownloading]
+      .some(flag => flag.value)
 }
 
-function search() { if (query.stockStatus) query.lowStock = undefined; query.page = 1; clearSelection(); Promise.allSettled([load(), loadDashboard(), loadFilters()]) }
-function workshopChanged(){ query.warehouseAreaName=''; search() }
+async function refreshVisibleInventory() {
+  const requestedQuery = { ...query }
+  const listToken = listRequestToken
+  const metricsToken = dashboardToken
+  const controller = new AbortController()
+  automaticRead = controller
+  const options = { signal: controller.signal, silentError: true }
+  const current = () => !controller.signal.aborted && canRefreshInventory()
+    && listToken === listRequestToken && metricsToken === dashboardToken
+  try {
+    const [parts, metrics] = await Promise.allSettled([
+      getParts(requestedQuery, options),
+      getDashboard(requestedQuery, options)
+    ])
+    if (!current() || parts.status !== 'fulfilled' || metrics.status !== 'fulfilled') return
+    const updatedDashboard = metrics.value.data?.dashboard
+    let latestParts = parts.value
+    let updatedTotal = Number(latestParts.total)
+    if (!Number.isSafeInteger(updatedTotal) || updatedTotal < 0 || !updatedDashboard) return
+    let page = requestedQuery.page
+    const lastPage = () => Math.max(1, Math.ceil(updatedTotal / requestedQuery.pageSize))
+    if (page > lastPage()) {
+      page = lastPage()
+      latestParts = await getParts({ ...requestedQuery, page }, options)
+      if (!current()) return
+      updatedTotal = Number(latestParts.total)
+    }
+    if (!Array.isArray(latestParts.data) || !Number.isSafeInteger(updatedTotal) || updatedTotal < 0 || page > lastPage()) return
+    query.page = page
+    appliedInventoryQuery = JSON.stringify(query)
+    list.value = latestParts.data
+    total.value = updatedTotal
+    dashboard.value = updatedDashboard
+    loadError.value = ''
+  } finally {
+    automaticRead = undefined
+  }
+}
+
+useVisiblePageRefresh(refreshVisibleInventory, { enabled: !nativeAndroid, canRefresh: canRefreshInventory, intervalMs: 15000 })
+
+function search() { if (!query.workshopCode) query.workshopCode=defaultWorkshop; if (query.stockStatus) query.lowStock = undefined; query.page = 1; clearSelection(); void refreshAll() }
+function workshopChanged(){
+  if(!query.workshopCode)query.workshopCode=defaultWorkshop
+  query.warehouseAreaName=''
+  query.partType=''
+  areas.value=[]
+  partTypes.value=[]
+  search()
+}
 function resetFilters() {
   Object.assign(query, { page: 1, searchKeyword: '', workshopCode: defaultWorkshop, warehouseAreaName: '', partType: '', stockStatus: '', sort: 'name', lowStock: undefined })
   clearSelection()
-  Promise.allSettled([load(), loadDashboard(), loadFilters()])
+  void refreshAll()
 }
 function showLowStock() { query.lowStock = '1'; query.stockStatus = ''; query.sort = 'stockAsc'; search() }
 function clearLowStock() { query.lowStock = undefined; query.sort = 'name'; search() }
 function goStatistics(partType) { goScoped('/statistics',partType?{partType}:{}) }
-function openDetail(row) {
+function openDetail(row, showModel = false) {
+  reserveEditing.value = false
+  detailShowsModel.value = showModel
   currentPart.value = row
   detailVisible.value = true
 }
-async function openLinkedPart(id=route.query.inventoryId){if(typeof id!=='string'||!/^\d+$/.test(id))return;try{const result=await getPart(id);if(viewAlive&&route.path==='/inventory'&&result.data)openDetail(result.data)}catch{if(viewAlive)ElMessage.warning('引用的库存记录不存在或已停用')}}
-function locate3d(row) { router.push({ path: '/warehouse-3d', query: { partId: row._id, workshopCode: row.workshopCode } }) }
+function editReserve() {
+  reserveForm.maxStock = currentPart.value.maxStock ?? ''
+  reserveForm.reorderPoint = currentPart.value.reorderPoint ?? ''
+  reserveEditing.value = true
+}
+async function saveReserve() {
+  const part = currentPart.value
+  if (!reserveEditing.value || reserveSaving.value || !showReserveSettings.value || !canEditWorkshop(part?.workshopCode)) return
+  reserveSaving.value = true
+  try {
+    const result = await updatePart(part._id, {
+      maxStock: reserveForm.maxStock === '' ? null : reserveForm.maxStock,
+      reorderPoint: reserveForm.reorderPoint === '' ? null : reserveForm.reorderPoint
+    })
+    if (!viewAlive) return
+    if (currentPart.value?._id === part._id) {
+      currentPart.value = { ...currentPart.value, maxStock: result.data.maxStock, reorderPoint: result.data.reorderPoint }
+      reserveEditing.value = false
+    }
+    ElMessage.success(result.msg || '储备设置已保存')
+    await refreshAll()
+  } catch {
+    // The request layer displays the error. Keep the fields available for retry.
+  } finally { reserveSaving.value = false }
+}
+async function openLinkedPart(id=route.query.inventoryId){if(typeof id!=='string'||!/^\d+$/.test(id))return;try{const result=await trackInventoryRead(()=>getPart(id));if(viewAlive&&route.path==='/inventory'&&result.data)openDetail(result.data)}catch{if(viewAlive)ElMessage.warning('引用的库存记录不存在或已停用')}}
+function locationAction(row) {
+  if (usesTextPartLocation(row.workshopCode)) return displayedPartModel(row).trim() ? '3D模型' : ''
+  return '3D定位'
+}
+function locate3d(row) { if(usesTextPartLocation(row.workshopCode)) { if (locationAction(row)) openDetail(row, true); return } router.push({ path: '/warehouse-3d', query: { partId: row._id, workshopCode: row.workshopCode } }) }
 function goScoped(path, extra={}) { router.push({ path, query: inventoryRouteQuery(query,extra) }) }
 function goReplenishment() { goScoped('/replenishment') }
 
@@ -592,20 +844,20 @@ function defaultEditableWorkshop() {
   return query.workshopCode && canEditWorkshop(query.workshopCode) ? query.workshopCode : (editableWorkshops.value[0]?.code || '')
 }
 function openCreate() {
-  createModelMode.value='public'
-  createLocation.value=emptyPartLocation()
   const workshopCode = defaultEditableWorkshop()
+  createModelMode.value=usesTextPartLocation(workshopCode)?'unbound':'public'
+  createLocation.value=emptyPartLocation()
   Object.assign(createForm, { workshopCode, materialCode:'', materialDesc:'', modelId:null, spec:'', partType:'', unit:'个', totalStock:0, warehouseAreaName:'', locationCode:'', locationNote:'', reorderPoint:null, maxStock:null, price:null, usageDescription:'', remark:'' })
   createVisible.value = true
 }
 async function submitCreate() {
   if (!createForm.workshopCode || !createForm.materialCode.trim() || !createForm.materialDesc.trim() || (createUsesArea.value && !createForm.warehouseAreaName.trim())) return ElMessage.warning(`请完整填写车间、物料编码、物料名称${createUsesArea.value?'和货区':''}`)
   if (!createForm.unit.trim()) return ElMessage.warning('请填写单位')
-  if (createModelMode.value==='bound' && !createForm.modelId) return ElMessage.warning('请选择要关联的3D模型，或改用公共模型')
+  if (createModelMode.value==='bound' && !createForm.modelId) return ElMessage.warning(createUsesArea.value?'请选择要关联的3D模型，或改用公共模型':'请选择要关联的3D模型，或选择未绑定模型')
   let location
   try { location=locationEntryPayload(createLocation.value,createForm.workshopCode) } catch(error) { return ElMessage.warning(error.message) }
   createSubmitting.value = true
-  try { await createPart({ ...createForm, modelId:createModelMode.value==='bound' ? createForm.modelId : undefined, ...location }); ElMessage.success('备件已新增'); createVisible.value=false; query.workshopCode=createForm.workshopCode; await refreshAll() } finally { createSubmitting.value=false }
+  try { await createPart({ ...createForm, unit:createUsesArea.value?createForm.unit:'个', modelId:createModelMode.value==='bound' ? createForm.modelId : undefined, ...location }); ElMessage.success('备件已新增'); createVisible.value=false; query.workshopCode=createForm.workshopCode; await refreshAll() } finally { createSubmitting.value=false }
 }
 function openEdit(row) {
   if (!canEditWorkshop(row.workshopCode)) return ElMessage.warning('当前账号只能编辑所属车间备件')
@@ -633,18 +885,24 @@ async function submitEdit() {
   } finally { editSubmitting.value=false }
 }
 async function removePart(row) {
+  if (removingPart.value) return
+  removingPart.value = true
   try {
-    await ElMessageBox.confirm(`确认删除“${row.materialCode} ${row.materialDesc}”吗？仅零库存、无待审批盘点且未关联设备型号的备件可以删除；历史流水会保留。`,'删除备件',{type:'warning',confirmButtonText:'确认删除'})
-  } catch { return }
-  try { await deletePart(row._id) } catch(error) {
-    const reason=error.response?.data?.details?.results?.find(item=>!item.canDelete)?.reason
-    if(reason)ElMessage.warning(reason)
-    return
+    try {
+      await ElMessageBox.confirm(`确认删除“${row.materialCode} ${row.materialDesc}”吗？仅零库存的备件可以删除；历史流水会保留。`,'删除备件',{type:'warning',confirmButtonText:'确认删除'})
+    } catch { return }
+    try { await deletePart(row._id) } catch(error) {
+      const reason=error.response?.data?.details?.results?.find(item=>!item.canDelete)?.reason
+      if(reason)ElMessage.warning(reason)
+      return
+    }
+    ElMessage.success('备件已从一览中删除，历史流水已保留')
+    if(currentPart.value?._id===row._id){detailVisible.value=false;currentPart.value=null}
+    clearSelection()
+    await refreshAll()
+  } finally {
+    removingPart.value = false
   }
-  ElMessage.success('备件已从一览中删除，历史流水已保留')
-  if(currentPart.value?._id===row._id){detailVisible.value=false;currentPart.value=null}
-  clearSelection()
-  await refreshAll()
 }
 function clearSelection(){selectAllToken++;selectingAll.value=false;inventoryTable.value?.clearSelection();selectedRows.value=[]}
 async function openBatchDelete(){
@@ -666,49 +924,105 @@ async function submitBatchDelete(){
     if(error.response?.data?.details?.results)deletePreview.value=error.response.data.details
   }finally{deleteSubmitting.value=false}
 }
-function openImport() { importWorkshopCode.value=defaultEditableWorkshop(); importFile.value=null; importPreview.value=null; importUploadRef.value?.clearFiles(); importVisible.value=true }
+function canImportInCurrentSession() {
+  return viewAlive && canEditAny && Boolean(initialViewToken) && getToken() === initialViewToken && getUser()?.role === importRole
+}
+function openImport() {
+  if (!canImportInCurrentSession()) return ElMessage.warning('当前账号没有导入备件的权限')
+  importWorkshopCode.value = importAssignedWorkshop
+  clearImportFile()
+  importUploadRef.value?.clearFiles()
+  importVisible.value = true
+}
 function handleImportFile(file) { importFile.value=file.raw || null; importPreview.value=null }
 function clearImportFile() { importFile.value=null; importPreview.value=null }
+function importTarget() {
+  if (!importVisible.value || !canImportInCurrentSession()) return ''
+  const code = importWorkshopCode.value
+  if (!code || !canEditWorkshop(code)) return ''
+  return importIsAdmin || code === importAssignedWorkshop ? code : ''
+}
+function importFormData(workshopCode, file) {
+  const formData = new FormData()
+  formData.append('workshopCode', workshopCode)
+  formData.append('file', file)
+  return formData
+}
 function saveBlob(blob, name) { const url=URL.createObjectURL(blob);const link=document.createElement('a');link.href=url;link.download=name;document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url) }
 async function exportCurrent() { exporting.value=true; try { const blob=await exportParts({ ...query, page: undefined, pageSize: undefined }); saveBlob(blob, `备件台账-${new Date().toISOString().slice(0,10)}.xlsx`); ElMessage.success(`已导出 ${total.value} 条当前筛选结果`) } finally { exporting.value=false } }
-async function downloadImportTemplate() { if(!importWorkshopCode.value)return ElMessage.warning('请先选择车间');templateDownloading.value=true;try{const blob=await downloadPartsImportTemplate(importWorkshopCode.value);const name=workshops.value.find(item=>item.code===importWorkshopCode.value)?.name||'车间';saveBlob(blob,`${name}备件导入模板.xlsx`)}finally{templateDownloading.value=false} }
+async function downloadImportTemplate() {
+  const workshopCode = importTarget()
+  if (!workshopCode) return ElMessage.warning('请先选择导入车间')
+  templateDownloading.value = true
+  try {
+    const blob = await downloadPartsImportTemplate(workshopCode)
+    if (canImportInCurrentSession()) saveBlob(blob, `${workshopName(workshopCode)}备件导入模板.xlsx`)
+  } finally { templateDownloading.value = false }
+}
 async function previewImport() {
-  if (!importWorkshopCode.value || !importFile.value) return ElMessage.warning('请选择车间和 .xlsx 台账文件')
-  const formData=new FormData();formData.append('workshopCode',importWorkshopCode.value);formData.append('file',importFile.value)
-  importPreviewing.value=true;try{const result=await previewPartsImport(formData);importPreview.value=result.data;ElMessage[result.data?.errorCount?'warning':'success'](result.msg)}catch(error){importPreview.value=error.response?.data?.details||null}finally{importPreviewing.value=false}
+  if (importBusy.value) return
+  const workshopCode = importTarget(), file = importFile.value
+  if (!workshopCode || !file) return ElMessage.warning('请选择导入车间和 .xlsx 台账文件')
+  importPreviewing.value = true
+  importPreview.value = null
+  try {
+    const result = await previewPartsImport(importFormData(workshopCode, file))
+    if (importTarget() !== workshopCode || importFile.value !== file) return
+    if (result.data?.workshopCode !== workshopCode) return ElMessage.error('校验结果与目标车间不一致，请重新校验')
+    importPreview.value = { ...result.data, file }
+    ElMessage[result.data.errorCount ? 'warning' : 'success'](result.msg)
+  } catch {
+    // The API client already displays the request error.
+  } finally { importPreviewing.value = false }
 }
 async function downloadImportErrorReport() {
-  if (!importWorkshopCode.value || !importFile.value || !importPreview.value?.errorCount) return ElMessage.warning('请先校验存在问题的台账')
-  const formData = new FormData(); formData.append('workshopCode', importWorkshopCode.value); formData.append('file', importFile.value)
+  const workshopCode = importTarget(), file = importFile.value, preview = importPreview.value
+  if (!workshopCode || !file || !preview?.errorCount || preview.workshopCode !== workshopCode || preview.file !== file) return ElMessage.warning('请先校验存在问题的台账')
   errorReportDownloading.value = true
   try {
-    const blob = await downloadPartsImportErrorReport(formData)
-    const name = workshops.value.find(item => item.code === importWorkshopCode.value)?.name || '车间'
-    saveBlob(blob, `${name}备件导入错误修正表.xlsx`)
+    const blob = await downloadPartsImportErrorReport(importFormData(workshopCode, file))
+    if (canImportInCurrentSession()) saveBlob(blob, `${workshopName(workshopCode)}备件导入错误修正表.xlsx`)
   } finally { errorReportDownloading.value = false }
 }
 async function submitImport() {
-  if (!importWorkshopCode.value) return ElMessage.warning('请选择导入车间')
-  if (!importFile.value) return ElMessage.warning('请选择 .xlsx 台账文件')
-  if (!importPreview.value || importPreview.value.errorCount) return ElMessage.warning('请先完成文件校验并修正全部问题')
-  const formData = new FormData(); formData.append('workshopCode', importWorkshopCode.value); formData.append('file', importFile.value)
-  importSubmitting.value=true
-  try { const result=await importParts(formData); ElMessage.success(result.msg || '导入完成'); importVisible.value=false; query.workshopCode=importWorkshopCode.value; await refreshAll() } finally { importSubmitting.value=false }
+  if (importBusy.value) return
+  const workshopCode = importTarget(), file = importFile.value, preview = importPreview.value
+  if (!workshopCode || !file) return ElMessage.warning('请选择导入车间和 .xlsx 台账文件')
+  if (!preview || preview.errorCount || preview.workshopCode !== workshopCode || preview.file !== file) return ElMessage.warning('请先按目标车间校验文件并修正全部问题')
+  importSubmitting.value = true
+  try {
+    const result = await importParts(importFormData(workshopCode, file))
+    if (!canImportInCurrentSession()) return
+    ElMessage.success(`${workshopName(workshopCode)} · ${result.msg || '导入完成'}`)
+    importVisible.value = false
+    if (query.workshopCode === workshopCode) await refreshAll()
+    else {
+      query.workshopCode = workshopCode
+      workshopChanged()
+    }
+  } finally { importSubmitting.value = false }
 }
-function openStock(row) {
+function openStock(row, fromDetail = false) {
   if (!canEditWorkshop(row.workshopCode)) return ElMessage.warning('当前账号只能调整所属车间库存')
   if (loading.value || loadError.value) return ElMessage.warning('请先刷新库存，再进行出入库操作')
-  if (row.inventoryStatus==='待审批') return ElMessage.warning('该备件盘点待审批，暂不能出入库')
   stockPart.value = row
+  stockFromDetail = fromDetail
+  if (fromDetail) detailVisible.value = false
   Object.assign(stockForm, { type: 'in', quantity: 1, reasonCode: '', reasonDetail: '', recipient: '' })
   stockError.value='';stockBaseline=JSON.stringify(stockForm)
   stockVisible.value = true
   if(!currentReasonOptions.value.length)void loadOperationOptions()
 }
-async function closeStock(done) {
+function finishStock(row = stockPart.value) {
+  stockVisible.value = false
+  if (stockFromDetail && viewAlive && row) openDetail(row, detailShowsModel.value)
+  stockFromDetail = false
+}
+async function closeStock(done, restoreDetail = true) {
   if(stockSubmitting.value)return
   if(stockVisible.value&&JSON.stringify(stockForm)!==stockBaseline)try{await ElMessageBox.confirm('出入库内容尚未提交，确定放弃吗？','放弃填写',{confirmButtonText:'放弃',cancelButtonText:'继续填写'})}catch{return}
-  stockVisible.value=false
+  if (!restoreDetail) stockFromDetail = false
+  finishStock()
   if(typeof done==='function')done()
 }
 async function submitStock() {
@@ -723,9 +1037,9 @@ async function submitStock() {
   stockSubmitting.value = true
   try {
     try { await ElMessageBox.confirm(`确认${action} ${quantity} ${stockPart.value.unit || '个'}？`, `${action}确认`, { type: 'warning' }) } catch { return }
-    await updateStock(targetId,payload)
+    const result = await updateStock(targetId,payload)
     ElMessage.success(`${action}完成`)
-    stockVisible.value = false
+    finishStock(result.data || stockPart.value)
     await Promise.allSettled([load(),loadDashboard()])
   } catch(error) {stockError.value=error.response?.data?.msg||'出入库未能确认成功，填写内容已保留。请核对库存和流水后重试。'}
   finally { stockSubmitting.value = false }
@@ -760,13 +1074,20 @@ async function submitBatch() {
 }
 
 watch(query, value => { try { window.localStorage.setItem(filterStorageKey, JSON.stringify({ page: value.page, pageSize: value.pageSize, searchKeyword: value.searchKeyword, workshopCode:value.workshopCode, warehouseAreaName: value.warehouseAreaName, partType:value.partType, stockStatus:value.stockStatus, sort: value.sort, lowStock: value.lowStock })) } catch {} }, { deep: true })
-watch(visibleColumns, value => window.localStorage.setItem('spare-parts-inventory-columns-v2', JSON.stringify(value)), { deep: true })
 watch(() => stockForm.type, () => { stockForm.reasonCode = '' })
 watch(() => batchForm.type, () => { batchForm.reasonCode = '' })
-watch(importWorkshopCode, () => { importPreview.value = null })
-watch(() => createForm.workshopCode, code => {
+watch(importWorkshopCode, () => { importPreview.value = null }, { flush: 'sync' })
+watch(() => createForm.workshopCode, (code, previous) => {
   createForm.warehouseAreaName=''
-  if (code === 'qu_making') createForm.locationCode=''
+  if (usesTextPartLocation(code)) {
+    createForm.locationCode=''
+    createForm.unit='个'
+    createForm.modelId=null
+    createModelMode.value='unbound'
+  } else if (usesTextPartLocation(previous)) {
+    createForm.modelId=null
+    createModelMode.value='public'
+  }
 })
 watch(()=>route.query.inventoryId,id=>openLinkedPart(id))
 function saveInventoryView(){returnState.save({query:{...query},selectedIds:selectedRows.value.map(row=>row._id),scrollTop:window.scrollY})}
@@ -790,7 +1111,7 @@ async function restoreInventoryView(){
   if(viewAlive && token===selectAllToken && signature===JSON.stringify(query)) requestAnimationFrame(()=>{if(viewAlive)window.scrollTo({top:savedView.scrollTop,behavior:'instant'})})
 }
 onBeforeRouteLeave(async to => {
-  if(stockVisible.value){await closeStock();if(stockVisible.value)return false}
+  if(stockVisible.value){await closeStock(undefined, false);if(stockVisible.value)return false}
   if(to.path==='/knowledge' && to.query.library==='parts' && detailVisible.value && currentPart.value?._id){
     router.options.history.replace(route.fullPath,{inventoryDetailId:String(currentPart.value._id)})
   }
@@ -802,8 +1123,12 @@ watch(detailVisible,visible=>{
   }
 })
 window.addEventListener('pagehide',saveInventoryView)
-onBeforeUnmount(()=>{viewAlive=false;selectAllToken++;listRequestToken++;window.removeEventListener('pagehide',saveInventoryView)})
-onMounted(async () => { await Promise.allSettled([refreshAll(), loadOperationOptions(),openLinkedPart(router.options.history.state.inventoryDetailId || route.query.inventoryId)]); await restoreInventoryView() })
+onBeforeUnmount(()=>{viewAlive=false;automaticRead?.abort();selectAllToken++;listRequestToken++;window.removeEventListener('pagehide',saveInventoryView)})
+onMounted(async () => {
+  await Promise.allSettled([refreshAll(), loadOperationOptions(), openLinkedPart(returnedDetailId || route.query.inventoryId)])
+  await restoreInventoryView()
+  initialReadComplete = true
+})
 </script>
 
 <style scoped>
@@ -812,7 +1137,9 @@ onMounted(async () => { await Promise.allSettled([refreshAll(), loadOperationOpt
 
 .inventory-selection-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 20px;background:var(--brand-soft);border-bottom:1px solid var(--line)}.inventory-selection-bar strong{font-size:13px}.inventory-selection-bar strong span{font-size:12px;font-weight:400;color:var(--muted)}.inventory-selection-bar>div{display:flex;flex-wrap:wrap;gap:6px}.inventory-selection-bar .el-button+.el-button{margin-left:0}.delete-summary{line-height:1.7}.deletion-allowed{color:var(--success)}.deletion-blocked{color:var(--danger);white-space:normal}.inventory-detail-dialog .detail-card{width:100%;max-height:none;box-shadow:none;border:0;border-radius:0;overflow:visible}.detail-card-footer{flex-wrap:wrap}:global(.inventory-detail-dialog){display:flex;flex-direction:column;max-height:calc(100dvh - 40px);padding:0!important;border-radius:16px;overflow:hidden}:global(.inventory-detail-dialog .el-dialog__header){padding:16px 22px!important;height:auto;overflow:visible;margin:0;flex:none}:global(.inventory-detail-dialog .el-dialog__body){padding:0}@media(max-width:680px){.inventory-selection-bar{align-items:flex-start;flex-direction:column}.part-form-grid{grid-template-columns:1fr}.part-form-grid .span-2{grid-column:auto}}
 .inventory-metric-grid{grid-template-columns:repeat(auto-fit,minmax(210px,1fr))}.metric-card:is(button){width:100%;color:inherit;font:inherit;text-align:left;cursor:pointer}.metric-card.is-quality{border-top-color:#7a8798}.metric-card.is-quality .metric-icon{color:#536171;background:#f1f3f5}.filter-row{grid-template-columns:minmax(135px,.7fr) minmax(300px,1.65fr) minmax(175px,.85fr) minmax(165px,.8fr) auto;align-items:end}.filter-actions{display:flex;gap:8px;white-space:nowrap}.table-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.column-picker strong{display:block;margin-bottom:8px}.column-picker .el-checkbox-group{display:grid}.stock-meta-grid,.part-form-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}.part-form-grid{margin-top:16px}.part-form-grid .span-2{grid-column:1/-1}.detail-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.table-filter-head{display:flex;align-items:center;gap:5px}.table-filter-head.is-center{justify-content:center}.header-filter-button{display:inline-grid;place-items:center;padding:2px;border:0;background:transparent;color:#a0a8b5;cursor:pointer}.header-filter-button:hover,.header-filter-button.active{color:var(--primary)}
-.material-name-cell{display:block;overflow:visible;white-space:normal;overflow-wrap:anywhere;word-break:break-word;color:var(--ink);font-size:13px;line-height:1.55}.material-code-cell{display:block;color:#667085;background:transparent;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:11px;white-space:normal;overflow-wrap:anywhere}.material-cell{min-width:0;overflow:hidden;display:flex;align-items:center;gap:8px}.material-cell strong{display:inline-block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink);font-size:13px;flex:1;min-width:0}.material-cell span{display:inline-block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted);font-size:11px;flex-shrink:0;max-width:130px}.spec-cell{display:block;color:#4b5563;font-size:12px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.location-cell{display:inline-flex;align-items:center;gap:6px;color:#374151;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}.stock-number{font-size:15px;font-weight:800}.stock-number.is-low{color:var(--danger)}
+.material-name-cell{display:block;overflow:visible;white-space:normal;overflow-wrap:anywhere;word-break:break-word;color:var(--ink);font-size:13px;line-height:1.55}.material-code-cell{display:block;color:#667085;background:transparent;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:11px;white-space:normal;overflow-wrap:anywhere}.material-cell{min-width:0;overflow:hidden;display:flex;align-items:center;gap:8px}.material-cell strong{display:inline-block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink);font-size:13px;flex:1;min-width:0}.material-cell span{display:inline-block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted);font-size:11px;flex-shrink:0;max-width:130px}.spec-cell{display:block;color:#4b5563;font-size:12px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.stock-number{font-size:15px;font-weight:800}.stock-number.is-low{color:var(--danger)}
+.inventory-location-value{display:block;color:#374151;line-height:1.55;white-space:normal;word-break:normal;overflow-wrap:anywhere}
+:deep(.el-table td.inventory-location-column > .cell){white-space:normal;text-overflow:clip}
 .import-workshop-row{width:100%;display:grid;grid-template-columns:1fr auto;gap:10px}.field-hint{display:block;margin-top:6px;color:#7c8798}.import-preview{padding:12px;border:1px solid #b7e4ce;border-radius:12px;background:#f0fbf5}.import-preview.has-errors{border-color:#f2c0c4;background:#fff5f5}.import-preview-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}
 :deep(.el-table .cell){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media(max-width:1250px){.filter-row{grid-template-columns:repeat(2,minmax(0,1fr))}.filter-actions{grid-column:span 2;justify-content:flex-end}}@media(max-width:680px){.inventory-metric-grid{grid-template-columns:1fr}.filter-row{grid-template-columns:1fr}.filter-actions{grid-column:auto}.stock-meta-grid{grid-template-columns:1fr}.detail-actions .el-button{flex:1}.import-workshop-row{grid-template-columns:1fr}}
@@ -831,6 +1158,25 @@ onMounted(async () => { await Promise.allSettled([refreshAll(), loadOperationOpt
 .detail-field dt,.detail-field dd{margin:0;padding:12px;line-height:1.65;overflow-wrap:anywhere}
 .detail-field dt{background:#f5f7fa;font-weight:600;border-right:1px solid var(--line)}
 .detail-field dd{white-space:pre-wrap;min-width:0}
+.compact-detail-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px;margin:4px 0 0}
+.compact-detail-fields>div{display:flex;align-items:baseline;min-width:0;gap:7px;font-size:13px;line-height:1.45}
+.compact-detail-fields dt{color:#586b7d;flex:none}
+.compact-detail-fields dd{min-width:0;margin:0;color:#23374a;white-space:pre-wrap;overflow-wrap:anywhere}
+.compact-detail-fields small{display:block;margin-top:2px;color:#586b7d;font-size:12px}
+.detail-stock-action{min-height:44px;padding:0 6px;border:0;background:none;border-radius:6px;color:#96314a;font:inherit;font-size:13px;font-weight:600;white-space:nowrap;cursor:pointer}
+.detail-stock-action:focus-visible,.detail-reserve-form input:focus-visible{outline:2px solid #96314a;outline-offset:2px}
+.detail-stock-action:disabled{opacity:.55;cursor:default}
+.inventory-dialog-heading .detail-stock-action{margin-inline-start:auto}
+.inventory-detail-close{display:grid;place-items:center;flex:none;width:44px;height:44px;padding:0;border:0;border-radius:7px;background:transparent;color:#506579;font-size:20px;cursor:pointer;touch-action:manipulation}
+.inventory-detail-close:hover{background:#f2f5f8}
+.inventory-detail-close:focus-visible{outline:2px solid #96314a;outline-offset:2px}
+.detail-reserve-heading{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.detail-reserve-heading h3{margin:0;color:#38566c;font-size:14px}
+.detail-reserve-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 10px}
+.detail-reserve-form label{display:grid;gap:4px;font-size:13px;color:#354b60}
+.detail-reserve-form input{width:100%;min-width:0;min-height:44px;padding:6px 9px;border:1px solid #d7e1e9;border-radius:7px;background:#fff;color:#23374a;font:inherit;font-size:16px}
+.detail-reserve-actions{display:flex;justify-content:flex-end;grid-column:1/-1;gap:6px}
+.detail-reserve-actions :deep(.el-button){margin:0}
 @media(max-width:680px){
 .detail-card .detail-hero{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;padding:14px}
 .detail-card .detail-heading h2{font-size:16px}
@@ -840,10 +1186,14 @@ onMounted(async () => { await Promise.allSettled([refreshAll(), loadOperationOpt
 .detail-field dt,.detail-field dd{padding:10px}
 }
 .summary-scope{font-size:12px;color:var(--muted)}
+.inventory-action-heading{display:flex;align-items:center;justify-content:flex-end;gap:6px}
+.inventory-row-icon{flex:none;display:inline-grid;place-items:center;width:28px;height:28px;padding:0;border:0;border-radius:6px;background:transparent;color:#556675;font-size:16px;cursor:pointer}
+.inventory-row-icon:hover{background:var(--brand-soft,#f8edef);color:var(--brand-dark,#8a1c32)}
+.inventory-row-icon:focus-visible{outline:2px solid var(--brand,#b82340);outline-offset:1px}
 .material-name-cell,.spec-cell{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;line-height:1.6}
 .spec-cell{font-weight:400;font-size:13px}
 .metric-unit-list{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:baseline;margin:12px 0}.metric-unit-list>span{white-space:nowrap}.metric-unit-list strong{font-size:24px;margin-right:4px}
-.inventory-dialog-heading{display:flex;align-items:center;justify-content:space-between;gap:16px}.inventory-dialog-heading h2{margin:0;font-size:18px;line-height:1.5}.inventory-dialog-heading .el-button{flex:none}.detail-card-body{overflow:visible}.inventory-row-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px}:deep(.inventory-row-actions .el-button){margin:0;padding:6px;min-height:32px;white-space:nowrap}</style>
+.inventory-dialog-heading{display:flex;align-items:center;justify-content:space-between;gap:16px}.inventory-dialog-heading h2{margin:0;font-size:18px;line-height:1.5}.detail-card-body{overflow:visible}.inventory-row-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px}:deep(.inventory-row-actions .el-button){margin:0;padding:6px;min-height:32px;white-space:nowrap}</style>
 
 
 
@@ -873,8 +1223,4 @@ onMounted(async () => { await Promise.allSettled([refreshAll(), loadOperationOpt
 :deep(.inventory-row-actions .el-button.is-link:not(.is-disabled)),:deep(.mobile-part footer .el-button.is-link:not(.is-disabled)){color:var(--primary,#bd182a)!important}
 :deep(.inventory-row-actions .el-button.is-link:not(.is-disabled):hover),:deep(.mobile-part footer .el-button.is-link:not(.is-disabled):hover){color:#a11325!important}
 @media(max-width:680px){.inventory-summary .inventory-metric-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.overview-card{padding:13px;min-height:142px}.overview-value-card{grid-column:1/-1;grid-row:1}.overview-value{font-size:27px;margin:9px 0 12px}.overview-currency{font-size:28px}.inventory-stock-summary{flex-wrap:wrap;gap:12px;padding:14px}.stock-summary-heading{flex:1}.stock-summary-link{order:1}.stock-unit-grid{flex-basis:100%;order:2;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 10px}.stock-unit strong{font-size:20px}}
-</style>
-
-<style scoped>
-.inventory-summary>summary .summary-refresh{width:34px;height:34px;min-width:34px;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:7px;box-sizing:border-box}.summary-refresh :deep(.el-icon){margin:0;font-size:15px}
 </style>

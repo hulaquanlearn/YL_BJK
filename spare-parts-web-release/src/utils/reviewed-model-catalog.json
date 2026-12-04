@@ -1673,7 +1673,7 @@
         "materialBrand": "尼龙万向轮",
         "materialSpec": "直径150mm 带制动",
         "retrieved": "2026-11-03",
-        "note": "尺寸取自台账物料规格（Codex 提供的物料映射），未核对厂家图纸或实物；未给出部位为示意"
+        "note": "尺寸取自台账物料规格，未核对厂家图纸或实物；未给出部位为示意"
       },
       "requiresReview": false
     },
@@ -1692,7 +1692,7 @@
         "materialBrand": "橡胶万向轮",
         "materialSpec": "直径100mm 无制动",
         "retrieved": "2026-11-03",
-        "note": "尺寸取自台账物料规格（Codex 提供的物料映射），未核对厂家图纸或实物；未给出部位为示意"
+        "note": "尺寸取自台账物料规格，未核对厂家图纸或实物；未给出部位为示意"
       },
       "requiresReview": false
     },
@@ -1808,7 +1808,7 @@
         "materialBrand": "橡胶密封条",
         "materialSpec": "厚10mm*宽25mm",
         "retrieved": "2026-11-03",
-        "note": "尺寸取自台账物料规格（Codex 提供的物料映射），未核对厂家图纸或实物；未给出部位为示意"
+        "note": "尺寸取自台账物料规格，未核对厂家图纸或实物；未给出部位为示意"
       },
       "requiresReview": true
     },
@@ -2199,7 +2199,7 @@
         "materialBrand": "河北苹乐",
         "materialSpec": "200闭风器套筒,透明PC管φ200x5,",
         "retrieved": "2026-11-03",
-        "note": "尺寸取自台账物料规格（Codex 提供的物料映射），未核对厂家图纸或实物；未给出部位为示意"
+        "note": "尺寸取自台账物料规格，未核对厂家图纸或实物；未给出部位为示意"
       },
       "requiresReview": true
     },
@@ -2335,7 +2335,7 @@
         "materialBrand": "止逆器",
         "materialSpec": "CK-N40125,",
         "retrieved": "2026-11-03",
-        "note": "尺寸取自台账物料规格（Codex 提供的物料映射），未核对厂家图纸或实物；未给出部位为示意"
+        "note": "尺寸取自台账物料规格，未核对厂家图纸或实物；未给出部位为示意"
       },
       "requiresReview": true
     },
@@ -2398,7 +2398,7 @@
         "materialBrand": "河北苹乐",
         "materialSpec": "布筒,聚酯防静电布/500g长2米直径12CM,",
         "retrieved": "2026-11-03",
-        "note": "尺寸取自台账物料规格（Codex 提供的物料映射），未核对厂家图纸或实物；未给出部位为示意"
+        "note": "尺寸取自台账物料规格，未核对厂家图纸或实物；未给出部位为示意"
       },
       "requiresReview": false
     },
@@ -2503,7 +2503,7 @@
         "materialBrand": "上层筛网",
         "materialSpec": "390×1550 12目编织网,",
         "retrieved": "2026-11-03",
-        "note": "尺寸取自台账物料规格（Codex 提供的物料映射），未核对厂家图纸或实物；未给出部位为示意"
+        "note": "尺寸取自台账物料规格，未核对厂家图纸或实物；未给出部位为示意"
       },
       "requiresReview": true
     },
@@ -2522,7 +2522,7 @@
         "materialBrand": "筛片",
         "materialSpec": "1550×695 冷轧钢板2/DC01 筛片前Φ9后Φ8,",
         "retrieved": "2026-11-03",
-        "note": "尺寸取自台账物料规格（Codex 提供的物料映射），未核对厂家图纸或实物；未给出部位为示意"
+        "note": "尺寸取自台账物料规格，未核对厂家图纸或实物；未给出部位为示意"
       },
       "requiresReview": true
     },
@@ -2596,7 +2596,7 @@
         "materialBrand": "聚乙烯盘根",
         "materialSpec": "10*10 含油,",
         "retrieved": "2026-11-03",
-        "note": "尺寸取自台账物料规格（Codex 提供的物料映射），未核对厂家图纸或实物；未给出部位为示意"
+        "note": "尺寸取自台账物料规格，未核对厂家图纸或实物；未给出部位为示意"
       },
       "requiresReview": true
     },
@@ -2903,7 +2903,7 @@
         "materialBrand": "滤袋",
         "materialSpec": "TBLMY108直径140mm  长度2000mm,防水、防油、防火",
         "retrieved": "2026-11-03",
-        "note": "尺寸取自台账物料规格（Codex 提供的物料映射），未核对厂家图纸或实物；未给出部位为示意"
+        "note": "尺寸取自台账物料规格，未核对厂家图纸或实物；未给出部位为示意"
       },
       "requiresReview": false
     },
@@ -3428,7 +3428,7 @@
         "materialBrand": "丢糟皮带机托辊",
         "materialSpec": "φ89*950，按图纸加工,螺旋聚氨酯托辊",
         "retrieved": "2026-11-03",
-        "note": "尺寸取自台账物料规格（Codex 提供的物料映射），未核对厂家图纸或实物；未给出部位为示意"
+        "note": "尺寸取自台账物料规格，未核对厂家图纸或实物；未给出部位为示意"
       },
       "requiresReview": true
     },
@@ -3836,7 +3836,7 @@
         "materialBrand": "",
         "materialSpec": "1515*385 厚度 2MM 冷板Pcs1",
         "retrieved": "2026-11-03",
-        "note": "尺寸取自台账物料规格（Codex 提供的物料映射），未核对厂家图纸或实物；未给出部位为示意"
+        "note": "尺寸取自台账物料规格，未核对厂家图纸或实物；未给出部位为示意"
       },
       "requiresReview": true
     },

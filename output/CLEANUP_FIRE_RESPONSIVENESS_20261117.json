@@ -1,0 +1,59 @@
+﻿{
+    "at":  "2026-11-17T06:32:14.2066008Z",
+    "root":  "D:\\wx_xiangm\\xiangmu\\.local\\fire-responsive-20261117",
+    "count":  9,
+    "bytes":  667050502,
+    "items":  [
+                  {
+                      "path":  "D:\\wx_xiangm\\xiangmu\\.local\\fire-responsive-20261117\\build-before-complete",
+                      "bytes":  215954081,
+                      "status":  "recycled-to-Windows-Recycle-Bin"
+                  },
+                  {
+                      "path":  "D:\\wx_xiangm\\xiangmu\\.local\\fire-responsive-20261117\\build-after",
+                      "bytes":  215955622,
+                      "status":  "recycled-to-Windows-Recycle-Bin"
+                  },
+                  {
+                      "path":  "D:\\wx_xiangm\\xiangmu\\.local\\fire-responsive-20261117\\build-final",
+                      "bytes":  215955856,
+                      "status":  "recycled-to-Windows-Recycle-Bin"
+                  },
+                  {
+                      "path":  "D:\\wx_xiangm\\xiangmu\\.local\\fire-responsive-20261117\\web-dist-isolated",
+                      "bytes":  8713409,
+                      "status":  "recycled-to-Windows-Recycle-Bin"
+                  },
+                  {
+                      "path":  "D:\\wx_xiangm\\xiangmu\\.local\\fire-responsive-20261117\\payload",
+                      "bytes":  3197846,
+                      "status":  "recycled-to-Windows-Recycle-Bin"
+                  },
+                  {
+                      "path":  "D:\\wx_xiangm\\xiangmu\\.local\\fire-responsive-20261117\\payload-final",
+                      "bytes":  3198238,
+                      "status":  "recycled-to-Windows-Recycle-Bin"
+                  },
+                  {
+                      "path":  "D:\\wx_xiangm\\xiangmu\\.local\\fire-responsive-20261117\\deployment-payload.tar.gz",
+                      "bytes":  994740,
+                      "status":  "recycled-to-Windows-Recycle-Bin"
+                  },
+                  {
+                      "path":  "D:\\wx_xiangm\\xiangmu\\.local\\fire-responsive-20261117\\production-assets.tar.gz",
+                      "bytes":  3080710,
+                      "status":  "recycled-to-Windows-Recycle-Bin"
+                  },
+                  {
+                      "path":  "D:\\wx_xiangm\\xiangmu\\.local\\fire-responsive-20261117\\temp",
+                      "bytes":  null,
+                      "status":  "recycled-to-Windows-Recycle-Bin"
+                  }
+              ],
+    "preserved":  [
+                      "production-assets",
+                      "web-dist-isolated-final",
+                      "source snapshots, manifests, scripts, logs and screenshots"
+                  ],
+    "permanentDelete":  false
+}

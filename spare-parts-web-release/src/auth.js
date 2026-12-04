@@ -45,7 +45,13 @@ export function clearSession() {
 }
 export function isAdmin() { return getUser()?.role === 'admin' }
 export function isViewer() { return getUser()?.role === 'viewer' }
-export function showControl(_allowed) { const user=getUser(); if(typeof navigator!=='undefined'&&navigator.userAgent.includes('DigitalWorkbenchAndroid/')&&!_allowed)return false;return Boolean(user) && !(user.role==='viewer' && user.staffWorkshopCode==='raw_grain' && user.staffPosition!=='shift_leader') }
+export function showControl(allowed) {
+  const user = getUser()
+  const native = typeof navigator !== 'undefined' && navigator.userAgent.includes('DigitalWorkbenchAndroid/')
+  const quStaff = user?.role === 'viewer' && (user.workshopCode || user.staffWorkshopCode) === 'qu_making'
+  if (!allowed && (native || quStaff)) return false
+  return Boolean(user) && !(user.role === 'viewer' && user.staffWorkshopCode === 'raw_grain' && user.staffPosition !== 'shift_leader')
+}
 export const WORKSHOP_ROLES = Object.freeze({ raw_grain: 'raw_grain', qu_making: 'qu_making', brewing: 'brewing' })
 export function userWorkshopCode() { return getUser()?.workshopCode || WORKSHOP_ROLES[getUser()?.role] || '' }
 export function canEditWorkshop(workshopCode) {

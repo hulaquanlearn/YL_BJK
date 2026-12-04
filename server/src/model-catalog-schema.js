@@ -14,7 +14,7 @@ async function ensureSupplementalModels(db, batches = catalog.supplements || [])
         const previousNames = model.previousModelNames || [model.previousModelName];
         await db.query(`UPDATE parts p JOIN part_models m ON m.name=? AND m.active=1
           LEFT JOIN part_models old ON old.id=p.bound_model_id
-          SET p.bound_model_id=m.id WHERE p.code=? AND COALESCE(p.active,1)=1
+          SET p.bound_model_id=m.id WHERE p.code=? AND p.workshop_code='raw_grain' AND COALESCE(p.active,1)=1
           AND (p.bound_model_id IS NULL OR (old.name IN (${previousNames.map(() => '?').join(',')}) AND old.built_in=1 AND old.active=1
             AND NULLIF(old.model_url,'') IS NULL))`,
           [model.name, model.materialCode, ...previousNames]);
@@ -22,7 +22,7 @@ async function ensureSupplementalModels(db, batches = catalog.supplements || [])
       }
       // Exact requested codes; keep every existing binding.
       await db.query(`UPDATE parts p JOIN part_models m ON m.name=? AND m.active=1
-        SET p.bound_model_id=m.id WHERE p.code=? AND COALESCE(p.active,1)=1 AND p.bound_model_id IS NULL`,
+        SET p.bound_model_id=m.id WHERE p.code=? AND p.workshop_code='raw_grain' AND COALESCE(p.active,1)=1 AND p.bound_model_id IS NULL`,
         [model.name, model.materialCode]);
     }
   }

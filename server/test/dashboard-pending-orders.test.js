@@ -4,7 +4,7 @@ const express = require('express');
 const { once } = require('node:events');
 const { pool } = require('../src/db');
 
-test('dashboard pending metric counts orders in the approver workshop, not inventory rows', async () => {
+test('dashboard no longer queries or exposes an approval queue', async () => {
   const saved = pool.query;
   const pendingQueries = [];
   pool.query = async (sql, params = []) => {
@@ -28,12 +28,12 @@ test('dashboard pending metric counts orders in the approver workshop, not inven
   try {
     const manager = await fetch(`${base}/dashboard`);
     assert.equal(manager.status, 200);
-    assert.equal((await manager.json()).data.dashboard.pendingApproval, 2);
-    assert.deepEqual(pendingQueries[0], ['raw_grain']);
+    assert.equal(Object.hasOwn((await manager.json()).data.dashboard,'pendingApproval'), false);
+    assert.equal(pendingQueries.length,0);
     const system = await fetch(`${base}/dashboard`, { headers: { 'x-role': 'system' } });
     assert.equal(system.status, 200);
-    assert.equal((await system.json()).data.dashboard.pendingApproval, 5);
-    assert.deepEqual(pendingQueries[1], []);
+    assert.equal(Object.hasOwn((await system.json()).data.dashboard,'pendingApproval'), false);
+    assert.equal(pendingQueries.length,0);
   } finally {
     pool.query = saved;
     await new Promise(resolve => server.close(resolve));

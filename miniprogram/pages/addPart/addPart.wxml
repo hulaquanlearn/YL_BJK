@@ -36,7 +36,7 @@
         <view class="form-item form-item-half">
           <text class="label">初始库存</text>
           <input
-            type="digit"
+            type="{{usesWarehouseArea ? 'digit' : 'number'}}"
             placeholder="默认为 0"
             value="{{part.totalStock}}"
             bindinput="onInputChange"
@@ -48,7 +48,8 @@
           <text class="label">单位</text>
           <input
             placeholder="如：个、套、台"
-            value="{{part.unit}}"
+            value="{{usesWarehouseArea ? part.unit : '个'}}"
+            disabled="{{!usesWarehouseArea}}"
             bindinput="onInputChange"
             data-field="unit"
             class="input"
@@ -142,8 +143,8 @@
         <view class="form-item form-item-half">
           <text class="label">方位（选填）</text>
           <input
-            type="digit"
-            placeholder="如：2"
+            type="number"
+            placeholder="东侧 1 / 西侧 2"
             value="{{part.position}}"
             bindinput="onInputChange"
             data-field="position"
@@ -153,8 +154,8 @@
         <view class="form-item form-item-half">
           <text class="label">货位（选填）</text>
           <input
-            type="digit"
-            placeholder="如：6"
+            type="number"
+            placeholder="1 至 99"
             value="{{part.location}}"
             bindinput="onInputChange"
             data-field="location"
@@ -174,9 +175,9 @@
 
       <view class="review-card">
         <text>物料：{{part.materialCode}} · {{part.materialDesc}}</text>
-        <text>库存：{{part.totalStock || 0}}{{part.unit || '个'}}</text>
+        <text>库存：{{part.totalStock || 0}}{{usesWarehouseArea && part.unit ? part.unit : '个'}}</text>
         <text>车间：{{selectedWorkshopName}}</text>
-        <text>位置：{{usesWarehouseArea ? selectedArea + ' · ' + (locationTypeIndex === 0 ? selectedShelf + ' ' + selectedLayer : part.locationNote) : (part.locationNote || '未填写具体位置')}}</text>
+        <text wx:if="{{usesWarehouseArea || part.locationNote}}">位置：{{usesWarehouseArea ? selectedArea + ' · ' + (locationTypeIndex === 0 ? selectedShelf + ' ' + selectedLayer : part.locationNote) : part.locationNote}}</text>
       </view>
       <view class="form-item">
         <textarea 
@@ -217,7 +218,7 @@
     <view class="modal-body">
       <input 
         class="modal-input"
-        type="{{addType === 'area' ? 'text' : 'digit'}}"
+        type="{{addType === 'area' ? 'text' : 'number'}}"
         placeholder="请输入{{addType === 'area' ? '货区名称' : addType === 'shelf' ? '货架号' : '层数'}}"
         value="{{addValue}}"
         bindinput="onAddInputChange"

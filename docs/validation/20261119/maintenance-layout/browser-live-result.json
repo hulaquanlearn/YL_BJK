@@ -1,0 +1,48 @@
+{
+  "synthetic": true,
+  "status": "passed",
+  "results": [
+    {
+      "width": 320,
+      "overflow": {
+        "width": 304,
+        "scroll": 304,
+        "client": 304,
+        "bodyScroll": 304,
+        "bodyClient": 304
+      },
+      "patches": 2,
+      "readOnlyActionHidden": true,
+      "filterDrafts": "passed",
+      "errors": []
+    },
+    {
+      "width": 390,
+      "overflow": {
+        "width": 374,
+        "scroll": 374,
+        "client": 374,
+        "bodyScroll": 374,
+        "bodyClient": 374
+      },
+      "patches": 2,
+      "readOnlyActionHidden": true,
+      "filterDrafts": "passed",
+      "errors": []
+    },
+    {
+      "width": 1440,
+      "overflow": {
+        "width": 640,
+        "scroll": 640,
+        "client": 640,
+        "bodyScroll": 640,
+        "bodyClient": 640
+      },
+      "patches": 2,
+      "readOnlyActionHidden": true,
+      "filterDrafts": "desktop-unchanged",
+      "errors": []
+    }
+  ]
+}

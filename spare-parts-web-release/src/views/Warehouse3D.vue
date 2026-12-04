@@ -19,7 +19,7 @@
         >
           <el-option v-for="part in partOptions" :key="part._id" :value="part._id" :label="part.materialDesc || part.materialCode">
             <div class="part-option" :title="`${part.materialDesc || part.materialCode} · ${compactLocation(part)}`">
-              <span><strong>{{ part.materialDesc || '未命名备件' }}</strong><small>{{ part.materialCode }} · {{ part.spec || '未填写规格' }}</small></span>
+              <span><strong>{{ part.materialDesc || '未命名备件' }}</strong><small>{{ [part.materialCode, part.spec].filter(Boolean).join(' · ') }}</small></span>
               <em>{{ compactLocation(part) }}</em>
             </div>
           </el-option>
@@ -28,9 +28,10 @@
       <button type="button" class="mobile-filter-toggle" :aria-expanded="mobileFiltersOpen" aria-controls="warehouse-workshop-filter warehouse-area-filter" @click="mobileFiltersOpen=!mobileFiltersOpen">{{ workshopOptions.find(item=>item.code===workshopCode)?.name || '所属车间' }} · {{ groupFilters.find(item=>item.key===activeGroup)?.label || '全部区域' }}<span>{{ mobileFiltersOpen ? '收起筛选' : '筛选' }}</span></button>
       <div id="warehouse-workshop-filter" class="workshop-field">
         <label>所属车间</label>
-        <el-select v-model="workshopCode" style="width:100%" @change="changeWorkshop">
+        <el-select v-model="workshopCode" v-if="canSwitchStockWorkshop" style="width:100%" @change="changeWorkshop">
           <el-option v-for="item in workshopOptions" :key="item.code" :label="item.name" :value="item.code" />
         </el-select>
+        <strong v-else>{{ workshopOptions.find(item => item.code === workshopCode)?.name }}</strong>
       </div>
       <div id="warehouse-area-filter" class="group-filter">
         <label>区域筛选</label>
@@ -53,7 +54,8 @@
       <article class="model-card panel">
         <div class="model-toolbar">
           <div class="model-title">
-            <div class="model-title-heading"><strong>{{ layout?.room?.name || '原粮车间备件库' }}</strong>              <el-tooltip content="刷新布局" placement="top">
+            <div class="model-title-heading"><strong>{{ layout?.room?.name || '原粮车间备件库' }}</strong>
+              <el-tooltip v-if="!appSurface && embeddedMini" content="刷新布局" placement="top">
                 <el-button class="refresh-layout-button" :loading="loading" aria-label="刷新布局" @click="loadLayout"><el-icon v-if="!loading"><Refresh /></el-icon><span>刷新</span></el-button>
               </el-tooltip></div>
             <template v-if="displayMode==='3d'"><span class="desktop-scene-help">{{ viewMode==='top'?'拖动平移 · Ctrl+滚轮缩放 · 双击回立体':'左键拖动旋转 · Ctrl+滚轮缩放 · 右键拖动平移 · 双击复位' }}</span><span class="touch-scene-help">{{ viewMode==='top'?'单指平移 · 双指缩放、平移 · 点击货架查看':'单指旋转 · 双指缩放、平移 · 点击货架查看' }}</span></template>
@@ -112,9 +114,9 @@
             </el-dropdown>
           </div>
         </div>
-        <div v-show="displayMode==='3d'" ref="stage" class="three-stage" :class="{ 'is-loading': !sceneReady && (loading || partsLoading || modelsPreparing) }">
+        <div v-show="displayMode==='3d'" ref="stage" class="three-stage" data-app-pull-ignore :class="{ 'is-loading': !sceneReady && (loading || partsLoading || modelsPreparing) }">
           <div v-if="!sceneReady && (loading || partsLoading || modelsPreparing) && !loadError" class="stage-loading" role="status" aria-live="polite"><el-icon class="is-loading"><Loading /></el-icon><span>{{sceneLoadingText}}</span><small v-if="loadProgress.phase==='models' && loadProgress.total">{{loadProgress.done}} / {{loadProgress.total}} 个库位已准备<template v-if="loadProgress.failed"> · {{loadProgress.failed}} 个模型加载失败，保留占位标记</template></small></div>
-          <div v-if="refreshing || refreshError" class="refresh-status" role="status">{{ refreshError || '正在核对最新库位与库存…' }}<el-button v-if="refreshError" text @click="refreshCachedWarehouse">重试</el-button></div>
+          <div v-if="(refreshing && !quietRefresh) || refreshError" class="refresh-status" role="status">{{ refreshError || '正在核对最新库位与库存…' }}<el-button v-if="refreshError" text @click="refreshCachedWarehouse()">重试</el-button></div>
           <div v-if="loadError && !webglError" class="stage-error" role="alert"><el-icon><Warning /></el-icon><strong>库位加载未完成</strong><span>{{loadError}}</span><el-button @click="loadLayout">重新加载</el-button></div>
           <div v-if="!loading && !partsLoading && !modelsPreparing && loadProgress.failed && !loadError" class="model-load-warning" role="status">{{loadProgress.failed}} 个模型加载失败，已保留库存占位标记 <el-button text @click="loadPartModels">重试模型</el-button></div>
           <div v-if="webglError" class="stage-error">
@@ -125,6 +127,8 @@
           <div v-if="partsLoading||modelsPreparing" class="model-stream-status" role="status">{{ partsLoading?'正在读取库存…':'正在展示模型 '+loadProgress.done+' / '+(loadProgress.total||0) }}</div><details class="stock-model-legend" :open="!nativeAndroid" aria-label="备件模型颜色说明"><summary>图例</summary><span><i class="normal"></i>库存正常</span><span><i class="low"></i>零库存 / 需要补充</span><span><i class="unconfigured"></i>订购点未配置</span><span>◇ 未绑定 / 外形待核对</span></details>
         </div>
         <div v-show="displayMode==='2d'" class="two-stage">
+          <div v-if="!appSurface && !embeddedMini && loadError" class="stage-error" role="alert"><el-icon><Warning /></el-icon><strong>库位加载未完成</strong><span>{{loadError}}</span><el-button @click="loadLayout">重新加载</el-button></div>
+          <div v-else-if="!appSurface && !embeddedMini && refreshError" class="refresh-status" role="status">{{ refreshError }}<el-button text @click="refreshCachedWarehouse()">重试</el-button></div>
           <div class="floor-label">现场平面图</div><div class="east-label">{{ eastDirectionLabel }}</div><div class="entrance-2d" :style="entrancePlanStyle"><el-icon><Right /></el-icon>入口</div>
           <button v-for="shelf in visibleShelves" :key="`plan-${shelf.id}`" type="button" class="plan-shelf" :class="{active:selectedShelf?.id===shelf.id,unnamed:shelf.shelfNo==null}" :style="planStyle(shelf)" @click="selectShelf(shelf,false)"><strong>{{ shelf.displayName }}</strong><small>{{ shelf.partsCount }} 条</small></button>
           <div v-for="sp in stagingPoints" :key="`sp-${sp.id}`" class="plan-staging" :style="stagingStyle(sp)" :title="sp.description || sp.name"><span>{{ sp.name }}</span></div>
@@ -137,7 +141,7 @@
           <header><strong>备件详情</strong><el-button text aria-label="关闭备件详情" @click="stockDetailVisible=false"><el-icon><Close /></el-icon></el-button></header>
           <h3>{{ selectedPart?.materialDesc }}</h3><div class="stock-identity-line"><code>{{ selectedPart?.materialCode }}</code><el-tag :type="stockHealth(selectedPart).type">{{ stockHealth(selectedPart).label }}</el-tag></div>
           <PartModelDetail :part="selectedPart" compact />
-          <dl class="stock-detail-fields"><div><dt>规格型号</dt><dd>{{ selectedPart?.spec || '未填写' }}</dd></div><div><dt>库位</dt><dd>{{ compactLocation(selectedPart) }}</dd></div><div><dt>当前库存</dt><dd>{{ selectedPart?.totalStock }} {{ selectedPart?.unit }}</dd></div><div><dt>订购点 / 最高储备</dt><dd>{{ selectedPart?.reorderPoint ?? '未配置' }} / {{ selectedPart?.maxStock ?? '未配置' }}</dd></div><div><dt>不含税单价</dt><dd>{{ selectedPart?.price == null ? '未配置' : `¥ ${Number(selectedPart.price).toFixed(2)}` }}</dd></div></dl>
+          <dl class="stock-detail-fields"><div v-if="selectedPart?.spec"><dt>规格型号</dt><dd>{{ selectedPart.spec }}</dd></div><div><dt>库位</dt><dd>{{ compactLocation(selectedPart) }}</dd></div><div><dt>当前库存</dt><dd>{{ selectedPart?.totalStock }} {{ selectedPart?.unit }}</dd></div><div><dt>订购点 / 最高储备</dt><dd>{{ selectedPart?.reorderPoint ?? '未配置' }} / {{ selectedPart?.maxStock ?? '未配置' }}</dd></div><div><dt>不含税单价</dt><dd>{{ selectedPart?.price == null ? '未配置' : `¥ ${Number(selectedPart.price).toFixed(2)}` }}</dd></div></dl>
           <div v-if="stockDetailError" role="alert">详情加载失败 <el-button link @click="loadStockDetail(selectedPart)">重新加载</el-button></div>
           <div v-if="stockDetailCandidates.length>1" class="stock-slot-choices"><strong>同一货位的备件</strong><button v-for="part in stockDetailCandidates" :key="part._id" :class="{active:String(part._id)===String(selectedPart?._id)}" @click="locatePart(part)">{{ part.materialCode }} · {{ part.materialDesc }}</button></div>
           <el-button type="primary" @click="router.push({path:'/inventory',query:{...inventoryRouteQuery({workshopCode:selectedPart?.workshopCode}),inventoryId:selectedPart?._id}})">查看完整台账</el-button>
@@ -278,6 +282,9 @@
 </style>
 <script setup>
 const nativeAndroid=typeof navigator!=='undefined'&&navigator.userAgent.includes('DigitalWorkbenchAndroid/')
+import { isAppSurface } from '../app/surface.mjs'
+import { useAppPullRefresh } from '../app/pull-refresh.mjs'
+const appSurface=isAppSurface()
 
 import { computed, nextTick, onActivated, onDeactivated, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -293,9 +300,10 @@ import { flattenStockModel, instanceStockModels, stockPartsForHit } from '../uti
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import QRCode from 'qrcode'
 import PartModelDetail from '../components/PartModelDetail.vue'
-import { inventoryRouteQuery } from '../utils/inventory-scope.mjs'
+import { canReadAllStockWorkshops, inventoryRouteQuery, stockReadScope } from '../utils/inventory-scope.mjs'
+import { usesTextPartLocation } from '../utils/inventory-presentation.mjs'
 import { getPart, getParts, getWarehouseLayout, updateWarehouseShelf, getStagingPoints } from '../api'
-import { canEditWorkshop } from '../auth'
+import { canEditWorkshop, getUser } from '../auth'
 import { overviewModelRotation, modelFitScale, slotModelBounds } from '../utils/model-fit.mjs'
 import { warehouseModelUrl } from '../utils/evidence-models.mjs'
 import {
@@ -312,23 +320,26 @@ import {
   slotCapacityForLocation
 } from '../utils/warehouse-location.mjs'
 import { locatedPartDisplay } from '../utils/located-part-display.mjs'
+import { useVisiblePageRefresh } from '../utils/visible-page-refresh.mjs'
 
 const stage = ref(null)
 const route = useRoute()
+const embeddedMini = computed(() => route.query.mini === '1')
 const router = useRouter()
 const fullscreenArea = ref(null)
 const loading = ref(true)
 const modelsPreparing = ref(false)
 const partsLoading=ref(false),loadError=ref(''),loadProgress=ref({phase:'layout',loaded:0,total:null,done:0,failed:0})
-const sceneReady=ref(false),refreshing=ref(false),refreshError=ref('')
+const sceneReady=ref(false),refreshing=ref(false),quietRefresh=ref(false),refreshError=ref('')
 let sceneActive=true,firstActivation=true,resumeToken=0,handledRoutePartId=''
 const sceneLoadingText=computed(()=>loadProgress.value.phase==='layout'?'正在读取库位布局':loadProgress.value.phase==='staging'?'正在读取暂存点':loadProgress.value.phase==='parts'?`正在读取备件 ${loadProgress.value.loaded}${loadProgress.value.total===null?'': ' / '+loadProgress.value.total} 条`:loadProgress.value.phase==='models'?'正在准备备件模型':'正在呈现场景')
 const layout = ref(null)
 const shelves = ref([])
-const workshopCode = ref(String(route.query.workshopCode || 'raw_grain'))
+const stockUser = getUser()
+const canSwitchStockWorkshop = canReadAllStockWorkshops(stockUser)
+const workshopCode = ref(stockReadScope(stockUser, { workshopCode: String(route.query.workshopCode || 'raw_grain') }).workshopCode)
 const workshopOptions = ref([
   { code: 'raw_grain', name: '原粮车间' },
-  { code: 'qu_making', name: '制曲车间' },
   { code: 'brewing', name: '酿酒车间' }
 ])
 const activeGroup = ref('')
@@ -562,12 +573,17 @@ function shelfMatchesFilter(shelf, filter) {
   return shelf?.workshopGroup === filter
 }
 
+function openTextInventory(workshopCode, value) {
+  const id = typeof value === 'string' || typeof value === 'number' ? String(value) : ''
+  return router.replace({ path: '/inventory', query: inventoryRouteQuery({ workshopCode }, /^\d+$/.test(id) ? { inventoryId: id } : {}) })
+}
 async function loadLayout() {
+  const requestedWorkshop = workshopCode.value
+  if (usesTextPartLocation(requestedWorkshop)) return openTextInventory(requestedWorkshop, route.query.partId)
   shelfPartsCache.clear()
   shelfPartsRequestToken++
   const requestToken = ++layoutRequestToken
   partModelsRequestToken++;partModelDrawToken++;partsLoading.value=false;modelsPreparing.value=false
-  const requestedWorkshop = workshopCode.value
   const isCurrent = () => requestToken === layoutRequestToken && requestedWorkshop === workshopCode.value
   loading.value = true
   loadError.value='';loadProgress.value={phase:'layout',loaded:0,total:null,done:0,failed:0}
@@ -582,7 +598,10 @@ async function loadLayout() {
     } catch { /* Staging points are optional; retain the warehouse layout. */ }
     if (!isCurrent()) return
     layout.value = result.data
-    if (Array.isArray(result.data?.workshops) && result.data.workshops.length) workshopOptions.value = result.data.workshops
+    if (Array.isArray(result.data?.workshops)) {
+      const physicalWorkshops = result.data.workshops.filter(item => !usesTextPartLocation(item.code))
+      if (physicalWorkshops.length) workshopOptions.value = physicalWorkshops
+    }
     shelves.value = (result.data?.shelves || []).map(item => applyPhysicalShelfLayout(item, requestedWorkshop))
     stagingPoints.value = points
     if (selectedShelf.value) selectedShelf.value = shelves.value.find(item => item.id === selectedShelf.value.id) || null
@@ -859,6 +878,8 @@ async function drawPartModels() {
 }
 
 async function locatePart(part, requestToken = ++partLocationRequestToken, preserveCamera = false) {
+  if (!canSwitchStockWorkshop && part.workshopCode !== workshopCode.value) return ElMessage.warning('该备件不在当前车间查询范围')
+  if (usesTextPartLocation(part.workshopCode)) return openTextInventory(part.workshopCode, part._id)
   stockDetailToken++
   stockDetailVisible.value = false
   stockDetailLoading.value = false
@@ -1650,15 +1671,17 @@ watch(displayMode, async mode => {
 watch(() => route.query.partId, value => {
   if (sceneActive && route.path==='/warehouse-3d' && shelves.value.length){handledRoutePartId=String(value||'');if(value)locatePartById(value)}
 })
-async function refreshCachedWarehouse(){
+async function refreshCachedWarehouse({quiet = false} = {}){
   if(!sceneActive || loading.value || partsLoading.value || modelsPreparing.value || refreshing.value)return
   const token=++resumeToken,workshop=workshopCode.value,mode=partModelMode.value,layoutToken=layoutRequestToken,modelsToken=partModelsRequestToken
   const current=()=>sceneActive && token===resumeToken && workshop===workshopCode.value && mode===partModelMode.value && layoutToken===layoutRequestToken && modelsToken===partModelsRequestToken
-  refreshing.value=true;refreshError.value=''
+  const options = { silentError: quiet }
+  const getRefreshParts = params => getParts(params, options)
+  quietRefresh.value=quiet;refreshing.value=true;refreshError.value=''
   try{
     const [result,points,rows]=await Promise.all([
-      getWarehouseLayout({workshopCode:workshop}),getStagingPoints({workshopCode:workshop}),
-      mode==='hidden'?Promise.resolve(null):collectParts(getParts,{workshopCode:workshop,sort:'codeAsc',...(mode==='low'?{lowStock:1}:mode==='normal'?{stockStatus:'normal'}:{})},current)
+      getWarehouseLayout({workshopCode:workshop},options),getStagingPoints({workshopCode:workshop},options),
+      mode==='hidden'?Promise.resolve(null):collectParts(getRefreshParts,{workshopCode:workshop,sort:'codeAsc',...(mode==='low'?{lowStock:1}:mode==='normal'?{stockStatus:'normal'}:{})},current)
     ])
     if(!current())return
     const layoutChanged=JSON.stringify(layout.value)!==JSON.stringify(result.data)||JSON.stringify(stagingPoints.value)!==JSON.stringify(points.data||[])
@@ -1685,18 +1708,28 @@ async function refreshCachedWarehouse(){
     if((layoutChanged||partsChanged)&&mode!=='hidden')await drawPartModels()
     if(current() && selectedShelf.value){
       const shelf=selectedShelf.value,requestToken=++shelfPartsRequestToken
-      const detailRows=await collectParts(getParts,{shelf:shelf.shelfNo,workshopCode:workshop,sort:'codeAsc'},()=>current() && requestToken===shelfPartsRequestToken && selectedShelf.value?.id===shelf.id)
+      const detailRows=await collectParts(getRefreshParts,{shelf:shelf.shelfNo,workshopCode:workshop,sort:'codeAsc'},()=>current() && requestToken===shelfPartsRequestToken && selectedShelf.value?.id===shelf.id)
       if(detailRows && current()){shelfParts.value=detailRows;shelfPartsCache.set(`${workshop}:${shelf.shelfNo}`,detailRows)}
     }
   }catch{if(current())refreshError.value='最新数据核对失败，当前仍显示上次视图'}
   finally{if(token===resumeToken)refreshing.value=false}
 }
 function resumeAnimation(){if(sceneActive && scene && !animationFrame && !document.hidden)animate()}
+useAppPullRefresh(()=>sceneReady.value?refreshCachedWarehouse():loadLayout(),{
+ blocked:()=>loading.value||partsLoading.value||modelsPreparing.value||refreshing.value||editorVisible.value||stockDetailVisible.value||qrVisible.value
+})
+useVisiblePageRefresh(() => refreshCachedWarehouse({quiet:true}), {
+  enabled: !appSurface,
+  canRefresh: () => !embeddedMini.value && route.path === '/warehouse-3d' && sceneActive && sceneReady.value &&
+    !loading.value && !partsLoading.value && !modelsPreparing.value && !refreshing.value &&
+    !editorVisible.value && !stockDetailVisible.value && !qrVisible.value && !stagePointers.size && !cameraAnimation,
+  intervalMs: 0,
+})
 onActivated(async()=>{
   sceneActive=true
   if(firstActivation){firstActivation=false;return}
   await nextTick();controls && (controls.enabled=true);resizeObserver?.observe(stage.value);resizeScene();resumeAnimation()
-  if(route.query.workshopCode && route.query.workshopCode!==workshopCode.value){workshopCode.value=String(route.query.workshopCode);await changeWorkshop()}
+  if(canSwitchStockWorkshop && route.query.workshopCode && route.query.workshopCode!==workshopCode.value){workshopCode.value=String(route.query.workshopCode);await changeWorkshop()}
   else if(!sceneReady.value && !loading.value && !partsLoading.value && !modelsPreparing.value)await loadLayout()
   else await refreshCachedWarehouse()
   if(sceneActive && route.query.partId && String(route.query.partId)!==handledRoutePartId){handledRoutePartId=String(route.query.partId);await locatePartById(route.query.partId)}
@@ -1869,10 +1902,8 @@ onBeforeUnmount(() => {
 .model-actions>.el-button{margin-left:0}
 .view-mode-tools{display:flex;align-items:center;gap:8px;flex:none}
 .view-mode-tools .el-button-group{display:flex;white-space:nowrap}
-.model-actions .refresh-layout-button{width:32px;padding:0;margin-left:0;flex:none}
 @media(max-width:760px){
 .model-actions .view-mode-tools{grid-column:1/-1;justify-content:space-between}
-.model-actions .refresh-layout-button{width:38px}
 .model-actions .view-mode-tools .el-button-group{flex:1}
 .model-actions .view-mode-tools .el-button-group .el-button{flex:1}
 }

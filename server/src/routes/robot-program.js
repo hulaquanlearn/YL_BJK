@@ -4,7 +4,7 @@ const {MAX_ZIP}=require('../robot-backup');
 const {agentConfig,validChannel,channelStatus,checkConnection,analyze}=require('../robot-agent');
 const {exportBackup}=require('../robot-backup-export');
 const {defaultLibrary}=require('../robot-library');
-const {canAnalyze,createUsage,BATCH_QUESTION}=require('../robot-usage');
+const {canReadRobotProgram,canAnalyze,createUsage,BATCH_QUESTION}=require('../robot-usage');
 const {buildMotionPlan}=require('../robot-motion');
 const {createSimulation,advanceSimulation,Blocked}=require('../robot-sim');
 const {noteOutcome,noteOperation,noteRobotMode}=require('../ai-call-audit');
@@ -12,6 +12,7 @@ function createRouter({config,analyzeImpl=analyze,checkConnectionImpl=checkConne
  const router=express.Router(),inFlight=new Set();
  const currentConfig=()=>config===undefined?agentConfig():typeof config==='function'?config():config;
  router.use((req,_res,next)=>req.user?next():next(new ApiError(401,'请先登录')));
+ router.use((req,_res,next)=>canReadRobotProgram(req.user)?next():next(new ApiError(403,'机器人程序仅向系统管理员及制曲、酿酒车间开放')));
  router.get('/status',asyncHandler(async(req,res)=>{const config=currentConfig(),admin=req.user.role==='admin',allowed=canAnalyze(req.user),state=channelStatus(config);res.json({success:true,data:{accountId:String(req.user.id),canInteract:allowed,canManage:admin,quota:allowed?await usage.usage(req.user):null,enabled:validChannel(config),transport:config.transport,model:config.model,maxZipBytes:MAX_ZIP,message:admin?state.message:validChannel(config)?'模型通道已配置': '模型连接由系统管理员维护，请联系管理员配置',issues:admin?state.issues:undefined}})}));
  router.get('/library',asyncHandler(async(_req,res)=>res.json({success:true,data:await library.list()})));
  router.get('/library/:id',asyncHandler(async(req,res)=>res.set('Cache-Control','no-store').json({success:true,data:await library.get(req.params.id)})));

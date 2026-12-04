@@ -1,0 +1,19 @@
+{
+  "status": "passed",
+  "checks": 14,
+  "groups": [
+    {
+      "workshop_code": "raw_grain",
+      "records": 572,
+      "stock": 5101
+    },
+    {
+      "workshop_code": "qu_making",
+      "records": 263,
+      "stock": 1759
+    }
+  ],
+  "rawGrainProtected": true,
+  "independentModelsVerifiedAndRolledBack": true,
+  "permissionDenialsVerified": true
+}

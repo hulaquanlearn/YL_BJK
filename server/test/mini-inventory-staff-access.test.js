@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 
-test('mini staff may submit a workshop count while approval and part edits remain blocked', async () => {
+test('mini staff may submit a workshop count while part edits remain blocked', async () => {
   const calls = [];
   const modals = [];
   global.wx = {
@@ -25,14 +25,9 @@ test('mini staff may submit a workshop count while approval and part edits remai
   }
   try {
     assert.equal(auth.canSubmitInventory(), true);
-    assert.equal(auth.canApproveInventory(), false);
     const home = page('home');
     home.onShow();
     assert.equal(home.data.canSubmitInventory, true);
-    assert.equal(home.data.canApproveInventory, false);
-    const approval = page('approve');
-    approval.onLoad();
-    assert.equal(approval.data.canApprove, false);
     const inventory = page('inventory');
     inventory.onLoad({ status: '未盘点' });
     assert.equal(inventory.data.isReadOnly, false);
@@ -41,7 +36,6 @@ test('mini staff may submit a workshop count while approval and part edits remai
     assert.ok(calls.filter(call => /\/parts\?page=1$/.test(call.url)).every(call => !call.url.includes('workshopCode=')));
     await api.createInventoryOrder({ inventoryAllList: [] });
     assert.ok(calls.some(call => /\/inventory-orders$/.test(call.url) && call.method === 'POST'));
-    await assert.rejects(api.approveInventoryOrder(1, { status: '已通过' }), { statusCode: 403 });
     await assert.rejects(api.addPart({}), { statusCode: 403 });
     assert.equal(calls.filter(call => call.method === 'POST').length, 1);
     assert.equal(modals.length, 0);

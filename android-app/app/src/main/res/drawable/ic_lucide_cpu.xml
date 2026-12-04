@@ -1,0 +1,13 @@
+<!-- Lucide 0.468.0: cpu; ISC/MIT. See assets/lucide-license.txt. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+  <path android:fillColor="#00000000" android:strokeColor="#FF263445" android:strokeWidth="1.8" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M6,4 H18 Q20,4 20,6 V18 Q20,20 18,20 H6 Q4,20 4,18 V6 Q4,4 6,4 Z" />
+  <path android:fillColor="#00000000" android:strokeColor="#FF263445" android:strokeWidth="1.8" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M10,9 H14 Q15,9 15,10 V14 Q15,15 14,15 H10 Q9,15 9,14 V10 Q9,9 10,9 Z" />
+  <path android:fillColor="#00000000" android:strokeColor="#FF263445" android:strokeWidth="1.8" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M15 2v2" />
+  <path android:fillColor="#00000000" android:strokeColor="#FF263445" android:strokeWidth="1.8" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M15 20v2" />
+  <path android:fillColor="#00000000" android:strokeColor="#FF263445" android:strokeWidth="1.8" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M2 15h2" />
+  <path android:fillColor="#00000000" android:strokeColor="#FF263445" android:strokeWidth="1.8" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M2 9h2" />
+  <path android:fillColor="#00000000" android:strokeColor="#FF263445" android:strokeWidth="1.8" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M20 15h2" />
+  <path android:fillColor="#00000000" android:strokeColor="#FF263445" android:strokeWidth="1.8" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M20 9h2" />
+  <path android:fillColor="#00000000" android:strokeColor="#FF263445" android:strokeWidth="1.8" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M9 2v2" />
+  <path android:fillColor="#00000000" android:strokeColor="#FF263445" android:strokeWidth="1.8" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M9 20v2" />
+</vector>

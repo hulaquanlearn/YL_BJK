@@ -61,15 +61,31 @@ test('App inspection evidence shows actor/time, checks and photos once without n
 test('recognition disclosure keeps only distinct audit fields and manual corrections',async()=>{
  const record={id:18,result:'normal',actorName:'现场人员',actualCheckedAt:'2026-11-15 09:15:40',recognition:{deviceCode:'482',inspectionMonth:'2026-11',recognizedAt:'2026-11-15 09:15:33',location:'旧位置',confirmation:{originalDeviceCode:'481',ledgerLocation:'实际位置'},checks:[{key:'appearance',name:'外观',mark:'√',result:'normal',source:'manual_confirmation'}]},remark:'AI识别2026-11检查卡各项正常',photos:[{id:1}],items:[]}
  const html=await render(Record,{record,showResult:false})
- for(const text of ['识别记录','09:15:33','原识别编号','481','点检位置','旧位置','人工确认'])assert.ok(html.includes(text),text)
- for(const text of ['AI识别2026-11检查卡各项正常','实际位置','所属月份','查看完整凭证'])assert.ok(!html.includes(text),text)
- assert.equal(html.split('外观').length-1,1);assert.equal(html.split('blob:photo').length-1,1)
+ for(const text of ['识别核对（1项）','原识别：未识别清楚','人工确认：','√ 正常','原识别编号','481','点检位置','旧位置','人工确认'])assert.ok(html.includes(text),text)
+ for(const text of ['识别记录','识别时间','09:15:33','AI识别2026-11检查卡各项正常','实际位置','所属月份','查看完整凭证'])assert.ok(!html.includes(text),text)
+ assert.equal(html.split('外观').length-1,2,'manual item appears in the result grid and its original recognition review');assert.equal(html.split('blob:photo').length-1,1)
  const note=await render(Record,{record:{...record,remark:'更换后已确认'},showResult:true,showDevice:true});assert.ok(note.includes('更换后已确认'));assert.ok(note.includes('482'));assert.ok(note.includes('检查正常'))
 })
 
-test('identical recognition time and unchanged identity do not create an empty or repetitive disclosure',async()=>{
+test('recognition review shows only uncertain checks with original evidence and the saved manual decision',async()=>{
+ const recognition={deviceCode:'482',checks:[{key:'appearance',name:'外观',mark:'√',result:'normal',source:'ai_photo'},{key:'pressure',name:'压力表',mark:'×',recognizedMark:'√',result:'abnormal',source:'manual_confirmation',note:'反光导致本格无法确认'},{key:'seal',name:'保险销',mark:'√',recognizedMark:'blank',result:'normal',source:'manual_confirmation'}],confirmation:{checks:[{key:'pressure',name:'压力表',originalMark:'√',originalResult:'unclear',result:'abnormal',mark:'×'},{key:'seal',name:'保险销',originalMark:'blank',originalResult:'unclear',result:'normal',mark:'√'}]}}
+ const record={id:21,result:'abnormal',actualCheckedAt:'2026-11-15 09:15:40',pointSnapshot:{recognition},photos:[],items:[]}
+ const html=await render(Record,{record}),disclosure=html.slice(html.indexOf('<details'))
+ for(const text of ['识别核对（2项）','压力表','原识别：√（未确认）','× 异常','保险销','原识别：未识别清楚','√ 正常','反光导致本格无法确认'])assert.ok(disclosure.includes(text),text)
+ assert.ok(!disclosure.includes('外观'));assert.ok(!disclosure.includes('识别时间'))
+ const legacy=await render(Record,{record:{...record,pointSnapshot:{recognition:{...recognition,checks:[recognition.checks[0]],confirmation:recognition.confirmation}}}})
+ assert.ok(legacy.includes('识别核对（2项）'));assert.ok(legacy.includes('压力表'));assert.ok(legacy.includes('保险销'))
+ const noAudit=await render(Record,{record:{...record,pointSnapshot:{recognition:{...recognition,confirmation:undefined}}}})
+ assert.ok(noAudit.includes('识别核对（2项）'));assert.ok(noAudit.includes('未识别清楚'))
+})
+
+test('recognition timestamps never create a disclosure when identity and task month are unchanged',async()=>{
  const record={id:19,result:'normal',actualCheckedAt:'2026-11-15 09:15:40',recognition:{deviceCode:'482',inspectionMonth:'2026-11',recognizedAt:'2026-11-15 09:15:40',location:'实际位置',confirmation:{originalDeviceCode:'482',ledgerLocation:'实际位置'},checks:[]},photos:[],items:[]}
- const html=await render(Record,{record});assert.ok(!html.includes('<details'));assert.equal(html.split('09:15:40').length-1,1)
+ for(const recognizedAt of ['2026-11-15 09:15:40','2026-11-15 09:15:33',undefined]){
+  const html=await render(Record,{record:{...record,recognition:{...record.recognition,recognizedAt}}});assert.ok(!html.includes('<details'));assert.equal(html.split('09:15:40').length-1,1);assert.ok(!html.includes('09:15:33'))
+ }
+ const snapshot=await render(Record,{record:{...record,recognition:undefined,pointSnapshot:{recognition:{...record.recognition,recognizedAt:'2026-11-15 09:15:33'}}}});assert.ok(!snapshot.includes('<details'))
+ const monthDifference=await render(Record,{record:{...record,recognition:{...record.recognition,inspectionMonth:'2026-10',recognizedAt:'2026-11-15 09:15:33'}}});assert.ok(monthDifference.includes('核对信息'));assert.ok(monthDifference.includes('任务月份'));assert.ok(monthDifference.includes('2026-10'));assert.ok(!monthDifference.includes('09:15:33'))
 })
 
 test('single-device dialog uses its existing status while multi-record and whole-point views keep record identity',async()=>{

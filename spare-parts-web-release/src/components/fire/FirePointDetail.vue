@@ -1,6 +1,7 @@
 <template>
     <el-dialog v-model="detailVisible" :title="activeAssetId ? (targetAsset ? assetTitle(targetAsset)+' · 点检' : '器材点检') : (detail?.point?.name || '消防点位')" width="min(1000px,96vw)" class="fire-dialog fire-point-dialog" :class="{'fire-app-point-dialog':executionMode}" align-center :close-on-click-modal="false" :show-close="!executionMode && !busy" :close-on-press-escape="!busy" :before-close="closeDetail" @closed="detailClosed">
       <template #header><span class="fire-detail-wide-title">{{ activeAssetId ? (targetAsset ? assetTitle(targetAsset)+' · 点检' : '器材点检') : (detail?.point?.name || '消防点位') }}</span></template>
+      <section v-if="executionMode && !detail" class="fire-detail-phone-intro"><header><strong>{{ detailLoading ? '正在读取器材…' : '器材点检' }}</strong><button type="button" class="fire-point-close" aria-label="关闭此对话框" :disabled="busy || recognitionBusy" @click="requestClose"><el-icon><Close /></el-icon></button></header></section>
       <el-alert v-if="detailError" :title="detailError" type="error" :closable="false"><el-button text @click="openPoint(activePointId,undefined,activeAssetId)">重试</el-button></el-alert>
       <div v-loading="detailLoading" class="detail-content">
         <template v-if="detail">
@@ -40,7 +41,7 @@ import FirePhotoRecognition from './FirePhotoRecognition.vue'
 import FireRecordEvidence from './FireRecordEvidence.vue'
 import AppFireRecordEvidence from '../../app/AppFireRecordEvidence.vue'
 import AppFireIssue from '../../app/AppFireIssue.vue'
-const { recognitionResponse, recognitionContext, recognitionMissingChecks, recognitionDraft, recognitionBusy, confirmRecognition, clearRecognition, permissions, query, loading, selectedCycle, detailVisible, detail, detailLoading, detailError, activePointId, detailTab, busy, photoUrls, activeAssetId, targetAsset, displayedAssets, areaName, historyLimit, filteredRecords, visibleRecords, state, canInspect, canRecord, assetState, physicalAsset, assetTitle, assetStatus, issueStatus, issueAction, location, time, openPoint, detailClosed, showQr, openIssue, closeDetail, executionMode } = toRefs(inject('fireInspection'))
+const { recognitionResponse, recognitionContext, recognitionMissingChecks, recognitionDraft, recognitionBusy, confirmRecognition, clearRecognition, permissions, loading, selectedCycle, detailVisible, detail, detailLoading, detailError, activePointId, detailTab, busy, photoUrls, activeAssetId, targetAsset, displayedAssets, historyLimit, filteredRecords, visibleRecords, state, canInspect, canRecord, assetState, physicalAsset, assetTitle, assetStatus, issueStatus, issueAction, location, time, openPoint, detailClosed, showQr, openIssue, closeDetail, executionMode } = toRefs(inject('fireInspection'))
 const showCompletedRecords=computed(()=>detailTab.value==='history' || targetAsset.value?.inspectionStatus==='checked' || (!activeAssetId.value && detail.value?.point && state.value(detail.value.point).checked))
 const latestDeviceRecord=computed(()=>[...(filteredRecords.value||[])].sort((a,b)=>Number(b.id)-Number(a.id))[0])
 const appResultLabel=computed(()=>detailTab.value==='issues'?'异常':showCompletedRecords.value?(latestDeviceRecord.value?latestDeviceRecord.value.result==='normal'?'正常':'异常':'已点检'):'未检')

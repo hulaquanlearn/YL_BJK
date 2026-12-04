@@ -30,7 +30,8 @@ async function makeWorkbook({ title, columns, example, notes = [] }) {
   workbook.creator = '备件管理中心';
   workbook.created = new Date();
   const sheet = workbook.addWorksheet(title, { views: [{ state: 'frozen', ySplit: 1 }] });
-  sheet.columns = columns.map((header, index) => ({ header, key: `c${index}`, width: Math.max(14, Math.min(36, header.length * 3 + 5)) }));
+  sheet.columns = columns.map((header, index) => ({ header, key: `c${index}`, width: Math.max(14, Math.min(36, header.length * 3 + 5)),
+    ...(header === '物料编码' ? { style: { numFmt: '@' } } : {}) }));
   sheet.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } };
   sheet.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFB91C2B' } };
   sheet.getRow(1).alignment = { vertical: 'middle', horizontal: 'center' };
@@ -57,10 +58,13 @@ async function makePartsTemplate(workshopCode) {
     title: `${schema.name}备件台账`, columns: schema.columns, example,
     notes: [
       '必填列只有“物料编码”和“物料名称”。请勿修改表头名称。',
+      '以所选车间和物料编码匹配已有备件。请按原编码填写，每个编码在同一份台账中填写一次。',
       `当前模板适用于${schema.name}；${schema.usesWarehouseArea ? '支持货区字段。' : '该车间不要求货区，使用“存放位置”即可。'}`,
       '模型名称必须与模型库名称完全一致；留空保留已有绑定，新物料未绑定时展示公共模型，解除绑定请在页面操作。',
-      '单价、订购点、最高储备等选填项留空表示未配置，不按0处理；单位留空默认为个，库存量留空默认为0。',
-      '有固定货架库位时填写六位库位码；无固定库位时填写存放位置。',
+      schema.locationMode === 'free'
+        ? '单位使用“个”。既有物料的库存量、位置、订购点、最高储备和单价留空时沿用原值。新增备件的库存量留空为0。'
+        : '已有备件的库存量、单位、订购点、最高储备、单价和库位留空时保留原值。新增备件库存量留空为0，单位留空为个。',
+      schema.locationMode === 'free' ? '只填写文字存放位置，例如备件库东侧A柜。' : '有固定货架库位时填写六位库位码；无固定库位时填写存放位置。',
       '正式导入采用整批校验：只要存在错误行，就不会写入任何数据。系统会显示具体行号、字段、原因和修改建议。'
     ]
   });
@@ -119,19 +123,6 @@ async function makePartsErrorWorkbook(sourceBuffer, errors) {
   return workbook.xlsx.writeBuffer();
 }
 
-async function makeEquipmentTemplate() {
-  return makeWorkbook({
-    title: '设备型号与备件关系',
-    columns: ['设备型号', '物料编码', '单台用量', '所属工段', '备注'],
-    example: { 设备型号: '斗式提升机NE30', 物料编码: '示例-001', 单台用量: 2, 所属工段: '输送工段', 备注: '示例行，导入前可删除' },
-    notes: [
-      '“设备型号”为必填列；“物料编码”为选填列；不需要填写具体设备编码。',
-      '只填写设备型号时建立型号台账；填写物料编码时同时建立该型号与备件的关系。',
-      '设备型号不存在时会自动创建；同一型号可填写多行绑定多个备件，物料编码必须存在于所选车间。'
-    ]
-  });
-}
-
 function sendXlsx(res, filename, buffer) {
   res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   res.setHeader('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(filename)}`);
@@ -151,4 +142,4 @@ async function makeModelBindingsTemplate(models = []) {
   models.forEach(model => sheet.addRow(model)); sheet.getRow(1).font = { bold: true };
   return workbook.xlsx.writeBuffer();
 }
-module.exports = { WORKSHOP_IMPORT_SCHEMAS, workshopImportSchema, makePartsTemplate, makePartsErrorWorkbook, makeEquipmentTemplate, makeModelBindingsTemplate, sendXlsx };
+module.exports = { WORKSHOP_IMPORT_SCHEMAS, workshopImportSchema, makePartsTemplate, makePartsErrorWorkbook, makeModelBindingsTemplate, sendXlsx };

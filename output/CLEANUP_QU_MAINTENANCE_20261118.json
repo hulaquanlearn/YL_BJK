@@ -1,0 +1,235 @@
+{
+  "server": {
+    "at": "2026-11-18T02:05:02.944Z",
+    "status": "recycled",
+    "moves": [
+      {
+        "from": "/opt/spare-parts/staging/maintenance-records-20261118",
+        "to": "/opt/spare-parts/recycle-bin/maintenance-records-20261118-staging-1794967502940/maintenance-records-20261118"
+      },
+      {
+        "from": "/opt/spare-parts/staging/maintenance-records-20261118-r2",
+        "to": "/opt/spare-parts/recycle-bin/maintenance-records-20261118-staging-1794967502940/maintenance-records-20261118-r2"
+      }
+    ],
+    "restore": "Verify no current deployment uses these paths. Rename each to its original staging path. Live code/data and both rollback directories are retained.",
+    "permanentDeletion": false,
+    "rollbackRetained": [
+      "/opt/spare-parts/rollback/maintenance-records-20261118",
+      "/opt/spare-parts/rollback/maintenance-records-20261118-r2"
+    ]
+  },
+  "retained": [
+    "Verified production payload and manifest",
+    "Build-before evidence and final verified build",
+    "Both server rollback directories",
+    "Business data, uploads and private configuration"
+  ],
+  "permanentDeletion": false,
+  "local": [
+    {
+      "path": "D:\\wx_xiangm\\xiangmu\\.local\\agv-confirmed-description-20261118\\web-dist-isolated\\assets\\AbbProgramControl-D0nDwxSa.js",
+      "status": "recycled"
+    },
+    {
+      "path": "D:\\wx_xiangm\\xiangmu\\.local\\agv-confirmed-description-20261118\\web-dist-isolated\\assets\\AbbRobotGuide-Brt9ifQr.js",
+      "status": "recycled"
+    },
+    {
+      "path": "D:\\wx_xiangm\\xiangmu\\.local\\agv-confirmed-description-20261118\\web-dist-isolated\\assets\\AbbRobotViewer-jN4CtXBX.js",
+      "status": "recycled"
+    },
+    {
+      "path": "D:\\wx_xiangm\\xiangmu\\.local\\agv-confirmed-description-20261118\\web-dist-isolated\\assets\\Account-DX7hQHmn.js",
+      "status": "recycled"
+    },
+    {
+      "path": "D:\\wx_xiangm\\xiangmu\\.local\\agv-confirmed-description-20261118\\web-dist-isolated\\assets\\ActionMenu-dKkXITAi.js",
+      "status": "recycled"
+    },
+    {
+      "path": "D:\\wx_xiangm\\xiangmu\\.local\\agv-confirmed-description-20261118\\web-dist-isolated\\assets\\AgvVehicles-D_qS54AL.js",
+      "status": "recycled"
+    },
+    {
+      "path": "D:\\wx_xiangm\\xiangmu\\.local\\agv-confirmed-description-20261118\\web-dist-isolated\\assets\\AiModelInfo-CgETHxxm.js",
+      "status": "recycled"
+    },
+    {
+      "path": "D:\\wx_xiangm\\xiangmu\\.local\\agv-confirmed-description-20261118\\web-dist-isolated\\assets\\bound-part-model-CYVagyPk.js",
+      "status": "recycled"
+    },
+    {
+      "path": "D:\\wx_xiangm\\xiangmu\\.local\\agv-confirmed-description-20261118\\web-dist-isolated\\assets\\Check-CkwU0puh.js",
+      "status": "recycled"
+    },
+    {
+      "path": "D:\\wx_xiangm\\xiangmu\\.local\\agv-confirmed-description-20261118\\web-dist-isolated\\assets\\ControlPasswords-BsCXRkYL.js",
+      "status": "recycled"
+    },
+    {
+      "path": "D:\\wx_xiangm\\xiangmu\\.local\\agv-confirmed-description-20261118\\web-dist-isolated\\assets\\CraneShowroom-Dr2KxhCk.js",
+      "status": "recycled"
+    },
+    {
+      "path": "D:\\wx_xiangm\\xiangmu\\.local\\agv-confirmed-description-20261118\\web-dist-isolated\\assets\\CraneTechnicalGuide-DntWUMrh.js",
+      "status": "recycled"
+    },
+    {
+      "path": "D:\\wx_xiangm\\xiangmu\\.local\\agv-confirmed-description-20261118\\web-dist-isolated\\assets\\CSS2DRenderer-OUbi5PlS.js",
+      "status": "recycled"
+    },
+    {
+      "path": "D:\\wx_xiangm\\xiangmu\\.local\\agv-confirmed-description-20261118\\web-dist-isolated\\assets\\DataQuality-Csu9OyB6.js",
+      "status": "recycled"
+    },
+    {
+      "path": "D:\\wx_xiangm\\xiangmu\\.local\\agv-confirmed-description-20261118\\web-dist-isolated\\assets\\Equipment-3Aqatn8Q.js",
+      "status": "recycled"
+    },
+    {
+      "path": "D:\\wx_xiangm\\xiangmu\\.local\\agv-confirmed-description-20261118\\web-dist-isolated\\assets\\FireInspection-63JJ2XQa.js",
+      "status": "recycled"
+    },
+    {
+      "path": "D:\\wx_xiangm\\xiangmu\\.local\\agv-confirmed-description-20261118\\web-dist-isolated\\assets\\FireParkModel-C2MBtDSU.js",
+      "status": "recycled"
+    },
+    {
+      "path": "D:\\wx_xiangm\\xiangmu\\.local\\agv-confirmed-description-20261118\\web-dist-isolated\\assets\\GLTFLoader-CmgLZQ-9.js",
+      "status": "recycled"
+    },
+    {
+      "path": "D:\\wx_xiangm\\xiangmu\\.local\\agv-confirmed-description-20261118\\web-dist-isolated\\assets\\index-CR4X6fY1.js",
+      "status": "recycled"
+    },
+    {
+      "path": "D:\\wx_xiangm\\xiangmu\\.local\\agv-confirmed-description-20261118\\web-dist-isolated\\assets\\Inventory-BS4O1-Hz.js",
+      "status": "recycled"
+    },
+    {
+      "path": "D:\\wx_xiangm\\xiangmu\\.local\\agv-confirmed-description-20261118\\web-dist-isolated\\assets\\Knowledge-C_FZy25C.js",
+      "status": "recycled"
+    },
+    {
+      "path": "D:\\wx_xiangm\\xiangmu\\.local\\agv-confirmed-description-20261118\\web-dist-isolated\\assets\\Login-COOK93kf.js",
+      "status": "recycled"
+    },
+    {
+      "path": "D:\\wx_xiangm\\xiangmu\\.local\\agv-confirmed-description-20261118\\web-dist-isolated\\assets\\MaintenanceRecords-Bwc-PvG-.js",
+      "status": "recycled"
+    },
+    {
+      "path": "D:\\wx_xiangm\\xiangmu\\.local\\agv-confirmed-description-20261118\\web-dist-isolated\\assets\\model-click-pan-BBfVYs_u.js",
+      "status": "recycled"
+    },
+    {
+      "path": "D:\\wx_xiangm\\xiangmu\\.local\\agv-confirmed-description-20261118\\web-dist-isolated\\assets\\model-surface-anchor-CSv_x4Im.js",
+      "status": "recycled"
+    },
+    {
+      "path": "D:\\wx_xiangm\\xiangmu\\.local\\agv-confirmed-description-20261118\\web-dist-isolated\\assets\\ModelLibrary-B4oTWReU.js",
+      "status": "recycled"
+    },
+    {
+      "path": "D:\\wx_xiangm\\xiangmu\\.local\\agv-confirmed-description-20261118\\web-dist-isolated\\assets\\ModelPreview-DezEkzWF.js",
+      "status": "recycled"
+    },
+    {
+      "path": "D:\\wx_xiangm\\xiangmu\\.local\\agv-confirmed-description-20261118\\web-dist-isolated\\assets\\Movements-BuvE7-A8.js",
+      "status": "recycled"
+    },
+    {
+      "path": "D:\\wx_xiangm\\xiangmu\\.local\\agv-confirmed-description-20261118\\web-dist-isolated\\assets\\OrbitControls-kG3KCkAw.js",
+      "status": "recycled"
+    },
+    {
+      "path": "D:\\wx_xiangm\\xiangmu\\.local\\agv-confirmed-description-20261118\\web-dist-isolated\\assets\\PdfReader-RmQ7CVDw.js",
+      "status": "recycled"
+    },
+    {
+      "path": "D:\\wx_xiangm\\xiangmu\\.local\\agv-confirmed-description-20261118\\web-dist-isolated\\assets\\Portal-DhR16GjL.js",
+      "status": "recycled"
+    },
+    {
+      "path": "D:\\wx_xiangm\\xiangmu\\.local\\agv-confirmed-description-20261118\\web-dist-isolated\\assets\\RawDuties-Daq5-84X.js",
+      "status": "recycled"
+    },
+    {
+      "path": "D:\\wx_xiangm\\xiangmu\\.local\\agv-confirmed-description-20261118\\web-dist-isolated\\assets\\Replenishment-CCJwrEcr.js",
+      "status": "recycled"
+    },
+    {
+      "path": "D:\\wx_xiangm\\xiangmu\\.local\\agv-confirmed-description-20261118\\web-dist-isolated\\assets\\RobotProgram-BOXWQDdJ.js",
+      "status": "recycled"
+    },
+    {
+      "path": "D:\\wx_xiangm\\xiangmu\\.local\\agv-confirmed-description-20261118\\web-dist-isolated\\assets\\RoomEnvironment-taqV9VFf.js",
+      "status": "recycled"
+    },
+    {
+      "path": "D:\\wx_xiangm\\xiangmu\\.local\\agv-confirmed-description-20261118\\web-dist-isolated\\assets\\Statistics-BsCIrMlU.js",
+      "status": "recycled"
+    },
+    {
+      "path": "D:\\wx_xiangm\\xiangmu\\.local\\agv-confirmed-description-20261118\\web-dist-isolated\\assets\\stock-health-B99f3mgm.js",
+      "status": "recycled"
+    },
+    {
+      "path": "D:\\wx_xiangm\\xiangmu\\.local\\agv-confirmed-description-20261118\\web-dist-isolated\\assets\\three-DBwohFle.js",
+      "status": "recycled"
+    },
+    {
+      "path": "D:\\wx_xiangm\\xiangmu\\.local\\agv-confirmed-description-20261118\\web-dist-isolated\\assets\\Warehouse3D-CD1kCVIY.js",
+      "status": "recycled"
+    },
+    {
+      "path": "D:\\wx_xiangm\\xiangmu\\.local\\agv-confirmed-description-20261118\\web-dist-isolated\\assets\\WorkbookUploadMark-BSZdskH4.js",
+      "status": "recycled"
+    },
+    {
+      "path": "D:\\wx_xiangm\\xiangmu\\.local\\agv-confirmed-description-20261118\\web-dist-isolated\\assets\\maintenance-review-20261118.html",
+      "status": "recycled"
+    },
+    {
+      "path": "D:\\wx_xiangm\\xiangmu\\.local\\maintenance-records-20261118\\build-after",
+      "status": "recycled"
+    },
+    {
+      "path": "D:\\wx_xiangm\\xiangmu\\.local\\maintenance-records-20261118\\build-final",
+      "status": "recycled"
+    },
+    {
+      "path": "D:\\wx_xiangm\\xiangmu\\.local\\maintenance-records-20261118\\build-final-compact",
+      "status": "recycled"
+    },
+    {
+      "path": "D:\\wx_xiangm\\xiangmu\\.local\\maintenance-records-20261118\\build-final-compact2",
+      "status": "recycled"
+    },
+    {
+      "path": "D:\\wx_xiangm\\xiangmu\\.local\\maintenance-records-20261118\\web-dist-isolated",
+      "status": "recycled"
+    },
+    {
+      "path": "D:\\wx_xiangm\\xiangmu\\.local\\maintenance-records-20261118\\payload",
+      "status": "recycled"
+    },
+    {
+      "path": "D:\\wx_xiangm\\xiangmu\\.local\\maintenance-records-20261118\\incomplete-draft",
+      "status": "recycled"
+    },
+    {
+      "path": "D:\\wx_xiangm\\xiangmu\\.local\\maintenance-records-20261118\\temp",
+      "status": "recycled"
+    }
+  ],
+  "restore": "Use Windows Recycle Bin restore for local entries; server restoration paths are in RECYCLE_MANIFEST.json.",
+  "at": "2026-11-18T02:06:47.4902255Z",
+  "status": "completed",
+  "preview": {
+    "port": 8534,
+    "status": "stopped-and-released",
+    "pid": 45040
+  }
+}

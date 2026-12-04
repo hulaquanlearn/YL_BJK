@@ -1,7 +1,7 @@
 <view class="page-wrap">
   <view class="head-card">
-    <view><text class="head-title">{{isSystemAdmin ? "系统账号" : "本车间账号"}}</text><text class="head-desc">{{isViewer ? '查看账号与岗位' : '创建账号并分配角色与岗位'}}</text></view>
-    <button class="add-btn" wx:if="{{!isViewer}}" bindtap="openCreate">新增账号</button>
+    <view><text class="head-title">{{isSystemAdmin ? "系统账号" : "本车间账号"}}</text><text class="head-desc">创建账号并分配角色与岗位</text></view>
+    <button class="add-btn" bindtap="openCreate">新增账号</button>
   </view>
 
   <view class="loading" wx:if="{{loading}}">正在加载账号...</view>
@@ -10,13 +10,12 @@
       <view class="user-main">
         <view class="avatar">{{item.initial}}</view>
         <view class="user-info"><text class="user-name">{{item.displayName}}</text><text class="user-meta">{{item.username}} · {{item.identityLabel}}</text></view>
-        <view wx:if="{{isViewer}}" class="readonly-switch {{item.enabled ? 'is-enabled' : ''}}" aria-label="{{item.enabled ? '账号已启用' : '账号已停用'}}"><view class="switch-knob" /></view>
-        <switch wx:else checked="{{item.enabled}}" color="#C6000B" data-id="{{item.id}}" bindchange="toggleEnabled" />
+        <switch checked="{{item.enabled}}" color="#C6000B" data-id="{{item.id}}" bindchange="toggleEnabled" />
       </view>
       <view class="action-row">
         <picker wx:if="{{isSystemAdmin}}" range="{{roles}}" value="{{item.roleIndex}}" data-id="{{item.id}}" bindchange="changeRole"><view class="action-btn">修改角色</view></picker>
-        <view class="action-btn" data-id="{{item.id}}" bindtap="openIdentity">{{isViewer ? '查看岗位' : '设置岗位'}}</view>
-        <view class="action-btn danger" wx:if="{{!isViewer}}" data-id="{{item.id}}" bindtap="openReset">重置密码</view>
+        <view class="action-btn" data-id="{{item.id}}" bindtap="openIdentity">设置岗位</view>
+        <view class="action-btn danger" data-id="{{item.id}}" bindtap="openReset">重置密码</view>
       </view>
     </view>
   </view>
@@ -49,9 +48,9 @@
     <view class="modal" catchtap="noop">
       <text class="modal-title">{{pendingRole ? '分配车间人员岗位' : identityUser.displayName + '的岗位'}}</text>
       <text class="modal-tip">原粮车间：工段长对等其他车间班长，员工仅可查看备件。其他车间保留班长、组长。</text>
-      <picker disabled="{{!isSystemAdmin}}" range="{{workshopNames}}" value="{{editWorkshopIndex}}" bindchange="onEditWorkshop" disabled="{{isViewer}}"><view class="picker-input">所属车间：{{workshopNames[editWorkshopIndex]}}</view></picker>
-      <picker range="{{positionNames}}" value="{{editPositionIndex}}" bindchange="onEditPosition" disabled="{{isViewer}}"><view class="picker-input">岗位：{{positionNames[editPositionIndex]}}</view></picker>
-      <view class="modal-actions"><button class="cancel" bindtap="closeIdentity">{{isViewer ? '关闭' : '取消'}}</button><button class="confirm" wx:if="{{!isViewer}}" loading="{{submitting}}" bindtap="saveIdentity">保存</button></view>
+      <picker disabled="{{!isSystemAdmin}}" range="{{workshopNames}}" value="{{editWorkshopIndex}}" bindchange="onEditWorkshop"><view class="picker-input">所属车间：{{workshopNames[editWorkshopIndex]}}</view></picker>
+      <picker range="{{positionNames}}" value="{{editPositionIndex}}" bindchange="onEditPosition"><view class="picker-input">岗位：{{positionNames[editPositionIndex]}}</view></picker>
+      <view class="modal-actions"><button class="cancel" bindtap="closeIdentity">取消</button><button class="confirm" loading="{{submitting}}" bindtap="saveIdentity">保存</button></view>
     </view>
   </view>
 </view>

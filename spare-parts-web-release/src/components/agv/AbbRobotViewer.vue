@@ -18,7 +18,7 @@
       </aside>
       <aside v-if="programMounted" v-show="programOpen && !guide" class="robot-program-pane" aria-label="当前模型程序运行"><AbbProgramControl ref="programControl" @close-panel="programOpen=false" @exit-mode="exitProgramMode" :actions-target="programMode && !guide ? programActionTarget : null" :speed-target="programMode && !guide ? programSpeedTarget : null" :tool-type="toolId==='none'?lastToolId:toolId" v-model:override-percent="programSpeed" v-model:playback-rate="playbackRate" :joints="joints" :motion-allowed="ready && !receivingMotion" :speed-percent="programSpeed*playbackRate" :prepare-cell="prepareProgramCell" :reset-pose="resetProgramPose" @reset-pot="resetProgramPot" @cell="setProgramCell" @tool-signals="setProgramToolSignals" @running="setProgramRunning" @status="programStatus=$event" @location="programCurrent=$event" @context="programContext=$event" interlock-reason="请等待接料定位完成" @move="moveRobot" @stop="stopMotion"/></aside>
       <Teleport :to="pendantTarget || 'body'" :disabled="!pendantTarget"><div class="robot-stage"><div ref="host" :class="{'click-panning':clickPanning}" class="robot-canvas" @contextmenu.prevent @pointerdown="pointerDown" @pointerup="pick"/>
-        <svg v-if="labelsEnabled" class="robot-leaders" aria-hidden="true"><g v-for="label in labels.filter(item=>!selected || item.id===selected)" :key="label.id"><path :d="label.path"/><circle :cx="label.anchorX" :cy="label.anchorY" r="3.5"/></g></svg><button v-for="label in labelsEnabled?labels:[]" :key="label.id" class="robot-label" :aria-pressed="selected===label.id" :style="{left:label.x+'px',top:label.y+'px',width:label.width+'px',height:label.height+'px'}" @click="selectPart(label.id)">{{label.text}}</button>
+        <template v-if="labelsEnabled && guide!=='pendant'"><svg class="robot-leaders" aria-hidden="true"><g v-for="label in labels.filter(item=>!selected || item.id===selected)" :key="label.id"><path :d="label.path"/><circle :cx="label.anchorX" :cy="label.anchorY" r="3.5"/></g></svg><button v-for="label in labels" :key="label.id" class="robot-label" :aria-pressed="selected===label.id" :style="{left:label.x+'px',top:label.y+'px',width:label.width+'px',height:label.height+'px'}" @click="selectPart(label.id)">{{label.text}}</button></template>
         <div v-if="loading" class="robot-status" role="status">正在加载 ABB 机器人模型…</div>
         <div v-else-if="failure" class="robot-status" role="alert"><p>{{failure}}</p><button @click="retry">重新加载</button></div>
         <div v-if="selectedInfo" class="robot-info" role="status"><header><strong>{{selectedInfo.label}}</strong><button aria-label="关闭机器人部件说明" @click="selectPart('')">×</button></header><ModelPartDescription :description="selectedInfo.description" /></div>
@@ -193,8 +193,7 @@ function updateHydraulicLids(delta){
 }
 function toggleProgram(){toolbarMenu.value='';programMounted.value=true;if(!programMode.value){rotating.value=false;programMode.value=true;programOpen.value=true}else programOpen.value=!programOpen.value}
 function exitProgramMode(){if(programRunning.value)return;programOpen.value=false;programMode.value=false}
-function handleProgramCommand({action,args=[]}){if(action==='setSpeed'){const value=Number(args[0]);if(Number.isFinite(value))programSpeed.value=Math.max(0,Math.min(100,value));return}if(['stop','start','step','poseChanged','restart','selectRoutine','selectBackup','setSignal'].includes(action))programControl.value?.[action]?.(...args)}
-function stopOperation(){programControl.value?.stop();stopMotion()}
+function handleProgramCommand({action,args=[]}){if(action==='setSpeed'){const value=Number(args[0]);if(Number.isFinite(value))programSpeed.value=Math.max(0,Math.min(100,value));return}if(['stop','start','step','poseChanged','restart','resetPointer','selectRoutine','selectBackup','setSignal'].includes(action))programControl.value?.[action]?.(...args)}
 function showReceivingPose(){
  programControl.value?.poseChanged();stopMotion();rotating.value=false;spreadAnimation=null;spread.value=0
  if(toolId.value==='none')toolId.value=lastToolId.value
@@ -341,7 +340,22 @@ onMounted(()=>{
     const grid=new THREE.GridHelper(12,48,0x9cb6c5,0xc4d4de);grid.material.transparent=true;grid.material.opacity=.28;grid.position.y=-.008;scene.add(grid)
     const ground=new THREE.Mesh(new THREE.PlaneGeometry(20,20),new THREE.ShadowMaterial({opacity:.16,depthWrite:false}));ground.rotation.x=-Math.PI/2;ground.position.y=-.006;ground.receiveShadow=true;scene.add(ground)
     observer=new ResizeObserver(resize);observer.observe(host.value);visibility=new IntersectionObserver(entries=>{visible=entries[0].isIntersecting});visibility.observe(host.value);resize()
-    const animate=(time=0)=>{if(disposed)return;frame=requestAnimationFrame(animate);const active=visible&&!document.hidden,delta=animationClock(time,active);if(!active)return;updateSpread(delta);updateMotion(delta,time);updateToolMechanics(delta);updateFeedGate(delta*2.5*(programRunning.value?programSpeed.value/100*playbackRate.value:1));updateProgramMaterial(delta);updateHydraulicLids(delta);controls.autoRotate=rotating.value;const cameraMoved=controls.update(delta);if(labelsDirty&&labelsEnabled.value&&time-lastLabelTime>80){updateLabels();labelsDirty=false;lastLabelTime=time}if(sceneDirty||cameraMoved){renderer.render(scene,camera);sceneDirty=false}};animate();load()
+    const animate=(time=0)=>{
+      if(disposed)return
+      frame=requestAnimationFrame(animate)
+      const active=!document.hidden&&(visible||motionPlaying.value||programRunning.value)
+      const delta=animationClock(time,active)
+      if(!active)return
+      updateSpread(delta);updateMotion(delta,time);updateToolMechanics(delta)
+      updateFeedGate(delta*2.5*(programRunning.value?programSpeed.value/100*playbackRate.value:1))
+      updateProgramMaterial(delta);updateHydraulicLids(delta)
+      if(!visible)return
+      controls.autoRotate=rotating.value
+      const cameraMoved=controls.update(delta)
+      if(labelsDirty&&labelsEnabled.value&&guide.value!=='pendant'&&time-lastLabelTime>80){updateLabels();labelsDirty=false;lastLabelTime=time}
+      if(sceneDirty||cameraMoved){renderer.render(scene,camera);sceneDirty=false}
+    }
+    animate();load()
   }catch(error){loading.value=false;failure.value='当前浏览器无法创建三维画布，请重新打开页面。'}
 })
 onBeforeUnmount(()=>{stopMotion();disposed=true;++loadId;++toolLoadId;request?.abort();toolRequest?.abort();cancelAnimationFrame(frame);observer?.disconnect();visibility?.disconnect();clickPan?.dispose();controls?.dispose();materialSimulation?.dispose();disposeModel(scene);environmentTarget?.dispose();renderer?.dispose();renderer?.forceContextLoss();renderer?.domElement.remove()})

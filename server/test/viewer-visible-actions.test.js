@@ -26,24 +26,39 @@ test('viewer cannot enumerate accounts and all business writes fail before datab
 
 test('mini-program viewer sees role context, visits read pages and gets permission feedback before write handlers or requests',async()=>{
   const requests=[],modals=[],navigations=[];
-  global.wx={getStorageSync:key=>key.endsWith('token')?'synthetic-token':{id:9,role:'viewer',displayName:'只读测试'},showModal:options=>modals.push(options),showToast(){},showLoading(){},hideLoading(){},stopPullDownRefresh(){},navigateTo:options=>navigations.push(options.url),request:options=>{requests.push(options);options.success({statusCode:200,data:{success:true,data:[]}})}};
+  let user={id:9,role:'viewer',displayName:'只读测试',staffPosition:'employee'};
+  global.wx={getStorageSync:key=>key.endsWith('token')?'synthetic-token':user,showModal:options=>modals.push(options),showToast(){},showLoading(){},hideLoading(){},stopPullDownRefresh(){},navigateTo:options=>navigations.push(options.url),request:options=>{requests.push(options);options.success({statusCode:200,data:{success:true,data:[]}})}};
   const miniRoot=path.resolve(__dirname,'../../miniprogram');
   function page(name){let definition;global.Page=value=>definition=value;const file=path.join(miniRoot,'pages',name,name+'.js');delete require.cache[require.resolve(file)];require(file);const instance={...definition,data:structuredClone(definition.data),setData(values){Object.assign(this.data,values)}};return instance}
   try{
-    const home=page('home');home.onShow();assert.equal(home.data.isViewer,true);home.gotoApprove();assert.match(navigations[0],/approve/);
+    const home=page('home');home.onShow();assert.equal(home.data.canBrowseWorkshops,false);assert.equal(home.data.workshopCode,'');assert.equal(home.data.canEditParts,false);assert.equal(home.data.canSubmitInventory,false);
+    home.gotoCountRecords();assert.equal(navigations.length,0);
     const beforeNavigation=navigations.length;home.gotoAddPart();assert.equal(navigations.length,beforeNavigation);assert.equal(modals.at(-1).title,'权限不足');
     const users=page('users');users.onLoad();await new Promise(resolve=>setImmediate(resolve));assert.equal(requests.some(r=>r.url.endsWith('/users')),false);
-    const detail=page('detail');detail.data.part={_id:1,workshopCode:'raw_grain',totalStock:0};
-    const inventory=page('inventory'),approve=page('approve'),add=page('addPart');
-    approve.onLoad();await new Promise(resolve=>setImmediate(resolve));assert.ok(requests.some(r=>r.url.includes('/inventory-orders')));
+    const inventory=page('inventory'),records=page('records'),add=page('addPart');
+    await records.onLoad();assert.equal(requests.some(r=>r.url.includes('/inventory-orders')),false);
+    assert.match(modals.at(-1).content,/无权查看盘点记录/);
+    const unassigned=user;
+    user={...user,workshopCode:'qu_making',staffWorkshopCode:'qu_making'};
+    home.onShow();assert.equal(home.data.canSubmitInventory,true);
+    home.gotoCountRecords();assert.match(navigations.at(-1),/records.*workshopCode=qu_making/);
+    await records.onLoad({workshopCode:'brewing'});
+    assert.ok(requests.some(r=>r.url.includes('/inventory-orders')&&r.url.includes('workshopCode=qu_making')));
+    user=unassigned;
     const before=requests.length;
-    for(const action of [()=>detail.confirmStockIn(),()=>detail.confirmStockOut(),()=>detail.archivePart(),()=>inventory.markAllNormal(),()=>inventory.completeInventory(),()=>inventory.submitInventoryToApprove(),()=>approve.passOrder({currentTarget:{dataset:{id:1}}}),()=>users.openCreate(),()=>users.openReset({currentTarget:{dataset:{id:1}}}),()=>add.submitAdd()]){
+    for(const action of [()=>inventory.saveInventory(),()=>users.openCreate(),()=>users.openReset({currentTarget:{dataset:{id:1}}}),()=>add.submitAdd()]){
       const count=modals.length;await action();assert.equal(modals.length,count+1);assert.equal(modals.at(-1).title,'权限不足');
     }
     assert.equal(requests.length,before);assert.equal(users.data.showCreate,false);assert.equal(users.data.showReset,false);
     const api=require(path.join(miniRoot,'services/api.js'));
-    for(const request of [()=>api.addPart({}),()=>api.updateStock(1,{}),()=>api.deletePart(1),()=>api.createUser({}),()=>api.updateUser(1,{}),()=>api.resetUserPassword(1,'Test12')])await assert.rejects(request(),{statusCode:403});
+    for(const request of [()=>api.addPart({}),()=>api.createInventoryOrder({}),()=>api.createUser({}),()=>api.updateUser(1,{}),()=>api.resetUserPassword(1,'Test12')])await assert.rejects(request(),{statusCode:403});
+    await assert.rejects(api.getParts(),{statusCode:403});
     assert.equal(requests.length,before);
-    await api.getParts();await api.chat([{role:'user',content:'测试查询'}]);assert.equal(requests.length,before+2);
+    user={...unassigned,workshopCode:'qu_making',staffWorkshopCode:'qu_making'};
+    await api.getParts();
+    await api.inquire({question:'测试查询',mode:'inventory'});
+    assert.equal(requests.length,before+2);
+    assert.equal(new URL(requests.at(-2).url).searchParams.get('workshopCode'),'qu_making');
+    assert.ok(requests.at(-1).url.endsWith('/ai/inquiry'));
   }finally{delete global.wx;delete global.Page}
 });

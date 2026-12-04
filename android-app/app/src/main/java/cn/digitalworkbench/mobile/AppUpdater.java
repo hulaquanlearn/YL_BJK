@@ -91,6 +91,12 @@ final class AppUpdater {
         primary = new Button(activity); primary.setTag("update-primary"); styleButton(primary,true); primary.setOnClickListener(v -> { if ("ready".equals(state)) install(); else check(origin, true); }); add(body, primary, 14);
         cacheRow=new LinearLayout(activity);cacheRow.setGravity(Gravity.CENTER_VERTICAL);cacheText = text("", 12); cacheText.setTextColor(0xff788594);cacheText.setTag("update-cache-size");cacheRow.addView(cacheText,new LinearLayout.LayoutParams(0,-2,1));
         cleanup = new Button(activity); cleanup.setText("清理"); cleanup.setTag("update-cleanup");styleButton(cleanup,false);cleanup.setTextSize(12);cleanup.setOnClickListener(v -> clear());cacheRow.addView(cleanup,new LinearLayout.LayoutParams(dp(76),dp(44)));add(body,cacheRow,10);
+        Button download = new Button(activity);
+        download.setText("下载与分享 App");
+        download.setTag("update-download");
+        styleButton(download, false);
+        download.setOnClickListener(v -> AppDownload.show(activity));
+        add(body, download, 10);
         LinearLayout links=new LinearLayout(activity);links.setGravity(Gravity.CENTER_VERTICAL);TextView privacy=text("隐私说明",12);privacy.setTextColor(0xff758297);privacy.setGravity(Gravity.CENTER);privacy.setMinHeight(dp(44));privacy.setOnClickListener(v->AppInfo.showPrivacy(activity,true));links.addView(privacy,new LinearLayout.LayoutParams(0,-2,1));TextView filing=AppInfo.filingLink(activity);filing.setText(AppInfo.FILING);filing.setTextSize(11);filing.setTag("update-filing");filing.setTextColor(0xff758297);links.addView(filing,new LinearLayout.LayoutParams(0,-2,2));add(body,links,10);
         ScrollView scroll = new ScrollView(activity); scroll.addView(body);
         LinearLayout content=new LinearLayout(activity);content.setOrientation(LinearLayout.VERTICAL);content.addView(header);content.addView(scroll);
@@ -217,7 +223,7 @@ final class AppUpdater {
             busy = false; available = data; state = "ready"; percent = 100; cachedBytes = cacheSize(); message = "新版本已下载，可在方便时安装。"; render();
             nextAutomaticCheck = System.currentTimeMillis() + 3600000L;
             if (origin != null) prefs.edit().putLong("last-check:" + origin, System.currentTimeMillis()).apply();
-            String hash = data.optString("sha256"); if (!restored && !hash.equals(announcedHash)) { announcedHash = hash; toast("新版本已下载，可在“我的 → 检查更新”安装。"); }
+            String hash = data.optString("sha256"); if (!restored && !hash.equals(announcedHash)) { announcedHash = hash; toast("新版本已下载，可在“我的 → " + AppInfo.UPDATE_ENTRY + "”安装。"); }
         });
     }
     private String friendly(Exception error) {

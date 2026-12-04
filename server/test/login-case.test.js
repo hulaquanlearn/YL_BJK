@@ -5,7 +5,6 @@ test('login preserves case and rejects differently cased account names before cr
  const user={id:1,username:'Zhang_01',password_hash:passwordHash,display_name:'测试账号',role:'viewer',enabled:1,token_version:0};
  pool.getConnection=async()=>({query:async(sql,args)=>sql.includes('FROM app_users WHERE id')?[[user]]:pool.query(sql,args),beginTransaction:async()=>{},commit:async()=>{},rollback:async()=>{},release(){}});
  pool.query=async(sql,args=[])=>{
-  if(sql.includes('FROM fire_members'))return [[]];
   if(sql.includes('FROM app_users WHERE username')){
    seen.push(args[0]);assert.match(sql,/CAST\(username AS BINARY\)\s*=\s*CAST\(\? AS BINARY\)/);
    assert.deepEqual(args,[args[0],args[0]]);

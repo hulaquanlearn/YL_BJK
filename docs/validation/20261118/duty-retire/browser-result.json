@@ -1,0 +1,43 @@
+{
+  "status": "passed",
+  "checks": 32,
+  "synthetic": true,
+  "results": [
+    {
+      "mobile": false,
+      "role": "admin",
+      "apiRequests": 8,
+      "pageErrors": []
+    },
+    {
+      "mobile": false,
+      "role": "raw_grain",
+      "apiRequests": 4,
+      "pageErrors": []
+    },
+    {
+      "mobile": false,
+      "role": "qu_making",
+      "apiRequests": 4,
+      "pageErrors": []
+    },
+    {
+      "mobile": true,
+      "role": "admin",
+      "apiRequests": 4,
+      "pageErrors": []
+    },
+    {
+      "mobile": true,
+      "role": "raw_grain",
+      "apiRequests": 4,
+      "pageErrors": []
+    },
+    {
+      "mobile": true,
+      "role": "qu_making",
+      "apiRequests": 4,
+      "pageErrors": []
+    }
+  ]
+}

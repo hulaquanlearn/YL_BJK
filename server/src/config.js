@@ -21,14 +21,6 @@ module.exports = {
     connectionLimit: numberFromEnv('DB_CONNECTION_LIMIT', 10),
     charset: process.env.DB_CHARSET || 'utf8mb4'
   },
-  rawDutyAiSummary: {
-    enabled: process.env.RAW_DUTY_AI_SUMMARY_ENABLED === 'true',
-    get provider() { return require('./ai-settings').currentSettings(process.env,'rawSummary').provider; },
-    get apiUrl() { return require('./ai-settings').currentSettings(process.env,'rawSummary').apiUrl; },
-    get token() { return require('./ai-settings').currentKey(process.env,'rawSummary'); },
-    get model() { const active=require('./ai-settings').currentSettings(process.env,'rawSummary');return active.configuredOverride?active.model:process.env.RAW_DUTY_AI_MODEL||'deepseek-flash'; },
-    timeoutMs: 60000
-  },
   knowledgeAi: {
     enabled: process.env.KNOWLEDGE_AI_ENABLED !== 'false',
     get provider() { return require('./ai-settings').currentSettings(process.env,'knowledge').provider; },

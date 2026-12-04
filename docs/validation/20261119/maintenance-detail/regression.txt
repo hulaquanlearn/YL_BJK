@@ -1,0 +1,32 @@
+✔ completion input and authorization reject malformed notes and non-participants (1.3332ms)
+✔ authenticated HTTP completion preserves original treatment, audits and safely replays (216.2117ms)
+✔ SQL completion locks and rechecks live rights, state, audit and atomic rollback (2.0499ms)
+✔ qu read/write rights are independent of inventory and reject other workshops (0.8831ms)
+✔ all 57 vehicle numbers accept every floor; families cover exactly the supplied groups (0.933ms)
+✔ only electrical records contain stations; buildings are derived and no number is required for electrical (0.6389ms)
+✔ required texts, input bounds and contributor IDs reject malformed bodies (0.798ms)
+✔ week boundaries use Beijing date and strict calendar validation (5.0986ms)
+✔ denied accounts cannot touch records, candidates, exports or photos (2.9545ms)
+✔ candidate names include existing manufacturer and Cheng, exclude ordinary/other-workshop staff (0.76ms)
+✔ ordinary qu staff can read but cannot submit, even multipart bodies are not parsed (7.808ms)
+✔ multipart save derives actor, preserves separate cause, supports self repair and replay without duplicates (13.1649ms)
+✔ multiple contributors, own-participation filtering and disabled candidates follow existing accounts (2.3433ms)
+✔ valid photos stay authenticated and malformed or missing attachments are rejected atomically (20.4217ms)
+✔ weekly workbook has real counts, cause and all participants, with text cells instead of formulas (88.9097ms)
+✔ production SQL store rechecks account/collaborator permissions inside the transaction and rolls back (0.8588ms)
+✔ schema is only additive and API is mounted before inventory gates without reviving old work orders (4.2122ms)
+✔ every workshop sees the entry while only assigned qu staff can read data (1.9426ms)
+✔ numeric vehicle validation never binds vehicle number to the selected floor (1.035ms)
+✔ current week is Monday-Sunday including cross-year dates (7.8435ms)
+✔ confirmed save unlocks without awaiting progress and failed saves retain their request and text (4.9743ms)
+✔ switching account during a pending save does not display the old account success or records (1.9978ms)
+✔ completion validates notes, blocks duplicate saves and closing, refreshes current detail (2.6132ms)
+✔ completion failures retain text and account changes suppress late success (4.846ms)
+ℹ tests 24
+ℹ suites 0
+ℹ pass 24
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4267.3631

@@ -13,7 +13,7 @@ test('cross-app metadata resolves exact deployed models, inherits agent defaults
  const f=fixture(),r=await f.reader(f.settings),find=id=>r.rows.find(r=>r.id===id);
  assert.equal(find('couple-roster').model,'glm-4.5v');assert.equal(find('couple-roster').provider,'glm');assert.equal(find('couple-roster').accountMatch,'same');
  assert.equal(find('workshop-question').model,'hy4-preview');assert.equal(find('workshop-translation').model,'hy3');assert.equal(find('workshop-speech').model,'glm-tts');assert.equal(find('workshop-conversation').route,'直连 API');
- assert.equal(find('rawSummary').enabled,false);assert.equal(find('robot').enabled,true);
+ assert.equal(find('rawSummary'),undefined);assert.equal(find('robot').enabled,true);
  assert.doesNotMatch(JSON.stringify(r),/private|\/workshop|\/couple|apiKey|api_key/i);assert.equal(r.sources.every(s=>s.status==='ok'),true);
 });
 test('workshop direct API configuration takes precedence and a different account is explicit',async()=>{
@@ -25,6 +25,6 @@ test('missing files and unresolved agents stay unknown without disabling unrelat
  const a=createApplicationReader({env:{USAGE_COUPLE_ENV_FILE:'/private'},stat:async()=>{throw Error('credential-private')}});const x=await a(f.settings);assert.equal(x.sources[0].status,'unavailable');assert.doesNotMatch(JSON.stringify(x),/credential-private|\/private/);
 });
 test('explicit model overrides and disabled feature gates reflect real channel behavior',async()=>{
- const f=fixture({env:{FIRE_PHOTO_AI_ENABLED:'false',KNOWLEDGE_AI_ENABLED:'false',RAW_DUTY_AI_SUMMARY_ENABLED:'true'}}),r=await f.reader({...f.settings,configuredOverride:true,model:'configured-model'});
- assert.equal(r.rows.find(r=>r.id==='firePhoto').enabled,false);assert.equal(r.rows.find(r=>r.id==='knowledge').enabled,false);assert.equal(r.rows.find(r=>r.id==='rawSummary').model,'configured-model');assert.equal(r.rows.find(r=>r.id==='rawSummary').enabled,true);
+ const f=fixture({env:{FIRE_PHOTO_AI_ENABLED:'false',KNOWLEDGE_AI_ENABLED:'false'}}),r=await f.reader({...f.settings,configuredOverride:true,model:'configured-model'});
+ assert.equal(r.rows.find(r=>r.id==='firePhoto').enabled,false);assert.equal(r.rows.find(r=>r.id==='knowledge').enabled,false);assert.equal(r.rows.find(r=>r.id==='rawSummary'),undefined);
 });

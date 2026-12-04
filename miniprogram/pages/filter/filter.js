@@ -1,5 +1,6 @@
 const api = require('../../services/api.js');
 const auth = require('../../services/auth.js');
+const { inventoryWorkshopName, inventoryOperationWorkshop } = require('../../services/inventory-display.js');
 
 Page({
   data: {
@@ -33,9 +34,12 @@ Page({
     isLoading: false
   },
 
-  onLoad() {
+  onLoad(options = {}) {
     if (!auth.requireLogin()) return;
-    this.setData({ isAdmin: auth.isAdmin(), selectedWorkshopCode: auth.isAdmin() ? '' : auth.userWorkshopCode() });
+    const isAdmin = auth.isAdmin();
+    const selectedWorkshopCode = inventoryOperationWorkshop(auth, options.workshopCode);
+    this.setData({ isAdmin, selectedWorkshopCode, selectedWorkshopName: inventoryWorkshopName(selectedWorkshopCode) });
+    if (!isAdmin && !selectedWorkshopCode) return;
     return this.loadFilterOptions();
   },
 
@@ -189,7 +193,8 @@ Page({
 
   // ========== 确认筛选逻辑（增加必选校验） ==========
   confirmFilter() {
-    const { selectedWorkshop, selectedShelfNo } = this.data;
+    const { selectedWorkshop, selectedShelfNo, selectedWorkshopCode } = this.data;
+    if (selectedWorkshopCode !== 'raw_grain') return this.confirmFinalFilter();
     
     // 必选校验：工段不能是“全部”，货架不能是“全部”
     if (selectedWorkshop === '全部') {

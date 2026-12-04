@@ -103,9 +103,25 @@ body.workbench-mobile .stock-adjust-dialog .stock-adjust-operator{display:flex;j
 body.workbench-mobile .stock-adjust-dialog .stock-adjust-operator strong{color:#22384b;overflow-wrap:anywhere;text-align:right}
 body.workbench-mobile .stock-adjust-dialog .el-dialog__footer{display:grid;grid-template-columns:1fr 1fr}
 body.workbench-mobile .stock-adjust-dialog .el-dialog__footer>.el-button{width:100%;margin:0}
-body.workbench-mobile .inventory-detail-dialog .detail-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
-body.workbench-mobile .inventory-detail-dialog .detail-field{padding:7px 9px}
-body.workbench-mobile .inventory-detail-dialog .detail-material-section>summary{cursor:pointer;padding:10px 0;font-weight:600;color:#38566c}
+/* A phone needs room for the value, including warehouse names and prices. */
+body.workbench-mobile .inventory-detail-dialog .el-dialog__header{padding:8px 16px!important;border-bottom:1px solid #eef1f5}
+body.workbench-mobile .inventory-detail-dialog .inventory-dialog-heading{gap:12px;min-height:44px}
+body.workbench-mobile .inventory-detail-dialog .inventory-dialog-heading h2{font-size:17px;line-height:24px}
+body.workbench-mobile .inventory-detail-dialog .detail-card-body{padding:12px 16px 16px}
+body.workbench-mobile .inventory-detail-dialog .detail-hero{display:flex;flex-wrap:wrap;align-items:flex-start;gap:10px 16px;padding:12px;border-radius:10px;background:#f6f8fa}
+body.workbench-mobile .inventory-detail-dialog .detail-heading{flex:1 1 180px}
+body.workbench-mobile .inventory-detail-dialog .detail-heading h2{font-size:16px;line-height:1.5}
+body.workbench-mobile .inventory-detail-dialog .detail-heading p{margin-top:4px;font-size:12px}
+body.workbench-mobile .inventory-detail-dialog .detail-stock{min-width:0;text-align:left}
+body.workbench-mobile .inventory-detail-dialog .detail-stock strong{font-size:24px;line-height:1.3}
+body.workbench-mobile .inventory-detail-dialog .drawer-section{margin-top:16px;padding-top:12px;border-top:1px solid #e6eaf0}
+body.workbench-mobile .inventory-detail-dialog .drawer-section>h3{margin:0 0 4px;font-size:14px;line-height:24px;color:#38566c}
+body.workbench-mobile .inventory-detail-dialog .detail-fields{grid-template-columns:minmax(0,1fr);border:0}
+body.workbench-mobile .inventory-detail-dialog .detail-field{grid-template-columns:88px minmax(0,1fr);align-items:baseline;gap:12px;min-height:42px;padding:10px 0;border:0;border-bottom:1px solid #eef1f5;box-sizing:border-box}
+body.workbench-mobile .inventory-detail-dialog .detail-field:last-child{border-bottom:0}
+body.workbench-mobile .inventory-detail-dialog .detail-field dt,body.workbench-mobile .inventory-detail-dialog .detail-field dd{margin:0;padding:0;border:0;background:transparent;line-height:1.6}
+body.workbench-mobile .inventory-detail-dialog .detail-field dt{font-size:13px;font-weight:400;color:#6a788b;overflow-wrap:normal}
+body.workbench-mobile .inventory-detail-dialog .detail-field dd{font-size:14px;color:#203449;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 body.workbench-mobile .inventory-detail-dialog .detail-card-footer:empty{display:none}
 body.workbench-mobile .count-detail-drawer{width:100%!important}
 body.workbench-mobile .count-detail-drawer .el-drawer__body{padding:12px;overscroll-behavior:contain}
@@ -119,14 +135,6 @@ body.workbench-mobile .count-detail-drawer .phone-record dd{margin:6px 0 0;font-
 body.workbench-mobile .count-submit-footer{flex-direction:column;align-items:stretch!important;text-align:left}
 body.workbench-mobile .count-submit-footer>div{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%}
 body.workbench-mobile .count-submit-footer .el-button{width:100%;margin:0}
-body.workbench-mobile #app .equipment-page .model-workspace-body{display:flex;flex-direction:column}
-body.workbench-mobile #app .equipment-page .model-navigation{max-height:230px;width:100%;border-right:0;border-bottom:1px solid #e5e9ef}
-body.workbench-mobile #app .equipment-page .model-detail{width:100%;padding:14px;box-sizing:border-box;min-width:0}
-body.workbench-mobile #app .equipment-page .model-workspace-toolbar,body.workbench-mobile #app .equipment-page .model-workspace-tools,body.workbench-mobile #app .equipment-page .model-detail-heading{display:flex;flex-direction:column;align-items:stretch;gap:12px;padding:14px}
-body.workbench-mobile #app .equipment-page .equipment-filters{display:grid;grid-template-columns:1fr;gap:10px;width:100%}
-body.workbench-mobile #app .equipment-page .equipment-filters>.el-input,body.workbench-mobile #app .equipment-page .equipment-filters>.el-select{width:100%}
-body.workbench-mobile #app .equipment-page .related-parts-heading{display:flex;flex-wrap:wrap;gap:12px}
-body.workbench-mobile #app .equipment-page .related-parts-heading .el-input{width:100%}
 body.workbench-mobile #app .quality-page .issue-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 body.workbench-mobile #app .quality-page .issue-grid button{min-width:0;min-height:68px;padding:12px}
 body.workbench-mobile #app .model-library .binding-list{grid-template-columns:minmax(0,1fr)!important;gap:12px}

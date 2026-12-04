@@ -1,0 +1,11 @@
+{
+  "original": "/opt/spare-parts/staging/maintenance-reference-content-20261121",
+  "recycle": "/opt/spare-parts/recycle-bin/maintenance-reference-content-20261121-staging-1795250324356",
+  "at": "2026-11-21T08:38:44.356Z",
+  "readback": {
+    "id": "28",
+    "revision": 3,
+    "auditSnapshots": 15
+  },
+  "restore": "Move this directory back to the original path if needed for deployment verification. Production backups are under /opt/spare-parts/rollback/maintenance-reference-content-20261121"
+}

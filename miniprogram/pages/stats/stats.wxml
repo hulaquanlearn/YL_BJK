@@ -9,7 +9,7 @@
     </view>
 
     <view class="card">
-      <view class="card-heading"><view><text class="section-title">按单位库存</text></view></view>
+      <view class="card-heading"><view><text class="section-title">按单位库存</text><text class="section-desc">{{workshopName}}</text></view></view>
       <view class="unit-grid" wx:if="{{unitTotals.length}}">
         <view class="unit-item" wx:for="{{unitTotals}}" wx:key="unit">
           <text class="unit-total">{{item.total}}</text><text class="unit-name">{{item.unit}}</text>
@@ -18,7 +18,7 @@
       <view class="empty" wx:else>暂无库存数量</view>
     </view>
 
-    <view class="card">
+    <view class="card" wx:if="{{usesArea}}">
       <view class="card-heading"><view><text class="section-title">货区分布</text><text class="section-desc">点击货区或货架查看下一级</text></view></view>
       <view class="area-list">
         <block wx:for="{{areaStats}}" wx:key="area" wx:for-item="areaItem">
@@ -47,7 +47,7 @@
     <view class="card">
       <view class="card-heading"><view><text class="section-title">低库存备件</text><text class="section-desc">仅统计已设置订购点的备件</text></view><text class="section-link" bindtap="goToLowStockParts">查看全部</text></view>
       <view class="low-item" wx:for="{{lowStockPreview}}" wx:key="_id">
-        <view class="low-main"><text class="low-name">{{item.materialDesc}}</text><text class="low-location">{{item.warehouseAreaName}} · {{item.shelf || '-'}}号架 · {{item.layer || '-'}}层</text><text class="replenish-tip" wx:if="{{item.suggestedQuantity !== null && item.suggestedQuantity > 0}}">建议补充 {{item.suggestedQuantity}}{{item.unit}} 至最高储备</text></view>
+        <view class="low-main"><text class="low-name">{{item.materialDesc}}</text><text wx:if="{{usesArea}}" class="low-location">{{item.warehouseAreaName}} · {{item.shelf || '-'}}号架 · {{item.layer || '-'}}层</text><text wx:elif="{{item.textLocation}}" class="low-location">{{item.textLocation}}</text><text class="replenish-tip" wx:if="{{item.suggestedQuantity !== null && item.suggestedQuantity > 0}}">建议补充 {{item.suggestedQuantity}}{{item.unit}} 至最高储备</text></view>
         <text class="low-stock">余 {{item.totalStock}}{{item.unit}}</text>
       </view>
       <view class="empty" wx:if="{{!lowStockParts.length}}">暂无低库存备件</view>

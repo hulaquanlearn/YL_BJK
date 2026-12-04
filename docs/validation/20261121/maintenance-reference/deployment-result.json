@@ -1,0 +1,24 @@
+{
+  "id": "maintenance-reference-20261121",
+  "status": "deployed-and-verified",
+  "at": "2026-11-21T07:20:25.526Z",
+  "checks": 9510,
+  "webFiles": 1072,
+  "changedWebFiles": 34,
+  "removedObsoleteWebFiles": 33,
+  "apiFiles": 6,
+  "restarted": [
+    "spare-parts-api"
+  ],
+  "protectedFiles": 2386,
+  "androidManifestPreserved": true,
+  "indexSha256": "e452b84c055f557a8c6dc813f268703e9bc527f7db37180f9f392f9aef82dbc7",
+  "rollback": "/opt/spare-parts/rollback/maintenance-reference-20261121",
+  "integration": {
+    "status": "passed",
+    "checks": 51,
+    "realAccounts": 20,
+    "productionWrites": 0,
+    "temporaryRecords": 3
+  }
+}

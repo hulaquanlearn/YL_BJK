@@ -1,0 +1,21 @@
+✔ the reported seven approved equal rows show normal and zero total differences (0.817ms)
+✔ a filtered API abnormal list retains actual values on every all-list row (0.1135ms)
+✔ zero and decimal comparisons preserve true differences and unreadable data stays unverified (0.1261ms)
+✔ approved current stock never replaces the original count snapshot (0.0821ms)
+✔ navigation state stores only whitelisted query primitives, selected IDs and bounded scroll (19.0856ms)
+✔ navigation state is isolated by user, permission role, workshop and originating scope, and expires (0.2585ms)
+✔ selection restoration resolves IDs against latest rows and cannot revive removed inventory snapshots (0.1633ms)
+✔ a downward pull at the top triggers once after release and settles (1.3923ms)
+✔ short pulls, horizontal swipes, upward motion, multitouch and cancellation do not refresh (0.2122ms)
+✔ scrolled pages and loading do not claim ordinary scrolling (0.151ms)
+✔ rechecks loading and scroll position during a gesture and on release (0.1305ms)
+✔ pending refresh prevents duplicate gestures; failure settles and permits retry (0.3567ms)
+✔ disposal prevents late UI updates and subsequent refreshes (0.1431ms)
+ℹ tests 13
+ℹ suites 0
+ℹ pass 13
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 138.2129

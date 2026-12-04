@@ -39,7 +39,7 @@ function createDepositGrid({
  const size=Math.max(8,Math.min(64,Math.trunc(finite(gridSize,DEFAULT_GRID))));
  const cells={};
  let inside=footprints.get(size+':'+lowerRadius);
- const half=lowerRadius,cellBaseArea=(2*half/size)*(2*half/size);
+ const half=lowerRadius;
  if(!inside){
   inside=[];
   for(let ix=0;ix<size;ix++)for(let iy=0;iy<size;iy++){

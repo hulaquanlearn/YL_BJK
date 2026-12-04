@@ -20,8 +20,7 @@ Page({
       const res = await api.getMe();
       if (this._disposed || auth.getToken() !== token) return;
       auth.setSession(token, res.data.user);
-      getApp().globalData.user = res.data.user;
-      wx.reLaunch({ url: '/pages/portal/portal' });
+      wx.reLaunch({ url: '/pages/home/home' });
     } catch (error) {if (error?.staleSession) return;
       if (this._disposed || auth.getToken() !== token) return;
       const expired = [401,403].includes(error.statusCode);
@@ -48,8 +47,7 @@ Page({
       const res = await api.login({ username: this.data.username, password: this.data.password });
       if (this._disposed) return;
       auth.setSession(res.data.token, res.data.user);
-      getApp().globalData.user = res.data.user;
-      wx.reLaunch({ url: '/pages/portal/portal' });
+      wx.reLaunch({ url: '/pages/home/home' });
     } catch (err) {if (err?.staleSession) return;
       if (this._disposed) return;
       this.setData({ formError: err.message || '登录失败，请检查账号信息' });

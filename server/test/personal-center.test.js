@@ -3,7 +3,7 @@ const {once,EventEmitter}=require('node:events');
 async function listen(t,app){const server=app.listen(0,'127.0.0.1');await once(server,'listening');t.after(()=>{server.close();server.closeAllConnections()});return 'http://127.0.0.1:'+server.address().port}
 test('own profile edits preserve identity, role and workshop; forged privilege and account fields never reach SQL',async t=>{
  const {pool}=require('../src/db'),old=pool.query,changes=[];
- pool.query=async(sql,args)=>{if(sql.includes('FROM app_sessions'))return [[{id:11,username:'worker',display_name:'旧姓名',role:'viewer',staff_workshop_code:'raw_grain',staff_position:'employee',enabled:1,session_id:22}]];if(sql.startsWith('SELECT id FROM fire_areas'))return [[{id:7}]];if(sql.includes('FROM fire_members'))return [[{area_id:7}]];if(sql==='UPDATE app_users SET display_name = ? WHERE id = ?'){changes.push(args);return [{affectedRows:1}]};throw Error('Unexpected SQL')};t.after(()=>{pool.query=old});
+ pool.query=async(sql,args)=>{if(sql.includes('FROM app_sessions'))return [[{id:11,username:'worker',display_name:'旧姓名',role:'viewer',staff_workshop_code:'raw_grain',staff_position:'employee',enabled:1,session_id:22}]];if(sql.startsWith('SELECT id FROM fire_areas'))return [[{id:7}]];if(sql==='UPDATE app_users SET display_name = ? WHERE id = ?'){changes.push(args);return [{affectedRows:1}]};throw Error('Unexpected SQL')};t.after(()=>{pool.query=old});
  const app=express();app.use(express.json());app.use('/api/auth',require('../src/routes/auth'));app.use((e,_req,res,_next)=>res.status(e.status||500).json({msg:e.message}));const base=await listen(t,app),headers={Authorization:'Bearer '+'a'.repeat(43),'Content-Type':'application/json'};
  for(const body of [{displayName:'x',role:'admin'},{displayName:'x',id:1},{displayName:'x',workshopCode:'brewing'},{displayName:''},{displayName:'x'.repeat(51)},{displayName:{value:'x'}},[]])assert.equal((await fetch(base+'/api/auth/profile',{method:'PATCH',headers,body:JSON.stringify(body)})).status,400);
  assert.equal(changes.length,0);assert.equal((await fetch(base+'/api/auth/profile',{method:'PATCH',headers:{'Content-Type':'application/json'},body:'{"displayName":"姓名"}'})).status,401);
@@ -24,6 +24,42 @@ test('GLM API account accepts zero balance, preserves decimal amounts and reject
  const read=async json=>(await require('../src/personal-usage').createUsageService({env:{GLM_API_KEY:'SECRET_GLM'},codexReader:async()=>({status:'unconfigured'}),fetchImpl:async()=>new Response(JSON.stringify(json))}).read()).glm;
  const zero=await read({success:true,data:{availableBalance:0,totalSpendAmount:'0.123456',todaySpendAmount:0}});assert.equal(zero.status,'ok');assert.equal(zero.balance,'0');assert.equal(zero.totalSpent,'0.123456');assert.equal(zero.todaySpent,'0');
  for(const json of [{success:false,data:{availableBalance:1}},{success:true},{success:true,data:{totalSpendAmount:2}},{success:true,data:{availableBalance:'PRIVATE'}},{success:true,data:{availableBalance:null}}]){const result=await read(json);assert.equal(result.status,'unavailable');assert.equal(result.balance,undefined);assert.doesNotMatch(JSON.stringify(result),/PRIVATE|SECRET/)}
+});
+test('DeepSeek aliases come from the private console snapshot and a shared credential only queries balance once', async t => {
+ const fs = require('node:fs/promises'), path = require('node:path'), os = require('node:os');
+ const folder = await fs.mkdtemp(path.join(os.tmpdir(), 'deepseek-key-snapshot-'));
+ t.after(() => fs.rm(folder, {recursive:true,force:true}));
+ const file = path.join(folder, 'keys.json');
+ const checkedAt = '2026-11-28T02:48:00.000Z';
+ const keys = [
+  {label:'原粮BJK',lastUsedAt:'2026-11-28',trackingId:'PRIVATE_TRACKING_ID'},
+  {label:'Harness',lastUsedAt:'2026-11-27'}
+ ];
+ async function read(snapshot, defaultKey = 'SHARED_SECRET') {
+  await fs.writeFile(file, JSON.stringify(snapshot), {mode:0o600});
+  const calls = [];
+  const env = {DEEPSEEK_API_KEY:defaultKey,RAW_GRAIN_BJK_API_KEY:'SHARED_SECRET'};
+  const result = await require('../src/personal-usage').createUsageService({
+   env, deepseekKeysFile:file, now:() => Date.parse(checkedAt), codexReader:async () => ({}),
+   fetchImpl:async (_url, options) => {
+    calls.push(options.headers.Authorization);
+    return new Response(JSON.stringify({is_available:true,balance_infos:[{currency:'CNY',total_balance:'88.84'}]}));
+   }
+  }).read();
+  return {calls,result};
+ }
+ const same = await read({schema:1,checkedAt,keys});
+ assert.deepEqual(same.calls, ['Bearer SHARED_SECRET']);
+ assert.notEqual(same.result.rawGrainBjk.status, 'ok');
+ assert.deepEqual(same.result.deepseek.keys, keys.map(({label,lastUsedAt}) => ({label,lastUsedAt})));
+ assert.equal(same.result.deepseek.keysCheckedAt, checkedAt);
+ assert.doesNotMatch(JSON.stringify(same.result), /PRIVATE_TRACKING_ID|SHARED_SECRET/);
+ const different = await read({schema:1,checkedAt,keys},'OTHER_SECRET');
+ assert.equal(different.calls.length, 2);
+ assert.equal(different.result.rawGrainBjk.status, 'ok');
+ const invalid = await read({schema:1,checkedAt,keys:[{label:'sk-should-not-appear-in-a-key-name'}]});
+ assert.equal(invalid.result.deepseek.status, 'ok');
+ assert.equal(invalid.result.deepseek.keys, undefined);
 });
 test('Codex bridge sends only initialize and read methods and exposes no identity, credentials or raw output',async()=>{
  const sent=[],child=new EventEmitter();child.stdout=new EventEmitter();child.stdin=new EventEmitter();child.stdin.end=()=>{};child.kill=()=>{};

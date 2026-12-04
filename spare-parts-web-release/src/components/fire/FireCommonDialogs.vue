@@ -10,5 +10,5 @@ import { inject, toRefs, ref } from 'vue'
 import FireCamera from './FireCamera.vue'
 const issueCamera=ref(null)
 
-const { loading, photoUrls, areaName, qrVisible, qrData, qrPoint, qrAsset, issueVisible, issueBusy, issueError, issuePendingFile, issueForm, assetTitle, issueAction, location, copyQrLink, downloadQr, chooseIssuePhoto, uploadIssuePhoto, saveIssue, closeIssue } = toRefs(inject('fireInspection'))
+const { loading, photoUrls, qrVisible, qrData, qrPoint, qrAsset, issueVisible, issueBusy, issueError, issuePendingFile, issueForm, assetTitle, issueAction, location, copyQrLink, downloadQr, chooseIssuePhoto, uploadIssuePhoto, saveIssue, closeIssue } = toRefs(inject('fireInspection'))
 </script>

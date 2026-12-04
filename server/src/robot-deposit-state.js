@@ -164,16 +164,9 @@ const CLEAN_BRUSH_PROXY = {
   source: 'offline assumption; CAD 640/700 has no bristle brush part'
 };
 
-function quatMulPose(a, b) {
-  const [aw, ax, ay, az] = a, [bw, bx, by, bz] = b;
-  return [aw * bw - ax * bx - ay * by - az * bz, aw * bx + ax * bw + ay * bz - az * by, aw * by - ax * bz + ay * bw + az * bx, aw * bz + ax * by - ay * bx + az * bw];
-}
 function quatRotatePose(q, v) {
   const [w, x, y, z] = q, tx = 2 * (y * v[2] - z * v[1]), ty = 2 * (z * v[0] - x * v[2]), tz = 2 * (x * v[1] - y * v[0]);
   return [v[0] + w * tx + y * tz - z * ty, v[1] + w * ty + z * tx - x * tz, v[2] + w * tz + x * ty - y * tx];
-}
-function poseMulPose(a, b) {
-  return { pos: quatRotatePose(a.quat, b.pos).map((value, i) => value + a.pos[i]), quat: quatMulPose(a.quat, b.quat) };
 }
 function poseInvPose(a) { return { pos: quatRotatePose([a.quat[0], -a.quat[1], -a.quat[2], -a.quat[3]], a.pos.map(value => -value)), quat: [a.quat[0], -a.quat[1], -a.quat[2], -a.quat[3]] }; }
 function poseApplyPoint(pose, point) { return quatRotatePose(pose.quat, point).map((value, i) => value + pose.pos[i]); }

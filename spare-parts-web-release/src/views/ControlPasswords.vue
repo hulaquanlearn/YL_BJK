@@ -4,12 +4,12 @@
       <div class="control-failed-card"><strong>资料读取失败</strong><p>请检查网络后重试，已录入资料不会受影响。</p><el-button type="primary" :loading="loading" @click="load">重新获取</el-button></div>
     </div>
     <template v-else-if="ready">
-      <div class="control-layout">
+      <div class="control-layout" :class="{'control-layout-app':appSurface}">
         <section class="control-model-panel" aria-label="控制室电脑三维布局">
           <header class="panel-head"><strong>控制室平面</strong><span>拖动旋转 · 点编号选电脑</span></header>
-          <ControlRoomModel :selected="selected" @select="select"/>
+          <ControlRoomModel :selected="selected" @select="select" :desktop="!appSurface"/>
         </section>
-        <section class="control-picker-panel" aria-label="选择电脑">
+        <section v-if="appSurface" class="control-picker-panel" aria-label="选择电脑">
           <label for="control-computer">选择电脑</label>
           <el-select id="control-computer" class="control-computer-select workbench-picker" :model-value="selected" :disabled="editing" aria-label="选择电脑" popper-class="workbench-picker-menu" fit-input-width :show-arrow="false" :offset="6" @change="select">
             <el-option v-for="row in rows" :key="row.id" :label="`${String(row.id).padStart(2,'0')} · ${row.name}`" :value="row.id">
@@ -20,7 +20,6 @@
               </span>
             </el-option>
           </el-select>
-          <button type="button" class="control-refresh" :disabled="loading || editing" aria-label="刷新电脑资料" @click="load">刷新</button>
         </section>
         <section v-if="current" class="control-details" :aria-label="`${current.id}号电脑登录资料`">
           <header class="control-detail-head">
@@ -50,8 +49,11 @@
         <el-form-item label="电脑密码"><el-input v-model="draft.password" type="password" show-password maxlength="256" autocomplete="new-password" :placeholder="current?.configured?'留空保留原密码':'输入电脑登录密码'" /></el-form-item>
         <el-form-item v-if="current?.configured"><el-checkbox v-model="draft.clearPassword">清空已录入的密码</el-checkbox></el-form-item>
         <el-form-item label="备注"><el-input v-model="draft.note" type="textarea" :rows="3" maxlength="500" placeholder="例如用途、登录注意事项" /></el-form-item>
+        <el-alert v-if="revisionConflict" title="电脑资料已更新，请读取最新资料后重新编辑。" type="warning" :closable="false" show-icon>
+          <el-button text type="primary" @click="loadLatest">读取最新资料</el-button>
+        </el-alert>
       </el-form>
-      <template #footer><el-button :disabled="saving" @click="cancelEdit">取消</el-button><el-button type="primary" :loading="saving" @click="save">保存</el-button></template>
+      <template #footer><el-button :disabled="saving" @click="cancelEdit">取消</el-button><el-button type="primary" :loading="saving" :disabled="revisionConflict" @click="save">保存</el-button></template>
     </el-dialog>
   </main>
 </template>
@@ -65,9 +67,13 @@ import { controlComputers } from '../utils/control-room.mjs'
 import { getControlPasswords, getControlPassword, updateControlPassword } from '../api'
 import { getToken, getUser } from '../auth'
 import { canReadFeature } from '../utils/feature-access.mjs'
+import { isAppSurface } from '../app/surface.mjs'
+import { useAppPullRefresh } from '../app/pull-refresh.mjs'
 const props=defineProps({service:{type:Object,default:()=>({list:getControlPasswords,reveal:getControlPassword,update:updateControlPassword})}})
 const loading = ref(false), ready = ref(false), failed = ref(false), rows = ref([]), revision = ref(''), canManage = ref(false), selected = ref(1)
 const secret = ref(''), revealed = ref(false), revealing = ref(false), editing = ref(false), saving = ref(false)
+const revisionConflict = ref(false)
+const appSurface = isAppSurface()
 const draft = reactive({ name:'', username:'', password:'', note:'', clearPassword:false })
 const current = computed(() => rows.value.find(row => row.id === selected.value))
 const location = computed(() => controlComputers.find(row => row.id === selected.value)?.row)
@@ -93,8 +99,8 @@ async function toggleSecret() {
   } catch { /* The API client displays the safe error message. */ }
   finally { if(active&&ticket===request)revealing.value = false }
 }
-function clearDraft() { Object.assign(draft,{name:'',username:'',password:'',note:'',clearPassword:false}); originalDraft='' }
-function openEditor() { hideSecret(); Object.assign(draft,{name:current.value.name,username:current.value.username,password:'',note:current.value.note,clearPassword:false}); originalDraft=JSON.stringify(draft); editorRevision=revision.value; editing.value=true }
+function clearDraft() { Object.assign(draft,{name:'',username:'',password:'',note:'',clearPassword:false}); originalDraft=''; revisionConflict.value=false }
+function openEditor() { hideSecret(); Object.assign(draft,{name:current.value.name,username:current.value.username,password:'',note:current.value.note,clearPassword:false}); originalDraft=JSON.stringify(draft); editorRevision=revision.value; revisionConflict.value=false; editing.value=true }
 async function allowClose() {
   if(getToken()!==session)return true
   if(saving.value)return false
@@ -103,15 +109,22 @@ async function allowClose() {
 }
 async function closeEditor(done) { if(await allowClose())done() }
 async function cancelEdit() { if(await allowClose())editing.value=false }
+async function loadLatest() {
+  if(!await allowClose())return
+  editing.value=false
+  await load()
+}
 async function save() {
-  if(saving.value)return
+  if(saving.value||revisionConflict.value)return
   if(!draft.name.trim()) { ElMessage.warning('请填写电脑名称'); return }
   if(draft.clearPassword&&draft.password) { ElMessage.warning('清空密码和填写新密码只能选择一项'); return }
   const body={name:draft.name,username:draft.username,note:draft.note,revision:editorRevision}
   if(draft.password||draft.clearPassword)body.password=draft.clearPassword?'':draft.password
   saving.value=true
   try { const response=await props.service.update(selected.value,body); if(!active||getToken()!==session)return; rows.value=rows.value.map(row=>row.id===response.data.row.id?response.data.row:row); revision.value=response.data.revision; editing.value=false; clearDraft(); ElMessage.success('电脑资料已保存') }
-  catch { /* Keep the user's draft on validation, conflict or network failure. */ }
+  catch(error) {
+    if(active&&getToken()===session&&error.response?.status===409)revisionConflict.value=true
+  }
   finally { if(active)saving.value=false }
 }
 function visibility() { if(document.hidden)hideSecret() }
@@ -119,6 +132,7 @@ function beforeUnload(event) { if(editing.value&&JSON.stringify(draft)!==origina
 function authChanged() { if(getToken()!==session||!canReadFeature(getUser(),'/control-passwords')) { hideSecret(); rows.value=[]; ready.value=false; editing.value=false; clearDraft() } }
 onBeforeRouteLeave(async()=>{const allowed=await allowClose();if(allowed)hideSecret();return allowed})
 defineExpose({canLeave:allowClose})
+useAppPullRefresh(load,{blocked:()=>loading.value||editing.value||saving.value||revealing.value})
 onMounted(()=>{document.addEventListener('visibilitychange',visibility);window.addEventListener('auth-changed',authChanged);window.addEventListener('pagehide',hideSecret);window.addEventListener('beforeunload',beforeUnload);load()})
 onBeforeUnmount(()=>{active=false;hideSecret();clearDraft();document.removeEventListener('visibilitychange',visibility);window.removeEventListener('auth-changed',authChanged);window.removeEventListener('pagehide',hideSecret);window.removeEventListener('beforeunload',beforeUnload)})
 </script>
@@ -128,9 +142,8 @@ onBeforeUnmount(()=>{active=false;hideSecret();clearDraft();document.removeEvent
 .control-failed{display:grid;place-items:center;min-height:260px;padding:20px}
 .control-failed-card{width:min(420px,100%);padding:22px;border:1px solid var(--cp-line);border-radius:20px;background:#fff;text-align:center}
 .control-failed-card strong{font-size:17px}.control-failed-card p{margin:8px 0 16px;color:var(--cp-muted);font-size:13px;line-height:1.7}
-.control-refresh{flex:none;min-height:40px;padding:0 14px;border:1px solid var(--cp-line);border-radius:12px;background:#fff;color:#48677d;font:inherit;font-size:12.5px;font-weight:650;cursor:pointer;box-shadow:0 2px 8px #1b34400a}
-.control-refresh:disabled{opacity:.55;cursor:default}
-.control-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,340px);grid-template-areas:"model details" "picker details";gap:14px;align-items:start}
+.control-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,340px);grid-template-areas:"model details";gap:14px;align-items:start}
+.control-layout-app{grid-template-areas:"model details" "picker details"}
 .control-model-panel,.control-picker-panel,.control-details{border:1px solid var(--cp-line);border-radius:20px;background:#fff;box-shadow:0 10px 28px #1b344010;overflow:hidden;min-width:0}
 .control-model-panel{grid-area:model}
 .control-picker-panel{grid-area:picker;display:flex;align-items:center;gap:10px;padding:8px 12px}
@@ -174,10 +187,15 @@ onBeforeUnmount(()=>{active=false;hideSecret();clearDraft();document.removeEvent
 .control-password-page button:focus-visible{outline:2px solid var(--cp-accent);outline-offset:2px}
 @media(min-width:1200px){.control-layout{grid-template-columns:minmax(0,1fr) 360px}}
 @media(max-width:1100px){.control-layout{grid-template-columns:minmax(0,1fr) 300px}.control-details{padding:16px}}
+@media(min-width:761px){
+  .control-layout:not(.control-layout-app){grid-template-columns:minmax(0,1fr) clamp(300px,28%,420px)}
+  .control-layout:not(.control-layout-app) .control-model-panel :deep(.room-canvas){height:clamp(320px,52dvh,520px)}
+  .control-layout:not(.control-layout-app) .control-model-panel :deep(.room-canvas.unavailable){height:auto;min-height:210px}
+}
 @media(max-width:760px){
   .control-password-page{gap:10px}
-  .control-refresh{min-height:44px;padding:0 10px;font-size:12px;border-radius:10px}
-  .control-layout{display:grid;grid-template-columns:minmax(0,1fr);grid-template-areas:"picker" "details" "model";gap:10px}
+  .control-layout{grid-template-columns:minmax(0,1fr);grid-template-areas:"model" "details";gap:10px}
+  .control-layout-app{grid-template-areas:"picker" "details" "model"}
   .control-model-panel,.control-picker-panel,.control-details{border-radius:18px}
   .control-details{position:static;padding:14px}
   .panel-head{padding:11px 12px 8px}.panel-head strong{font-size:13px}.panel-head span{font-size:10.5px}

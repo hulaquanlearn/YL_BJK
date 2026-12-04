@@ -10,7 +10,7 @@ function subject({confirm=false}={}){
  const confirmations=[],route={query:{}},unmounts=[],storage=new Map()
  const context=vm.createContext({
   ...Vue,watch(){},onMounted(){},onBeforeUnmount:fn=>unmounts.push(fn),onBeforeRouteLeave(){},useRoute:()=>route,useRouter:()=>({replace(){}}),
-  getUser:()=>({id:'fixture-user',role:'viewer',staffWorkshopCode:'raw_grain'}),fireApi:{},
+  getUser:()=>({id:'fixture-user',role:'viewer',staffWorkshopCode:'raw_grain'}),isInstalledRecordApp:()=>true,fireApi:{},
   ElMessage:{success(){},error(){},warning(){},info(){}},ElMessageBox:{confirm:async(...args)=>{confirmations.push(args);if(!confirm)throw new Error('cancel')}},
   navigator:{userAgent:'DigitalWorkbenchAndroid/1.9.10-android.21'},window:{addEventListener(){},removeEventListener(){},location:{origin:'https://fixture.invalid'}},document:{visibilityState:'visible',addEventListener(){},removeEventListener(){}},
   localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k),get length(){return storage.size},key:i=>[...storage.keys()][i]},

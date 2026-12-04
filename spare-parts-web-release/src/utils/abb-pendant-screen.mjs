@@ -1,68 +1,198 @@
 import {screenAreas} from './abb-pendant-controls.mjs'
+import {rapidTokens} from './rapid-reader.mjs'
 
-// Layout follows the user's field photographs; state values come from the
-// local simulator, rather than copying an emergency/automatic state from a photo.
-export function drawPendantScreen(canvas,{title,step={},status=''}={}){
- const c=canvas.getContext('2d'),page=step.page||'menu',choices=screenAreas(step.choices||[]),teal='#138e9b',plum='#813555'
- const font=(size,bold=false)=>{c.font=(bold?'bold ':'')+size+'px Arial,"Microsoft YaHei",sans-serif'}
- const text=(s,x,y,size=17,color='#171717',bold=false)=>{font(size,bold);c.fillStyle=color;c.fillText(s,x,y)}
- const line=(x1,y1,x2,y2,color=plum,width=2)=>{c.strokeStyle=color;c.lineWidth=width;c.beginPath();c.moveTo(x1,y1);c.lineTo(x2,y2);c.stroke()}
- const circle=(x,y,r,color=plum)=>{c.strokeStyle=color;c.lineWidth=2;c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.stroke()}
- const box=(x,y,w,h,color='#aaa')=>{c.strokeStyle=color;c.lineWidth=1;c.strokeRect(x,y,w,h)}
- function icon(id,x,y){
-  if(id==='jog'||id==='remote'){circle(x+13,y+5,5);line(x+13,y+10,x+13,y+24);line(x+3,y+25,x+24,y+25);line(x+3,y+25,x+3,y+30);line(x+24,y+25,x+24,y+30);line(x+3,y+30,x+24,y+30);return}
-  if(id==='io'){line(x+1,y+10,x+25,y+10);line(x+25,y+10,x+18,y+3);line(x+25,y+10,x+18,y+17);line(x+25,y+23,x+1,y+23);line(x+1,y+23,x+8,y+16);line(x+1,y+23,x+8,y+30);return}
-  if(id==='info'||id==='frames'){circle(x+10,y+7,7);box(x+2,y+17,25,16,plum);text('i',x+8,y+11,13,plum,true);return}
-  if(id==='control'){line(x+3,y+29,x+18,y+12,plum,5);line(x+18,y+12,x+12,y+6);line(x+12,y+6,x+18,y+1);line(x+18,y+1,x+19,y+7);line(x+19,y+7,x+25,y+8);line(x+25,y+8,x+28,y+3);line(x+28,y+3,x+30,y+10);line(x+30,y+10,x+24,y+16);line(x+24,y+16,x+18,y+12);return}
-  if(id==='logs'){circle(x+9,y+7,6);line(x+4,y+13,x+4,y+30);line(x+4,y+30,x+27,y+30);line(x+27,y+30,x+27,y+8);return}
-  if(id==='backup'){box(x+2,y+8,27,24,plum);line(x+4,y+15,x+27,y+15);line(x+15,y,x+15,y+19);line(x+9,y+13,x+15,y+19);line(x+15,y+19,x+21,y+13);return}
-  if(id==='files'){line(x+1,y+6,x+12,y+6);line(x+12,y+6,x+17,y+12);line(x+17,y+12,x+29,y+12);line(x+29,y+12,x+29,y+30);line(x+29,y+30,x+1,y+30);line(x+1,y+30,x+1,y+6);return}
-  if(id==='calibrate'){box(x+1,y+11,29,13,plum);for(let j=0;j<6;j++)line(x+5+j*4,y+24,x+5+j*4,y+17);return}
-  if(id==='lock'){box(x+2,y+13,27,19,plum);c.strokeStyle=plum;c.beginPath();c.arc(x+15,y+13,8,Math.PI,Math.PI*2);c.stroke();return}
-  if(id==='hotedit'){line(x+24,y+3,x+24,y+25);circle(x+24,y+28,4);line(x+2,y+28,x+2,y+3);line(x+2,y+28,x+19,y+28);line(x+2,y+28,x+16,y+12);for(let i=0;i<4;i++)line(x+27,y+6+i*4,x+31,y+6+i*4);return}
-  if(id==='program'){line(x+1,y+12,x+14,y+1);line(x+14,y+1,x+27,y+10);line(x+27,y+10,x+14,y+21);line(x+14,y+21,x+1,y+12);box(x+3,y+23,27,10,plum);return}
-  box(x+2,y+9,27,22,plum);line(x+6,y+16,x+24,y+16);line(x+6,y+23,x+24,y+23)
+const width=645,height=483,barTop=440
+const ink='#1c1c1c',muted='#5f5b60',border='#b9b9b9',accent='#116c77',pointer='#823856'
+const panel='#f7f7f6',command='#d7d7d6'
+const menuSymbols={hotedit:'↗',io:'⇄',jog:'✥',production:'▶',program:'≡',data:'▤',backup:'⇩',calibrate:'⊕',control:'⚙',logs:'◷',files:'▱',info:'ⓘ'}
+
+function flangeAngles({elements:m}){
+ const pitch=Math.asin(-Math.max(-1,Math.min(1,m[2])))
+ return Math.abs(m[2])<.9999999
+  ? [Math.atan2(m[6],m[10]),pitch,Math.atan2(m[1],m[0])]
+  : [0,pitch,Math.atan2(-m[4],m[5])]
+}
+
+export function drawPendantScreen(canvas,{title,step={},status='',background}={}){
+ const c=canvas.getContext('2d'),page=step.page||'menu',choices=screenAreas(step.choices||[])
+ const active=step.activeWindow
+ const fill=(x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(x,y,w,h)}
+ const rule=(x,y,w,h=1)=>fill(x,y,w,h,border)
+ const text=(value,x,y,{size=16,color=ink,bold=false,mono=false,max=width-x-8}={})=>{
+  const label=String(value??'')
+  if(!label||max<=0)return
+  c.font=(bold?'600 ':'')+size+'px '+(mono?'Consolas,"Microsoft YaHei",monospace':'Arial,"Microsoft YaHei",sans-serif')
+  c.fillStyle=color
+  if(c.measureText(label).width<=max){c.fillText(label,x,y);return}
+  let low=0,high=label.length
+  while(low<high){const middle=Math.ceil((low+high)/2);if(c.measureText(label.slice(0,middle)+'…').width<=max)low=middle;else high=middle-1}
+  if(low)c.fillText(label.slice(0,low)+'…',x,y)
  }
- c.clearRect(0,0,645,483);c.fillStyle='#fff';c.fillRect(0,0,645,483)
- box(1,1,643,49,'#aaa');box(1,1,83,49,teal)
- c.fillStyle=teal;for(let i=0;i<3;i++)c.fillRect(12,12+i*8,25,4)
- line(49,18,61,32,teal,2);line(61,32,74,18,teal,2)
- circle(109,21,7);line(98,43,98,36);line(98,36,109,28);line(109,28,120,36);line(120,36,120,43);line(98,43,120,43);box(91,3,13,14,plum);text('i',95,14,12,plum)
- text(step.programRunning?'自动':'手动',132,18,14,'#171717',true);text('IRB 6700',132,40,15)
- text(step.emergency?'紧急停止':(step.enableState===1||step.programRunning)?'电机开启':'电机关闭',284,18,14,step.emergency?'#bd253e':'#333',true)
- const running=step.programRunning??/正在执行/.test(status);text((running?'运行中':'已停止')+'（速度 '+(step.speedPercent??100)+'%）',365,40,14)
- line(615,14,632,35,teal,3);line(632,14,615,35,teal,3)
+ const area=(id,label,left,top,right,bottom,options={})=>({id,label,left,top,right,bottom,...options})
+ const footer=[]
+ const core=[
+  area('menu','ABB 菜单',0,0,90,50),
+  area('close',page!==active?'返回当前窗口':'关闭当前窗口',592,0,645,50),
+  area('quickset','快速设置',554,barTop,645,height)
+ ]
+ function tile(item,{background='#f4f4f3',color=ink,bold=false}={}){
+  const {left,top,right,bottom,label}=item
+  fill(left,top,right-left,bottom-top,background)
+  rule(left,bottom-1,right-left)
+  if(item.symbol){
+   text(item.symbol,left+21,top+53,{size:37,color:pointer,bold:true})
+   text(label,left+21,top+97,{size:18,bold:true,color,max:right-left-35})
+  }else text(label,left+9,top+(bottom-top)/2+5,{color,bold,size:15,max:right-left-17})
+ }
+ const quickset=page==='quickset',overlay=page==='menu'||quickset
+ if(overlay&&background)drawPendantScreen(canvas,background)
+ c.setTransform(canvas.width/width,0,0,canvas.height/height,0,0)
+ if(!overlay||!background)fill(0,0,width,height,'#fff')
+ fill(0,0,width,50,panel);rule(0,49,width)
+ fill(5,4,81,42,page==='menu'?accent:'#fff')
+ c.strokeStyle=accent;c.lineWidth=1.5;c.strokeRect(5,4,81,42)
+ const menuInk=page==='menu'?'#fff':accent
+ text('☰',12,33,{size:24,color:menuInk});text('菜单',43,31,{size:15,color:menuInk,bold:true})
+ const running=step.programRunning??/正在执行/.test(status)
+ const mode=step.controllerMode==='auto'?'自动':'手动'
+ const statusLabel=step.emergency?'急停':step.enableState===1?'已使能':'未使能'
+ text('IRB 6700  /  '+mode,104,20,{size:15,bold:true})
+ text('离线会话',104,41,{size:13,color:muted})
+ rule(259,9,1,32)
+ text(statusLabel,278,20,{size:14,color:step.emergency?'#a52434':ink,bold:true})
+ text((running?'程序运行中':'程序已停止')+'  ·  '+(step.speedPercent??100)+'%',278,41,{size:14,color:muted})
+ fill(596,4,43,42,'#fff');c.strokeStyle=accent;c.strokeRect(596,4,43,42);text('×',607,36,{size:30,color:accent})
  if(page==='menu'){
-  box(2,53,638,383,teal)
+  fill(8,53,624,383,'#f7f7f6')
+  c.strokeStyle=accent;c.lineWidth=1;c.strokeRect(8,53,624,383)
+  for(const item of choices){
+   fill(item.left,item.top,item.right-item.left,item.bottom-item.top,'#fff')
+   rule(item.left,item.bottom-1,item.right-item.left)
+   text(menuSymbols[item.id]||'·',item.left+13,item.top+30,{size:23,color:pointer,bold:true})
+   text(item.label,item.left+47,item.top+29,{bold:true,max:item.right-item.left-55})
+  }
+  footer.push(area('session-logout','锁定会话',16,384,306,426),area('session-restart','重置离线会话',324,384,629,426))
+  for(const item of footer)tile(item)
+ }else if(quickset){
+  fill(0,50,209,390,'#f0f0eee5')
+  fill(210,53,427,383,'#fff');rule(527,54,1,381);rule(210,53,427)
+  fill(528,54,109,381,panel)
+  text('快速设置',226,80,{size:18,bold:true})
+  if(step.quickTab==='speed'){
+   text('运行速度',246,117,{size:17,bold:true})
+   text((step.speedPercent??100)+'%',246,153,{size:29,mono:true})
+  }
  }else{
-  c.fillStyle='#eee';c.fillRect(2,52,641,25);text(page==='production'?'自动生产窗口：'+(step.routine?.name||'未选择程序'):title||'手动操纵',8,70,16,'#222',true)
+  fill(0,50,width,29,'#f4f4f3');rule(0,78,width)
+  const heading=title||'工作区'
+  text(heading,10,70,{bold:true,max:step.address?170:400})
+  if(step.address&&page!=='source-view')text(step.address,189,70,{size:14,color:muted})
+  if(page==='source-view'&&step.address)text(step.address,151,70,{size:14,color:muted})
+ }
+ if(step.banner){
+  text(step.banner.title,12,97,{size:16,bold:true,max:473})
+  text(step.banner.text,12,117,{size:14,color:muted,max:475})
+ }
+ for(const pane of step.panes||[]){
+  const {x,y,w,h,title,properties=[],labelWidth=139,empty}=pane
+  fill(x,y,w,h,panel)
+  c.strokeStyle=border;c.lineWidth=1;c.strokeRect(x+.5,y+.5,w-1,h-1)
+  text(title,x+11,y+22,{bold:true,max:w-22})
+  rule(x+9,y+30,w-18)
+  if(empty)text(empty,x+11,y+53,{size:14,color:muted,max:w-22})
+  for(const [i,[label,value]] of properties.entries()){
+   const top=y+34+i*40
+   rule(x+8,top+38,w-16)
+   text(label,x+12,top+24,{color:muted,max:labelWidth-11})
+   text(value,x+12+labelWidth,top+24,{bold:true,max:w-labelWidth-24})
+  }
  }
  if(['program','production','source-view'].includes(page)){
-  const current=step.current
-  for(const [i,row] of (current?.excerpt||[]).entries()){
-   const y=132+i*27;if(y>390)break
-   if(row.line===current.line){c.fillStyle='#e7e9ff';c.fillRect(31,y-21,610,27);text('➜',4,y,16,'#9c2757')}
-   text(String(row.line),5,y,12,'#777');text(row.text.trim().slice(0,58),39,y,17,'#008025')
+  const current=step.current,start=page==='program'?109:82
+  const rows=(current?.excerpt||[]).slice(0,page==='program'?13:14)
+  for(const [index,row] of rows.entries()){
+   const top=start+index*22,highlight=page!=='source-view'&&row.line===current.line
+   fill(1,top,644,22,highlight?'#eee8ef':'#fff');rule(48,top,1,22)
+   if(highlight)text('▸',4,top+16,{size:16,color:pointer,bold:true})
+   text(row.line,13,top+18,{size:14,color:muted,mono:true,max:34})
+   let x=57
+   for(const token of rapidTokens(row.text)){
+    const color={keyword:'#086117',instruction:'#086117',comment:'#6a736a',type:'#215e68',string:'#794536'}[token.kind]||(page==='production'?'#175424':ink)
+    text(token.text,x,top+18,{size:20,mono:true,color})
+    x+=c.measureText(token.text).width
+    if(x>width-8)break
+   }
   }
-  if(!current)text('请在程序面板选择备份和例程',20,145,17,'#666')
+  if(!rows.length)text('在备份与恢复中选择备份，或在程序编辑器中选择例程。',18,153,{color:muted})
  }
  if(page==='jog'){
-  text('位置 / 关节',365,110,15,'#666');(step.joints||[]).forEach((v,i)=>text('J'+(i+1)+'   '+Number(v).toFixed(3)+'°',365,150+i*34,18))
+  fill(391,91,246,271,panel)
+  c.strokeStyle=border;c.lineWidth=1;c.strokeRect(391.5,91.5,245,270)
+  const pose=step.flangePose
+  let readings=(step.joints||[]).map((value,index)=>['J'+(index+1),value,'°'])
+  if(pose&&step.mode==='linear')readings=['X','Y','Z'].map((name,index)=>[name,pose.elements[12+index]*1000,' mm'])
+  if(pose&&step.mode==='orient'){
+   const angles=flangeAngles(pose)
+   readings=['Rx','Ry','Rz'].map((name,index)=>[name,angles[index]*180/Math.PI,'°'])
+  }
+  text(step.mode==='joint'?'位置  /  关节':step.mode==='linear'?'法兰位置  /  基座':'法兰方向  /  基座',402,115,{bold:true})
+  for(const [index,[label,value,unit]] of readings.entries()){
+   const top=123+index*31,group=step.mode==='joint'&&Math.floor(index/3)===Math.floor(step.axis/3)
+   if(group)fill(398,top,232,30,'#e4edef')
+   rule(398,top+30,232)
+   text(label,407,top+21,{color:group?accent:muted,bold:group})
+   text(Number(value).toFixed(step.positionDigits??3)+unit,486,top+21,{mono:true,bold:group,size:17})
+  }
+  fill(391,370,246,62,panel)
+  text('操纵杆方向',402,391,{size:14,bold:true})
+  text(step.jogLegend,402,414,{size:13,color:accent,max:225})
  }
- if(step.rows?.length)step.rows.forEach((row,i)=>text(String(row).slice(0,64),15,110+i*28,16))
- if(page==='quickset'){box(292,80,302,352,teal);text('速度',308,108,22);text((step.speedPercent??100)+' %',421,161,24);line(488,161,584,161,teal,2)}
- for(const area of choices){
-  if(page==='menu'){
-   icon(area.id,area.left+9,area.top+3);text(area.label,area.left+50,area.top+27,area.id==='files'?16:18)
-  }else if(page==='quickset'&&area.id.startsWith('speed-')){
-   const x=(area.left+area.right)/2,y=(area.top+area.bottom)/2;circle(x,y,area.id.startsWith('speed-set-')?26:23);text(area.label,area.left+8,y+6,17,plum)
-  }else{
-   c.fillStyle='#f2f2f2';c.fillRect(area.left,area.top,area.right-area.left,area.bottom-area.top);box(area.left,area.top,area.right-area.left,area.bottom-area.top)
-   text(area.label,area.left+12,area.top+(area.bottom-area.top)/2+6,area.id.startsWith('remote-')?26:17)
+ if(step.table){
+  const {heads,widths,rows,top:tableTop=79,rowHeight=38}=step.table
+  for(const [i,row] of [heads,...rows].entries()){
+   const top=i===0?tableTop:tableTop+31+(i-1)*rowHeight,h=i===0?31:rowHeight
+   fill(3,top,638,h,i===0?command:i%2?'#fff':panel)
+   let x=3
+   row.forEach((value,index)=>{text(value,x+8,top+h/2+5,{size:15,bold:i===0,mono:i>0&&index===0,max:widths[index]-12});x+=widths[index]})
+   rule(3,top+h-1,638)
   }
  }
- if(page==='menu'){text('⌁  注销',18,421,14,plum);text('Default User',68,421,13,'#555');text('⏻  重新启动',335,421,15,plum)}
- c.fillStyle='#f7f7f7';c.fillRect(2,441,641,40);box(2,441,641,40,'#bbb');box(5,444,145,35,teal)
- text(page==='production'?'自动生产窗口':page==='program'?'程序编辑器':'手动操纵',17,466,15,'#333');text('⚙',582,465,27,teal);text('⚙',607,474,20,teal)
- return [...choices,...(page==='menu'?[{id:'session-logout',label:'注销模拟会话',left:10,top:393,right:250,bottom:437},{id:'session-restart',label:'重启模拟会话',left:315,top:393,right:630,bottom:437}]:[]),{id:'menu',label:'ABB菜单',left:0,top:0,right:85,bottom:49},{id:'close',label:'关闭',left:600,top:0,right:645,bottom:49},{id:'quickset',label:'快速设置',left:570,top:441,right:645,bottom:483}]
+ const rowTop=step.table?(step.table.top??79)+61:step.banner?151:107
+ for(const [index,row] of (step.rows||[]).slice(0,9).entries())text(row,15,rowTop+index*30,{size:16,color:index?muted:ink})
+ if(!overlay&&choices.some(item=>item.top>=398))fill(0,396,width,44,command)
+ for(const item of choices){
+  if(page==='menu'||item.overlay||item.popup)continue
+  tile(item,{color:item.disabled?'#727272':item.selected?accent:ink,bold:item.selected,background:item.selected?'#e0eef0':item.disabled?'#e8e8e7':item.top>=398?command:panel})
+ }
+ if(step.popup){
+  const {x,y,w,h}=step.popup
+  fill(x,y,w,h,'#fff')
+  c.strokeStyle=accent;c.lineWidth=1;c.strokeRect(x+.5,y+.5,w-1,h-1)
+  for(const item of choices.filter(item=>item.popup))tile(item,{background:item.selected?'#e0eef0':'#fff',bold:item.selected,color:item.selected?accent:ink})
+ }
+ if(step.notice)text(step.notice,259,423,{size:14,color:muted})
+ fill(0,barTop,width,height-barTop,'#fbfbfb');rule(0,barTop,width)
+ const windowButtons=(step.taskbar||[]).map((tab,index)=>area('window:'+tab.id,tab.label,4+index*91,445,91+index*91,479,{selected:tab.selected,icon:menuSymbols[tab.id]||'·'}))
+ for(const tab of windowButtons){
+  fill(tab.left,tab.top,tab.right-tab.left,tab.bottom-tab.top,tab.selected?'#e0eef0':'#eeeeed')
+  text(tab.icon,tab.left+5,tab.top+22,{size:14,color:pointer,bold:true})
+  text(tab.label,tab.left+23,tab.top+21,{size:12,bold:tab.selected,max:tab.right-tab.left-26})
+  if(tab.selected){c.strokeStyle=accent;c.lineWidth=1.5;c.strokeRect(tab.left+.5,tab.top+.5,tab.right-tab.left-1,tab.bottom-tab.top-1)}
+ }
+ tile(core[2],{background:quickset?accent:'#fff',color:quickset?'#fff':accent,bold:true})
+ c.strokeStyle=accent;c.lineWidth=1;c.strokeRect(core[2].left+.5,barTop+.5,core[2].right-core[2].left-1,height-barTop-1)
+ if(step.windowLimit){
+  fill(0,50,width,390,'#1c1c1c36')
+  fill(92,115,461,254,'#fff')
+  c.strokeStyle=accent;c.lineWidth=1;c.strokeRect(92.5,115.5,460,253)
+  fill(93,116,459,36,accent)
+  text('窗口已满',109,140,{size:18,bold:true,color:'#fff'})
+  text('最多同时打开 6 个窗口。',121,196,{size:19,bold:true})
+  text('请先关闭一个底部窗口，再打开新页面。',121,233,{size:16})
+  const dismiss=area('window-limit-dismiss','确定',259,303,387,348)
+  tile(dismiss,{background:'#e0eef0',color:accent,bold:true})
+  return [dismiss]
+ }
+ if(page==='locked')return choices.filter(item=>!item.disabled)
+ return [...choices.filter(item=>!item.disabled),...footer,...windowButtons,...core]
 }

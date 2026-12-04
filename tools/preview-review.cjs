@@ -8,7 +8,11 @@ async function start(){
  process.env.CODEX_USAGE_LOCAL_ENABLED='true';
  // Exercise the warehouse with bound GLBs and several hundred synthetic slots.
  process.env.PREVIEW_WAREHOUSE='1';
- const storage=require('../server/test/fixtures/work-storage-preview.cjs').createFixture();
+ const storage={pool:{query:async()=>[[]]}};
+ // The account router imports the DB module directly. Keep its preview calls on
+ // the same in-memory store as the fixture instead of opening the configured pool.
+ const dbModule=require.resolve('../server/src/db');
+ require.cache[dbModule]={id:dbModule,filename:dbModule,loaded:true,exports:storage};
  const originalQuery=storage.pool.query.bind(storage.pool);
  storage.pool.query=async(sql,args)=>{
   if(sql.includes('FROM fermentation_knowledge_entries')){
@@ -16,20 +20,29 @@ async function start(){
    return [[{id:1,title:'【本地演示】AGV接口检查',summary:'模拟资料：断电后按设备规程检查手操器接头与线路，记录排查结果。',category:'故障经验',revisionNo:1}]];
   }
   if(sql.includes('FROM inventory i INNER JOIN parts p'))return [[]];
-  if(sql.includes('FROM workshop_equipment e'))return [[]];
   return originalQuery(sql,args);
  };
  const audit=require('../server/src/ai-call-audit'),auditStore=audit.createStore(path.join(data,'ai-call-logs'));
- const demo=storage.inspect();
- demo.rawReports.push({id:9501,revision:1,updatedAt:'2025-01-01 10:00:00',week_start:'2024-12-30',status:'confirmed',submitted_at:'2025-01-02',identity_json:{name:'本地测试人员'},checks_json:[{dutyId:'demo',note:'本地模拟历史凭证',photoIds:[9501]}],cadence_json:null});
- demo.rawPhotos.push({id:9501,report_id:9501,filename:'历史凭证示例.jpg',byte_size:180000,image:Buffer.alloc(0)},{id:9502,report_id:9501,filename:'其他验证照片示例.jpg',byte_size:80000,image:Buffer.alloc(0)});
- const {app}=await require('../server/test/fixtures/raw-duty-preview.cjs').createFixture({legacyExample:true,extendApp:async(app,{users,accounts})=>{
+ const {app}=await require('../server/test/fixtures/review-app.cjs').createFixture({extendApp:async(app,{users,accounts})=>{
   for(const user of users)user.workshopCode=user.role==='raw_grain'?'raw_grain':user.staffWorkshopCode||null;
   accounts.qu_worker=31;
+   if(process.env.PREVIEW_PROFESSIONAL_INSPECTION==='1'){
+    app.use('/api/professional-inspection',require('../server/src/routes/professional-inspection').createRouter(require('../server/test/fixtures/professional-inspection-memory.cjs').createMemoryStore()));
+    for(const [id,username,workshop] of [[35,'raw_maintenance','raw_grain'],[36,'brew_maintenance','brewing']]){users.push({id,name:'【本地合成】其他车间维修',role:'viewer',staffWorkshopCode:workshop,workshopCode:workshop,staffPosition:'maintenance',enabled:true});accounts[username]=id;}
+   }
   app.use('/api',require('../server/src/ai-channels').router());
   if(!users.some(u=>u.id===34)){users.push({id:34,name:'【本地合成】厂家维修人员',role:'viewer',staffWorkshopCode:'qu_making',workshopCode:'qu_making',staffPosition:'manufacturer_maintenance',enabled:true});accounts.qu_manufacturer=34;}
   if(!users.some(u=>u.id===33)){users.push({id:33,name:'【本地合成】制曲维修人员',role:'viewer',staffWorkshopCode:'qu_making',workshopCode:'qu_making',staffPosition:'maintenance',enabled:true});accounts.qu_maintenance=33;}
   if(!users.some(u=>u.id===32)){users.push({id:32,name:'【本地合成】制曲管理员',role:'qu_making',workshopCode:'qu_making',enabled:true});accounts.qu_admin=32;}
+  if(process.env.PREVIEW_MAINTENANCE==='1'){
+   const M=require('../server/src/maintenance-records');
+   const candidates=users.map(u=>({...u,enabled:1,username:Object.keys(accounts).find(k=>accounts[k]===u.id)||'fixture_'+u.id,display_name:u.name,staff_workshop_code:u.staffWorkshopCode,staff_position:u.staffPosition}));
+   const store=require('../server/test/fixtures/maintenance-records-memory.cjs').createMemoryStore(candidates),actor=M.userView(candidates.find(u=>u.id===33));
+   const base={requestId:'preview_maintenance_0001',type:'agv',floor:1,vehicleNo:'51',result:'restored',fault:'【本地合成】行走报警',cause:'接头松动',action:'重新紧固后试运行',coRepairerIds:['1']};
+   await store.save(actor,M.input(base,actor),[],'synthetic-1');
+   await store.save(actor,M.input({...base,requestId:'preview_maintenance_0002',type:'electrical',floor:2,vehicleNo:null,station:'S02',equipmentName:'输送机变频器',fault:'【本地合成】变频器报警',coRepairerIds:['1','34']},actor),[],'synthetic-2');
+   app.use('/api/maintenance-records',require('../server/src/routes/maintenance-records').createRouter(store));
+  }
   const accountQuery=require('../server/test/fixtures/users-preview.cjs').usersQuery(users,accounts),previousQuery=storage.pool.query.bind(storage.pool);
   storage.pool.query=(sql,args)=>/^(?:SELECT [\s\S]* FROM app_users|INSERT INTO app_users|UPDATE app_users|DELETE FROM app_sessions)/.test(sql.replace(/\s+/g,' ').trim())?accountQuery.query(sql,args):previousQuery(sql,args);
   // Serve only bundled public model assets before the Vite middleware in
@@ -44,15 +57,21 @@ async function start(){
    app.get('/__fire-2d-review',(_req,res)=>res.redirect('/fire-inspection'));
    app.get('/api/data-management',(_req,res)=>res.json({success:true,data:{categories:[{id:'robot',title:'机器人备份',description:'本地合成资料，仅用于界面核验',count:1,bytes:8192,items:[{id:'qa-robot',title:'【本地合成】长代码阅读与调用树.zip',bytes:8192,annotationCount:6,updatedAt:new Date().toISOString(),revision:1}]},{id:'knowledge',title:'工程知识',count:0,bytes:0,items:[]},{id:'models',title:'模型资源',count:0,bytes:0,items:[]},{id:'images',title:'实物照片',count:0,bytes:0,items:[]},{id:'ai_logs',title:'调用记录',count:1,bytes:1024,items:[{id:'qa-logs',title:'【本地合成】调用记录',fileCount:2,eligibleCount:0,bytes:1024}]},{id:'robot_archives',title:'删除归档',count:0,bytes:0,items:[]}],database:{bytes:4096,tables:[]},protected:['业务数据库','私有配置','有效上传'],storageNote:'本地合成示例，不接生产数据库'}}));
   }
-  const usagePreview={read:async()=>({checkedAt:new Date().toISOString(),cacheSeconds:30,deepseek:{status:'unconfigured',message:'本地预览不读取平台余额'},glm:{status:'unconfigured',message:'本地预览不读取平台余额'},codex:{status:'unavailable',message:'本地预览不读取个人账户'},hunyuan:{status:'unconfigured'}})};
+  const usagePreview={read:async()=>({checkedAt:new Date().toISOString(),cacheSeconds:30,deepseek:{status:'unconfigured',message:'本地预览不读取平台余额'},glm:{status:'unconfigured',message:'本地预览不读取平台余额'},codex:{status:'unavailable',message:'本地预览不读取个人账户'}})};
   app.use('/api/personal-usage',require('../server/src/routes/personal-usage').createRouter(usagePreview,{read:async()=>({status:'unconfigured',message:'本地预览不读取平台费用'})}));
   app.use('/api/robot-program',require('../server/src/routes/robot-program').createRouter());
-  app.use('/api/work-storage',require('../server/src/routes/work-storage'));
   app.use('/api/users',require('../server/src/routes/users'));
+  const controlPasswordStore=require('../server/src/control-passwords').createStore(path.join(data,'control-passwords'));
+  app.use('/api/control-passwords',require('../server/src/routes/control-passwords').createRouter(controlPasswordStore));
+  const {handler,previewInquiryInventory}=require('../spare-parts-web-release/test/fixtures/preview-api.cjs');
+  app.use('/api',require('../server/src/routes/inquiry').createRouter({
+   inventory:previewInquiryInventory,
+   inquiryUsage:require('../server/src/inquiry-usage').createInquiryUsage(auditStore.root),
+   fetchImpl:async()=>{throw new Error('External models are disabled for preview inquiry')}
+  }));
   app.use('/api',require('../server/src/routes/ai').createRouter({usage:require('../server/src/knowledge-usage').createUsage(auditStore.root)}));
-  const {handler}=require('../spare-parts-web-release/test/fixtures/preview-api.cjs');
   app.get('/api/knowledge/:id/preview',(req,res,next)=>{const id=String(req.params.id),file=['12','17','19','20','26'].includes(id)?path.join(root,'spare-parts-web-release/public/documents/abb/irb6700-product.pdf'):null;if(!file||!require('fs').existsSync(file))return next();res.type('application/pdf').sendFile(file);});
-  app.use('/api',(req,res,next)=>/^(?:\/knowledge|\/parts|\/part-models?|\/part-category-models|\/filters|\/stats|\/dashboard|\/replenishment|\/stock-movements|\/movement-reasons|\/warehouse|\/equipment|\/data-quality|\/inventory-orders|\/staging-points)(?:\/|$|-)/.test(req.path)?handler(req,res).catch(next):next());
+  app.use('/api',(req,res,next)=>/^(?:\/knowledge|\/parts|\/part-models?|\/part-category-models|\/filters|\/stats|\/dashboard|\/replenishment|\/stock-movements|\/movement-reasons|\/warehouse|\/data-quality|\/inventory-orders|\/staging-points)(?:\/|$|-)/.test(req.path)?handler(req,res).catch(next):next());
  }});
  // Optional isolated build review on the same loopback port. Serve only the
  // verified index/assets; never expose the private .local directory itself.

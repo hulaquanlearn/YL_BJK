@@ -1,5 +1,5 @@
 const { ApiError } = require('./utils');
-const { parseInventoryId, findPendingInventoryOrder } = require('./inventory-guards');
+const { parseInventoryId } = require('./inventory-guards');
 const { assertWorkshopWrite } = require('./workshop-scope');
 
 function normalizeDeleteIds(values) {
@@ -31,23 +31,7 @@ async function deleteParts(pool, user, values, { dryRun = false } = {}) {
       if (!row || row.active === 0) reasons.push('记录不存在或已经删除');
       else {
         if (Number(row.quantity) !== 0) reasons.push(`当前库存为${row.quantity}，须先处理库存`);
-        const pending = await findPendingInventoryOrder(connection, [id]);
-        if (pending) reasons.push(`盘点单${pending.inventoryNo || pending.id}待审批`);
-        const [relations] = await connection.query(
-          `SELECT ep.id FROM equipment_parts ep
-           INNER JOIN workshop_equipment e ON e.id=ep.equipment_id
-           WHERE ep.part_id=? AND COALESCE(e.workshop_code,'raw_grain')=? FOR UPDATE`,
-          [row.partId, row.workshopCode]
-        );
-        if (relations.length) reasons.push('已关联设备型号，请先解除关系');
-        const [[otherInventory]] = await connection.query(
-          `SELECT COUNT(*) AS total FROM inventory WHERE part_id=? AND COALESCE(active,1)=1 AND id NOT IN (${placeholders})`,
-          [row.partId, ...ids]
-        );
-        if (!Number(otherInventory.total)) {
-          const [globalRelations] = await connection.query('SELECT id FROM equipment_parts WHERE part_id=? FOR UPDATE', [row.partId]);
-          if (globalRelations.length && !relations.length) reasons.push('其他车间仍有关联设备型号，不能停用最后一条库存对应的物料');
-        }
+
       }
       results.push({ id: String(id), materialCode: row?.materialCode || '', materialDesc: row?.materialDesc || '', canDelete: reasons.length === 0, reason: reasons.join('；') });
     }

@@ -1,0 +1,12 @@
+✔ App export preserves the exact Excel Blob when a temporary URL cannot be fetched (3.958ms)
+✔ the native page hook retains any export Blob and clears its cache on account changes (1.1821ms)
+✔ non-cached HTTPS downloads retain the existing session header and file bytes (1.9067ms)
+✔ failed uncached downloads return the existing retry message and never claim ready (1.4327ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 83.3821

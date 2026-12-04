@@ -19,6 +19,7 @@ function loadKnowledgeRoute({ pool, uploadDir, extractDocumentText = async () =>
   const rateLimit = () => (_req, _res, next) => next();
   const module = { exports: {} };
   const mocks = {
+    '../business-order': require('../src/business-order'),
     express: { Router: () => router },
     crypto: require('node:crypto'),
     fs,
@@ -38,6 +39,9 @@ function loadKnowledgeRoute({ pool, uploadDir, extractDocumentText = async () =>
     '../utils': { ...utils, asyncHandler: fn => fn },
     '../knowledge-utils': require('../src/knowledge-utils'),
     '../knowledge-reference': require('../src/knowledge-reference'),
+    '../knowledge-fault-access': require('../src/knowledge-fault-access'),
+    '../maintenance-knowledge-feedback': require('../src/maintenance-knowledge-feedback'),
+    '../knowledge-maintenance-search': require('../src/knowledge-maintenance-search'),
     '../agv-terms': require('../src/agv-terms'),
     '../document-service': {
       extractDocumentText,
@@ -66,6 +70,86 @@ function request({ userId = 7, role = 'raw_grain', body = {}, revisionNo = '1' }
     query: {}, get: () => ''
   };
 }
+
+test('repair staff can patch only their workshop fault fields and archive the previous version', async () => {
+  const calls = [];
+  const row = {workshopCode:'qu_making', entryType:'fault', category:'设备维修', revisionNo:7, cause:'原原因', action:'原措施'};
+  const connection = {
+    async beginTransaction(){},
+    async query(sql, args){
+      calls.push({sql,args});
+      return sql.startsWith('SELECT') ? [[row]] : [{affectedRows:1}];
+    },
+    async commit(){calls.push({commit:true});},
+    async rollback(){calls.push({rollback:true});},
+    release(){}
+  };
+  const pool = {getConnection:async()=>connection};
+  const app = loadKnowledgeRoute({pool,uploadDir:path.join(os.tmpdir(),'knowledge-library-route-tests')});
+  const patch = app.handlers.get('patch /knowledge/:id/fault-content').at(-1);
+  const req = request({role:'viewer',body:{revisionNo:7,faultCause:'新原因',solution:'新措施',title:'不能改标题',workshopCode:'brewing'}});
+  Object.assign(req.user,{staffWorkshopCode:'qu_making',staffPosition:'maintenance'});
+  const res=responseCapture();
+  await patch(req,res);
+  assert.equal(res.body.data.revisionNo,8);
+  assert.match(calls[1].sql,/INSERT INTO knowledge_entry_revisions/);
+  assert.match(calls[2].sql,/SET fault_cause=\?,solution=\?,revision_no=revision_no\+1 WHERE id=\?/);
+  assert.deepEqual([...calls[2].args],['新原因','新措施',9]);
+  assert.equal(calls[3].commit,true);
+  calls.length=0;
+  req.body.revisionNo=6;
+  await assert.rejects(patch(req,responseCapture()),{status:409});
+  assert.equal(calls[1].rollback,true);
+  req.user.staffWorkshopCode='brewing';
+  await assert.rejects(patch(req,responseCapture()),{status:403});
+});
+
+for (const [name, query, expected] of [
+  ['default engineering', {}, "(category IS NULL OR category<>'备件资料')"],
+  ['explicit engineering', { library: 'engineering', category: '备件资料' }, "(category IS NULL OR category<>'备件资料')"],
+  ['spare library', { library: 'parts' }, "category='备件资料'"],
+  ['older spare category links', { category: '备件资料' }, "category='备件资料'"]
+]) {
+  test(`knowledge ${name} scopes both pagination queries and every statistics query`, async () => {
+    const calls = [];
+    const pool = { query: async (sql, params) => {
+      calls.push({ sql, params });
+      if (/COUNT\(\*\) AS total/.test(sql) && !/GROUP BY/.test(sql)) return [[{ total: 0 }]];
+      return [[]];
+    } };
+    const app = loadKnowledgeRoute({ pool, uploadDir: path.join(os.tmpdir(), 'knowledge-library-route-tests') });
+    const req = request();
+    req.query = { ...query, workshopCode: 'raw_grain', page: 2, pageSize: 12, search: 'UCP308', referenceManufacturer: 'SKF' };
+    const list = responseCapture();
+    await app.handlers.get('get /knowledge').at(-1)(req, list);
+    assert.equal(calls.length, 2);
+    assert.equal(list.body.page, 2);
+    assert.equal(list.body.pageSize, 12);
+    for (const call of calls) {
+      assert.ok(call.sql.includes(expected), call.sql);
+      assert.match(call.sql, /category='备件资料' AND JSON_UNQUOTE/);
+      assert.ok(call.params.includes('SKF'));
+      assert.ok(call.params.includes('%UCP308%'));
+      assert.ok(call.params.includes('raw_grain'));
+    }
+    assert.deepEqual([...calls[1].params].slice(-2), [12, 12]);
+    calls.length = 0;
+    await app.handlers.get('get /knowledge/stats').at(-1)(req, responseCapture());
+    assert.equal(calls.length, 4);
+    for (const call of calls) {
+      assert.ok(call.sql.includes(expected), call.sql);
+      assert.deepEqual([...call.params], ['raw_grain']);
+    }
+  });
+}
+
+test('unknown knowledge library is rejected before querying the database', async () => {
+  const app = loadKnowledgeRoute({ pool: { query: () => { throw Error('database must not be queried'); } }, uploadDir: path.join(os.tmpdir(), 'knowledge-library-route-tests') });
+  const req = request(); req.query = { library: 'all' };
+  for (const route of ['get /knowledge', 'get /knowledge/stats']) {
+    await assert.rejects(() => app.handlers.get(route).at(-1)(req, responseCapture()), error => error.status === 400);
+  }
+});
 
 test('knowledge PUT rejects a non-owner before upload and extraction middleware run', async () => {
   let extractionCalls = 0;
@@ -256,3 +340,23 @@ test('metadata-only revision preserves the prior attachment hash and snapshot',a
  assert.equal(JSON.parse(saved[21]).manufacturer,'AirTAC');
 });
 
+
+test('knowledge list and detail omit imported internal attributions while retaining real uploaders and provenance',async t=>{
+ const uploadDir=fs.mkdtempSync(path.join(os.tmpdir(),'knowledge-attribution-'));
+ t.after(()=>fs.rmSync(uploadDir,{recursive:true,force:true}));
+ const meta={family:'气动元件',manufacturer:'AirTAC',sourceUrl:'https://www.airtac.com/manual.pdf',verifiedScope:'原厂尺寸图',limitations:'内部结构待核'};
+ const rows=[{id:9,entryType:'document',category:'备件资料',uploadedBy:null,uploadedByName:'资料整理（Codex与DSH）',referenceMetadata:JSON.stringify(meta),storedFilename:'vendor.pdf',viewCount:0},{id:10,uploadedBy:null,uploadedByName:'内部资料导入',viewCount:0},{id:11,uploadedBy:7,uploadedByName:'张工',viewCount:0}];
+ const pool={query:async(sql,params)=>{
+  if(/COUNT/.test(sql))return [[{total:rows.length}]];
+  if(/UPDATE/.test(sql))return [{affectedRows:1}];
+  if(/WHERE k.id=/.test(sql))return [[rows.find(r=>r.id===Number(params[0]))]];
+  return [rows];
+ }};
+ const app=loadKnowledgeRoute({pool,uploadDir}),list=responseCapture();
+ await app.handlers.get('get /knowledge').at(-1)(request(),list);
+ assert.deepEqual(Array.from(list.body.data,r=>r.uploadedByName),['','','张工']);
+ assert.equal(list.body.data[0].referenceMetadata.sourceUrl,meta.sourceUrl);
+ assert.equal(list.body.data[0].referenceMetadata.verifiedScope,meta.verifiedScope);
+ assert.equal(list.body.data[0].hasFile,true);
+ for(const row of rows){const req=request();req.params.id=String(row.id);const res=responseCapture();await app.handlers.get('get /knowledge/:id').at(-1)(req,res);assert.equal(res.body.data.uploadedByName,row.uploadedBy?'张工':'');assert.equal(res.body.data.canEdit,row.uploadedBy===7);}
+});

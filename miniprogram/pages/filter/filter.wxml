@@ -8,8 +8,9 @@
   <!-- 筛选卡片容器 -->
   <view class="filter-card" wx:if="{{!isLoading}}">
     <picker wx:if="{{isAdmin}}" mode="selector" range="{{businessWorkshopNames}}" value="{{businessWorkshopIndex}}" disabled="{{isLoading}}" bindchange="onBusinessWorkshop"><view class="filter-item"><text class="item-label">所属车间</text><view class="item-content"><text class="item-value">{{businessWorkshopNames[businessWorkshopIndex] || '请选择所属车间'}}</text></view></view></picker>
+    <view wx:else class="filter-item"><text class="item-label">所属车间</text><text class="item-value">{{selectedWorkshopName || '请联系管理员分配所属车间'}}</text></view>
     <!-- 工段筛选 -->
-    <view class="filter-item" bindtap="openWorkshopModal">
+    <view class="filter-item" wx:if="{{selectedWorkshopCode && selectedWorkshopCode !== 'qu_making'}}" bindtap="openWorkshopModal">
       <text class="item-label">工段</text>
       <view class="item-content">
         <text class="item-value">{{selectedWorkshop}}</text>
@@ -18,7 +19,7 @@
     </view>
 
     <!-- 货架筛选 -->
-    <view class="filter-item" bindtap="openShelfModal" wx:if="{{selectedWorkshop !== '全部'}}">
+    <view class="filter-item" bindtap="openShelfModal" wx:if="{{selectedWorkshopCode !== 'qu_making' && selectedWorkshop !== '全部'}}">
       <text class="item-label">货架</text>
       <view class="item-content">
         <text class="item-value">{{selectedShelfNo}}</text>
@@ -27,7 +28,7 @@
     </view>
 
     <!-- 层数筛选 -->
-    <view class="filter-item" bindtap="openLayerModal" wx:if="{{selectedWorkshop !== '全部' && selectedShelfNo !== '全部'}}">
+    <view class="filter-item" bindtap="openLayerModal" wx:if="{{selectedWorkshopCode !== 'qu_making' && selectedWorkshop !== '全部' && selectedShelfNo !== '全部'}}">
       <text class="item-label">层数</text>
       <view class="item-content">
         <text class="item-value">{{selectedLayer}}</text>
@@ -46,7 +47,7 @@
   </view>
 
   <!-- 确定筛选按钮 -->
-  <button class="confirm-btn" bindtap="confirmFilter" disabled="{{isLoading}}" wx:if="{{!isLoading}}">
+  <button class="confirm-btn" bindtap="confirmFilter" disabled="{{!selectedWorkshopCode}}" wx:if="{{!isLoading}}">
     {{selectedStatus === '已盘点' ? '查看盘点记录' : '开始盘点'}}
   </button>
 

@@ -1,39 +1,93 @@
 <template>
- <div class="app-count-orders">
-  <nav class="count-status-tabs" aria-label="盘点状态">
-   <button v-for="tab in tabs" :key="tab.value" type="button" :class="{active:query.status===tab.value}" :aria-pressed="query.status===tab.value" @click="$emit('status',tab.value)"><span>{{ tab.label }}</span><b>{{ error?'—':summary[tab.key]||0 }}</b></button>
-  </nav>
-  <section class="count-app-filters" aria-label="筛选盘点记录">
-   <div class="count-app-field"><span>{{ query.date || '全部日期' }}</span><el-icon><Calendar /></el-icon><input aria-label="筛选盘点日期" type="date" :value="query.date" @change="$emit('date',$event.target.value)" /></div>
-   <button class="count-refresh" type="button" aria-label="刷新盘点记录" :disabled="loading" @click="$emit('refresh')"><el-icon><Refresh /></el-icon>{{ loading?'刷新中':'刷新' }}</button>
-   <button v-if="hasFilters" class="count-clear-filters" type="button" @click="$emit('reset')">清除筛选</button>
-  </section>
-  <el-alert v-if="error" :title="error" type="error" :closable="false"><el-button @click="$emit('refresh')">重试</el-button></el-alert>
-  <div class="count-app-list" v-loading="loading" aria-label="盘点单列表">
-   <button v-for="row in rows" :key="row._id" type="button" class="count-order-card" @click="$emit('detail',row)">
-    <header><strong>{{ row.inventoryDate || '日期未记录' }} 盘点</strong><span class="count-order-status" :class="{'approved':row.approveStatus==='已通过','rejected':row.approveStatus==='已驳回'}">{{ row.approveStatus }}</span></header>
-    <p>{{ workshopName(row.workshopCode) }}<span>·</span>{{ row.inventoryUser }}</p>
-    <div class="count-order-result"><span>盘点 <b>{{ row.inventoryAllList?.length || 0 }}</b> 项</span><span v-if="count(row).differenceCount" class="difference"><b>{{ count(row).differenceCount }}</b> 项账实不符</span><span v-else-if="!count(row).unverifiedCount">账实一致</span><span v-if="count(row).unverifiedCount" class="difference">{{ count(row).unverifiedCount }} 项实盘数待核实</span></div>
-    <p v-if="row.inventoryRemark && row.inventoryRemark!=='无说明'" class="count-order-note">{{ row.inventoryRemark }}</p>
-    <footer><small>{{ row.inventoryNo }}</small><span>详情<el-icon><ArrowRight /></el-icon></span></footer>
-   </button>
-   <el-empty v-if="!loading&&!error&&!rows.length" :description="hasFilters?'没有符合筛选条件的盘点单':'还没有盘点记录'" />
+  <div class="app-count-orders">
+    <section class="ico-toolbar" aria-label="盘点管理操作">
+      <div class="ico-filters" role="group" aria-label="筛选盘点记录">
+        <label class="ico-field" :class="{ 'ico-field-active': query.date }">
+          <el-icon aria-hidden="true"><Calendar /></el-icon>
+          <span>{{ query.date || '日期' }}</span>
+          <input aria-label="筛选盘点日期" type="date" :value="query.date" @change="$emit('date', $event.target.value)" />
+        </label>
+        <label class="ico-field" :class="{ 'ico-field-active': query.status }">
+          <span>{{ query.status || '状态' }}</span><el-icon aria-hidden="true"><ArrowDown /></el-icon>
+          <select aria-label="筛选记录状态" :value="query.status" @change="$emit('status', $event.target.value)">
+            <option value="">全部状态</option><option value="已完成">已完成</option><option value="历史未生效">历史未生效</option>
+          </select>
+        </label>
+        <label v-if="isAdmin" class="ico-field" :class="{ 'ico-field-active': query.workshopCode }">
+          <span>{{ query.workshopCode ? workshopName(query.workshopCode) : '车间' }}</span><el-icon aria-hidden="true"><ArrowDown /></el-icon>
+          <select aria-label="筛选盘点车间" :value="query.workshopCode" @change="$emit('workshop', $event.target.value)">
+            <option value="">全部车间</option><option v-for="item in workshops" :key="item.code" :value="item.code">{{ item.name }}</option>
+          </select>
+        </label>
+        <span v-else class="ico-workshop">{{ workshopName(query.workshopCode) }}</span>
+        <button v-if="hasFilters" class="ico-reset" type="button" aria-label="重置筛选" @click="$emit('reset')">重置</button>
+      </div>
+      <div v-if="$slots.monthExport" class="ico-export"><slot name="monthExport" /></div>
+    </section>
+    <el-alert v-if="error" :title="error" type="error" :closable="false"><el-button text @click="refresh()">重试</el-button></el-alert>
+    <div class="ico-list" v-loading="loading" :aria-busy="loading" aria-label="盘点记录列表">
+      <button v-for="row in rows" :key="row._id" type="button" class="ico-record" :aria-label="`查看${row.inventoryDate||''}${row.inventoryUser||''}盘点明细`" @click="$emit('detail',row)">
+        <span class="ico-record-heading"><strong>{{ row.inventoryDate || '日期未记录' }}</strong><span class="ico-status" :class="{'ico-completed':completed(row)}">{{ completed(row)?'已完成':'历史未生效' }}</span></span>
+        <span class="ico-meta">{{ workshopName(row.workshopCode) }} · {{ row.inventoryUser || '盘点人未记录' }}</span>
+        <span class="ico-results">
+          <span>盘点 <b>{{ row.count.rows.length }}</b> 项</span>
+          <span v-if="row.gains" class="ico-gain">盘盈 {{ row.gains }} 项</span>
+          <span v-if="row.losses" class="ico-loss">盘亏 {{ row.losses }} 项</span>
+          <span v-if="row.count.unverifiedCount" class="ico-pending">待核实 {{ row.count.unverifiedCount }} 项</span>
+          <span v-if="!row.count.rows.length" class="ico-muted">未记录明细</span>
+          <span v-else-if="!row.count.differenceCount&&!row.count.unverifiedCount" class="ico-normal">账实一致</span>
+        </span>
+        <span v-if="row.inventoryRemark&&row.inventoryRemark!=='无说明'" class="ico-note">{{ row.inventoryRemark }}</span>
+        <span class="ico-record-footer"><small>{{ row.inventoryNo || '单号未记录' }}</small><span>明细<el-icon><ArrowRight /></el-icon></span></span>
+      </button>
+      <el-empty v-if="!loading&&!error&&!rows.length" :description="hasFilters?'没有符合筛选条件的记录':'暂无盘点记录'" />
+    </div>
+    <div v-if="total>query.pageSize" class="ico-pagination"><el-pagination :current-page="query.page" :page-size="query.pageSize" :total="total" layout="prev, pager, next" :pager-count="5" @current-change="$emit('page',$event)" /></div>
   </div>
-  <div v-if="total>query.pageSize" class="count-app-pagination"><el-pagination :current-page="query.page" :page-size="query.pageSize" :total="total" layout="prev, pager, next" :pager-count="5" @current-change="$emit('page',$event)" /></div>
-  <div v-if="canCreate" class="count-app-create"><button type="button" @click="$emit('create')"><el-icon><Plus /></el-icon>开始新盘点</button></div>
- </div>
 </template>
 <script setup>
-import {inventoryCountSummary} from '../utils/inventory-count.mjs'
-const props=defineProps({query:{type:Object,required:true},summary:{type:Object,required:true},rows:{type:Array,default:()=>[]},total:Number,loading:Boolean,error:String,isAdmin:Boolean,canCreate:Boolean,hasFilters:Boolean,workshops:{type:Array,required:true}})
-defineEmits(['status','date','reset','refresh','detail','page','create'])
-const tabs=[{label:'全部',value:'',key:'total'},{label:'待审批',value:'待审批',key:'pending'},{label:'已通过',value:'已通过',key:'approved'},{label:'已驳回',value:'已驳回',key:'rejected'}]
-const workshopName=code=>props.workshops.find(w=>w.code===code)?.name||''
-const count=inventoryCountSummary
+import { ArrowDown, ArrowRight, Calendar } from '@element-plus/icons-vue'
+const props=defineProps({query:{type:Object,required:true},rows:{type:Array,default:()=>[]},total:Number,refresh:{type:Function,required:true},loading:Boolean,error:String,isAdmin:Boolean,hasFilters:Boolean,workshops:{type:Array,required:true}})
+defineEmits(['status','date','workshop','reset','detail','page'])
+const workshopName=code=>props.workshops.find(item=>item.code===code)?.name||code||'未记录车间'
+const completed=row=>['已完成','已通过'].includes(row.approveStatus)
 </script>
 <style scoped>
-.app-count-orders{padding-bottom:88px;color:#203449}.count-refresh{white-space:nowrap;color:#617386;display:flex;align-items:center;gap:5px;padding:8px 10px;min-height:44px;border:0;background:none;font:inherit}.count-status-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-bottom:1px solid #e2e7ed;margin-bottom:18px;gap:6px}.count-status-tabs button{position:relative;display:flex;justify-content:center;align-items:center;gap:5px;min-height:48px;padding:6px 0 13px;background:none;border:0;color:#617386;font:inherit;font-size:13px;white-space:nowrap}.count-status-tabs button.active{color:#ab2843;font-weight:700}.count-status-tabs button.active:after{content:'';position:absolute;left:22%;right:22%;height:3px;bottom:-1px;background:#ab2843;border-radius:3px}.count-status-tabs b{font-size:11px;padding:2px 5px;border-radius:5px;background:#e9edf2;font-variant-numeric:tabular-nums}.count-status-tabs .active b{background:#f6e6ea}
-.count-app-filters{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;margin-bottom:18px}.count-app-field{position:relative;display:flex;align-items:center;justify-content:space-between;gap:6px;height:46px;box-sizing:border-box;min-width:0;width:100%;padding:0 12px;background:#fff;border:1px solid #dce3eb;border-radius:10px;color:#263d50;font-size:14px;line-height:20px}.count-app-field>span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.count-app-field>.el-icon{color:#8392a0;flex:none}.count-app-field>select,.count-app-field>input{position:absolute;inset:0;width:100%;height:100%;box-sizing:border-box;opacity:0;font:inherit;cursor:pointer}.count-app-field:focus-within{outline:2px solid #b3465b;outline-offset:2px}.count-clear-filters{grid-column:1/-1;justify-self:end;background:none;border:0;padding:4px 0;color:#9b3048;font:inherit;font-size:12px;min-height:32px}
-.count-app-list{display:grid;gap:12px;min-height:70px}.count-order-card{display:block;width:100%;min-width:0;text-align:left;background:#fff;border:1px solid #e0e6ed;border-radius:14px;padding:16px;color:inherit;font:inherit}.count-order-card:focus-visible{outline:2px solid #ab2843;outline-offset:2px}.count-order-card header{display:flex;justify-content:space-between;align-items:center;gap:10px}.count-order-card header strong{font-size:16px;font-weight:650;line-height:24px}.count-order-status{flex:none;font-size:11px;background:#fff3db;color:#8c6517;border-radius:5px;padding:4px 7px}.count-order-status.approved{background:#eaf5ef;color:#2d7d51}.count-order-status.rejected{background:#fbecef;color:#ac3b53}.count-order-card p{display:flex;gap:8px;margin:8px 0 0;font-size:13px;color:#6b7c8f;line-height:20px;overflow-wrap:anywhere}.count-order-result{display:flex;align-items:baseline;gap:20px;flex-wrap:wrap;padding:13px 0;font-size:12px;color:#65798c}.count-order-result b{font-size:18px;color:#203449;margin:0 3px}.count-order-result .difference,.count-order-result .difference b{color:#b43f40}.count-order-card .count-order-note{display:block;margin:0 0 10px}.count-order-card footer{display:flex;justify-content:space-between;align-items:center;gap:12px;border-top:1px solid #f0f2f5;padding-top:11px;font-size:12px;color:#9b3048}.count-order-card footer small{min-width:0;color:#8b98a4;font-size:11px;overflow-wrap:anywhere}.count-order-card footer>span{display:flex;align-items:center;gap:4px;flex:none}.count-app-pagination{display:flex;justify-content:center;margin-top:16px}.count-app-create{position:fixed;bottom:0;left:0;right:0;z-index:20;background:rgba(248,249,252,.97);border-top:1px solid #e7ebf0;padding:12px 16px calc(12px + env(safe-area-inset-bottom));box-sizing:border-box}.count-app-create button{display:flex;align-items:center;justify-content:center;gap:7px;width:100%;min-height:48px;border:0;border-radius:11px;background:#ac2d48;color:white;font:inherit;font-size:15px;font-weight:600}
-@media(max-width:350px){.count-status-tabs button{font-size:12px;gap:3px}.count-order-card{padding:13px}.count-order-result{gap:12px}}
+.app-count-orders{color:#203449;min-width:0}
+/* A fading loading mask must not become a touch target that disappears mid-pull. */
+.ico-list :deep(.el-loading-fade-leave-active){pointer-events:none}
+.ico-toolbar{display:flex;align-items:flex-start;gap:6px;margin-bottom:10px;border-bottom:1px solid #dfe6ed}
+.ico-filters{display:flex;flex:1;flex-wrap:wrap;align-items:center;min-width:0;gap:0 8px}
+.ico-field{position:relative;display:inline-flex;align-items:center;gap:4px;min-width:44px;max-width:100%;min-height:44px;padding:0 5px;border-radius:5px;color:#31475a;font-size:13px;font-weight:500;font-variant-numeric:tabular-nums}
+.ico-field>span,.ico-workshop{overflow-wrap:anywhere}
+.ico-field>.el-icon{flex:none;color:#66788b;font-size:12px}
+.ico-field-active,.ico-field-active>.el-icon{color:#96314a}
+.ico-field-active{font-weight:650}
+.ico-field>input,.ico-field>select{position:absolute;inset:0;width:100%;height:100%;box-sizing:border-box;opacity:0;font:inherit;cursor:pointer}
+.ico-field:focus-within,.ico-record:focus-visible,.ico-reset:focus-visible{outline:2px solid #a82f48;outline-offset:2px}
+.ico-workshop{font-size:12px;color:#647588;padding-inline:5px}
+.ico-reset{min-width:44px;min-height:44px;border:0;padding:0 5px;background:none;font:inherit;font-size:12px;cursor:pointer;color:#96314a}
+.ico-export{display:flex;flex:none;align-items:center}
+.ico-export::before{content:"";width:1px;height:16px;background:#d8e0e8;margin-inline-end:5px}
+@media(max-width:360px){.ico-filters{column-gap:4px}}
+.ico-list{display:grid;gap:8px;min-height:70px}
+.ico-record{display:grid;gap:4px;width:100%;min-width:0;text-align:left;background:#fff;border:1px solid #e0e6ed;border-radius:10px;padding:10px 12px;color:inherit;font:inherit;cursor:pointer}
+.ico-record:active{background:#fcf6f7}
+.ico-record-heading,.ico-record-footer{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.ico-record-heading strong{min-width:0;font-size:15px;font-weight:650;line-height:22px;overflow-wrap:anywhere}
+.ico-status{flex:none;font-size:11px;background:#f0f2f5;color:#5e7183;border-radius:5px;padding:3px 6px}
+.ico-status.ico-completed{background:#eaf5ef;color:#26754e}
+.ico-meta,.ico-note{font-size:12px;color:#647588;line-height:1.5;overflow-wrap:anywhere}
+.ico-results{display:flex;align-items:baseline;gap:3px 12px;flex-wrap:wrap;line-height:20px;font-size:12px;color:#586e82}
+.ico-results b{font-size:15px;color:#203449}
+.ico-results .ico-gain{color:#9b631c}
+.ico-results .ico-loss{color:#b03043}
+.ico-results .ico-pending{color:#946019}
+.ico-results .ico-normal{color:#24734d}
+.ico-muted{color:#647588}
+.ico-note{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.ico-record-footer{margin-top:2px;border-top:1px solid #edf0f3;padding-top:5px;font-size:12px;line-height:18px;color:#9b3048}
+.ico-record-footer small{min-width:0;color:#647588;font-size:11px;overflow-wrap:anywhere}
+.ico-record-footer>span{display:flex;align-items:center;gap:3px;flex:none}
+.ico-pagination{display:flex;justify-content:center;margin-top:16px;overflow:auto}
 </style>

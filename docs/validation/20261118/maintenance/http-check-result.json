@@ -1,0 +1,18 @@
+{
+  "at": "2026-11-18T01:56:19.496Z",
+  "status": "passed",
+  "checks": 31,
+  "origin": "http://127.0.0.1:8534",
+  "syntheticOnly": true,
+  "productionBusinessWrites": 0,
+  "crossFloor": "4楼 + 51号翻曲车",
+  "multiRepairers": 3,
+  "worksheets": [
+    "维修明细",
+    "统计口径",
+    "按维修类别",
+    "按人员参与",
+    "按位置"
+  ],
+  "savedSyntheticRecord": "3"
+}

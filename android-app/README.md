@@ -1,3 +1,35 @@
+## 安卓版本 1.9.10-android.31（已发布）
+
+「我的」合并检查更新与下载，系统管理员可查看平台用量与账号管理。登录后的工作台显示全部 App 功能，无权使用的条目提示相应车间或岗位。正式签名、Lint、模拟器覆盖安装和公网下载校验通过。 [下载正式 APK](https://czsdsg.cn/app-updates/android/digital-workbench-1.9.10-android.31.apk) · [SHA256](releases/1.9.10-android.31/SHA256SUMS.txt) · [验收记录](../output/QA_V1.9.10.md)
+
+## 2026-11-21 维修和专业点检系统相机（历史）
+
+正式版本 **1.9.10-android.30** 通过「我的 → 检查更新」安装。维修上报和专业点检的「拍照」直接打开系统相机，仍可单独从相册选图。正式签名、Lint、Android 15 模拟器上的覆盖升级和两个入口的相机调用与照片回填均已验证。 [下载正式 APK](https://czsdsg.cn/app-updates/android/digital-workbench-1.9.10-android.30.apk) · [SHA256](releases/1.9.10-android.30/SHA256SUMS.txt) · [验收记录](../output/QA_V1.9.10.md)
+
+## 2026-11-21 Android 原生修复（历史）
+
+正式版本 **1.9.10-android.29** 通过「我的 → 检查更新」安装。修复专业点检重复返回栏和启动样式异常。正式签名、Lint、Android 15 模拟器覆盖安装和公网读回均通过。 [下载正式 APK](https://czsdsg.cn/app-updates/android/digital-workbench-1.9.10-android.29.apk) · [核验与恢复](../docs/ANDROID_NATIVE_RELEASE_20261121.md)
+
+## 2026-11-20 功能图标语义适配（源码完成，未发布）
+
+17 个原生功能路由明确区分图标，修复未配置入口共用库存图标；维修用扳手、专业点检用清单、密码用钥匙，下载入口使用下载箭头。工作台与常用页共用映射。原生离线回归 8/8 通过；[实际资源预览](../docs/validation/20261120/app-icons/icon-preview.png)已检查，不是模拟器截图。正式构建被 Windows 拒绝访问 Gradle 缓存锁文件阻塞，未生成新 APK，线上仍沿用下方 android.27。模拟器无 ADB 可用设备，未完成原生运行时验收。[本轮说明与阻塞](../docs/APP_FUNCTION_ICONS_20261120.md)。
+
+## 2026-11-20 功能图标（已上线）
+
+从「我的 → 检查更新」安装 [1.9.10-android.28](https://czsdsg.cn/app-updates/android/digital-workbench-1.9.10-android.28.apk)。工作台和常用按现有功能目录使用对应图标，账号权限沿用当前规则。构建、Lint、签名和公网 APK 校验已通过，尚未真机验证。[预览、验证与恢复](../docs/APP_FUNCTION_ICONS_20261120.md)
+
+## 2026-11-18 维修与消防现场拍照（已上线）
+
+从「我的 → 检查更新」安装 [1.9.10-android.27](https://czsdsg.cn/app-updates/android/digital-workbench-1.9.10-android.27.apk)。维修上报支持系统相机拍照和从相册选图。消防点检、补拍和整改照使用系统相机。已验证浏览器隔离数据的维修照片保存、Android 原生分流回归、正式签名和公网 APK 校验。尚未在真机上拍摄验证。
+
+## 2026-11-18 工段长履职考评移除（已上线）
+
+工段长履职考评已从网页、App共用页和API移除，小程序源码同步清理；相关模板、填报、照片管理、AI周总结和导出不再提供。专用代码、失效测试及无引用日期工具已可恢复回收，历史数据和照片保留。网页/API已上线，刷新网页或重新进入App生效；小程序未上传微信。 [清理、验证与恢复](../docs/DUTY_RETIREMENT_20261118.md)。
+
+## 2026-11-18 维修上报、选人和导出（已上线）
+
+App 顶部直接切换「维修上报」和「我的记录」。共同维修人改为仅点选，支持多选。修复 App 导出 Excel 时读取临时地址失败。安卓用户从「我的 → 检查更新」安装 1.9.10-android.26。 [验证与恢复](../docs/MAINTENANCE_APP_HEADER_EXPORT_20261118.md)。
+
 ## 2026-11-07 安卓常用排序
 
 从「我的 → 检查更新」更新到 [android.25](https://czsdsg.cn/app-updates/android/digital-workbench-1.9.10-android.25.apk)。在「常用 → 排序」中上移或下移并保存。签名、Lint 和公网 APK 哈希核对通过，真机升级尚未实测。

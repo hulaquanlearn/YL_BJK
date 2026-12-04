@@ -15,5 +15,6 @@ test('warehouse button styles stay attached to the button after Vue compilation'
   })
   css+=compiled.code
  }
+ assert.match(source,/v-if="!appSurface && embeddedMini" content="刷新布局"/)
  assert.match(css,/#app \.model-title-heading \.refresh-layout-button/)
 })

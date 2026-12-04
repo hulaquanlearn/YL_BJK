@@ -1,0 +1,17 @@
+{
+  "status": "passed",
+  "results": [
+    {
+      "mobile": true,
+      "writes": 2,
+      "managementReadOnly": true,
+      "dialogVerified": true
+    },
+    {
+      "mobile": false,
+      "writes": 0,
+      "managementReadOnly": true,
+      "dialogVerified": true
+    }
+  ]
+}

@@ -1,12 +1,12 @@
 <template>
-<section class="part-model-detail">
+<section v-if="canReadDocuments || showVisual" class="part-model-detail">
   <router-link v-if="canReadDocuments" class="part-document-link" :to="documentsRoute">查找备件资料 <span>说明书 · 尺寸图 · 接线图</span></router-link>
-  <component :is="collapsible ? 'details' : 'div'" :class="{'part-visual-details':collapsible}" @toggle="visualOpen=$event.target.open">
-  <summary v-if="collapsible">模型与照片</summary>
+  <component v-if="showVisual" :open="collapsible ? visualOpen : undefined" :is="collapsible ? 'details' : 'div'" :class="{'part-visual-details':collapsible}" @toggle="visualOpen=$event.target.open">
+  <summary v-if="collapsible">{{ suppressEmptyVisual && !modelUrl ? '实物照片' : '模型与照片' }}</summary>
   <template v-if="!collapsible || visualOpen">
   <label v-if="variants.length" class="part-variant-choice">规格参考<select v-model="variantId" @change="referencePreview=Boolean(variantId)"><option value="">当前绑定模型</option><option v-for="item in variants" :key="item.id" :value="item.id">{{item.model}} · {{item.quality}}</option></select></label>
   <div class="visual-grid">
-    <section class="model-pane">
+    <section v-if="!suppressEmptyVisual || modelUrl" class="model-pane">
       <ModelPreview v-if="modelUrl && (!partModelNeedsReview(part) || referencePreview)" :model-url="modelUrl" :title="part?.categoryModelName || ''" :front-rotation-y="Number(part?.categoryFrontRotationY) || 0" :initial-angle="0.55" :height="compact ? '240px' : '430px'" :object-only="compact" :allow-unreviewed="partModelReviewed(part) || referencePreview" />
       <div v-else class="visual-empty"><template v-if="modelUrl && partModelNeedsReview(part)"><span>{{ partModelStatus(part).label }}</span><button class="reference-preview-button" type="button" @click="referencePreview=true">查看三维参考</button></template><template v-else>{{ part?.categoryModelName ? '绑定模型待生成' : '此备件尚未绑定模型' }}</template></div>
       <details v-if="modelUrl && referencePreview" class="reference-evidence"><summary>参考模型 · 查看资料范围</summary><template v-if="selectedVariant"><p>{{selectedVariant.model}} · {{selectedVariant.quality}}</p><p>{{selectedVariant.confirmedDimensionsMm}}</p><p>{{selectedVariant.evidenceNote}}</p><p v-if="selectedVariant.unknown?.length">未核实：{{selectedVariant.unknown.join('、')}}</p></template><p v-else>{{ partModelStatus(part).description }}</p><p>仅供了解结构；查看不会改变模型核对记录或备件绑定。</p></details>
@@ -22,23 +22,20 @@
 <script setup>
 import {computed,defineAsyncComponent,ref,watch} from 'vue'
 import {displayedPartModel,partPhotoUrl,partModelReviewed,partModelNeedsReview,partModelStatus} from '../utils/bound-part-model.mjs'
-import {spareDocumentQuery} from '../utils/spare-documents.mjs'
+import {partDocumentsRoute} from '../utils/spare-documents.mjs'
 import {partModelVariants} from '../utils/part-model-variants.mjs'
-import {canReadFeature} from '../utils/feature-access.mjs'
 import {getUser} from '../auth'
-const canReadDocuments=canReadFeature(getUser(),'/knowledge')
 const ModelPreview=defineAsyncComponent(()=>import('./ModelPreview.vue'))
-const props=defineProps({part:Object,compact:Boolean,collapsible:Boolean,inventoryReturn:String})
-const visualOpen=ref(false)
-const documentsRoute=computed(()=>{
- const target=spareDocumentQuery(props.part)
- return props.inventoryReturn ? {...target,state:{inventoryDetailBack:props.inventoryReturn}} : target
-})
-const variants=computed(()=>partModelVariants(props.part))
+const props=defineProps({part:Object,compact:Boolean,collapsible:Boolean,inventoryReturn:String,suppressEmptyVisual:Boolean,initiallyOpen:Boolean,hideDocumentLink:Boolean})
+const documentsRoute=computed(()=>props.hideDocumentLink ? undefined : partDocumentsRoute(props.part,getUser(),props.inventoryReturn))
+const canReadDocuments=computed(()=>Boolean(documentsRoute.value))
+const visualOpen=ref(props.initiallyOpen)
+const variants=computed(()=>props.suppressEmptyVisual && !displayedPartModel(props.part) ? [] : partModelVariants(props.part))
 const variantId=ref('')
 const selectedVariant=computed(()=>variants.value.find(item=>item.id===variantId.value))
 const modelUrl=computed(()=>selectedVariant.value?.url || displayedPartModel(props.part))
 const photoUrl=computed(()=>partPhotoUrl(props.part))
+const showVisual=computed(()=>!props.suppressEmptyVisual || Boolean(modelUrl.value || photoUrl.value))
 const referencePreview=ref(false)
 watch(()=>[props.part?.id,displayedPartModel(props.part),props.part?.categoryModelReviewDecision?.versionHash],()=>{referencePreview.value=false;variantId.value=''})
 </script>

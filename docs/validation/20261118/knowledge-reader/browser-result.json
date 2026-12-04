@@ -1,0 +1,41 @@
+{
+  "status": "passed",
+  "results": [
+    {
+      "size": {
+        "width": 390,
+        "height": 844
+      },
+      "cardHeight": 302,
+      "surfaceHeight": 555.984375,
+      "fullWidth": 390,
+      "fullHeight": 844,
+      "actualPdfPages": 25,
+      "panAndZoom": "touch"
+    },
+    {
+      "size": {
+        "width": 320,
+        "height": 600
+      },
+      "cardHeight": 323,
+      "surfaceHeight": 326.625,
+      "fullWidth": 320,
+      "fullHeight": 600,
+      "actualPdfPages": 25,
+      "panAndZoom": "touch"
+    },
+    {
+      "size": {
+        "width": 1440,
+        "height": 960
+      },
+      "cardHeight": 297.09375,
+      "surfaceHeight": 750.203125,
+      "fullWidth": 1440,
+      "fullHeight": 960,
+      "actualPdfPages": 25,
+      "panAndZoom": "buttons"
+    }
+  ]
+}

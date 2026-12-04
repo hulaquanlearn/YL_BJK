@@ -21,6 +21,7 @@ function readLibrary(manifestPath){
   if(row.mimeType!==(pdf?'application/pdf':'text/markdown'))throw Error('资料格式不符');
   if(!row.title||row.title.length>200||!row.originalFilename||row.originalFilename.length>255||path.basename(row.originalFilename)!==row.originalFilename||/[\\/\x00-\x1f]/.test(row.originalFilename))throw Error('资料标题或显示名无效');
   if(!row.contentText||row.contentText.length>100000||!row.summary||row.summary.length>1000)throw Error('资料索引/摘要无效');
+  if(/\b(?:Codex|DSH)[ \t]*(?:已|实际)|资料整理[（(]/i.test(JSON.stringify(row)+(pdf?'':bytes.toString('utf8'))))throw Error('资料含内部整理署名，请先清理正文及核实说明后重新计算文件哈希');
   return {...row,source,size:bytes.length,referenceMetadata:meta};
  });
  return {batch:manifest.batch,entries};
@@ -58,7 +59,7 @@ async function importLibrary({connection,library,uploadDir,apply=false,receiptPa
    const [result]=await connection.query(`INSERT INTO fermentation_knowledge_entries
     (workshop_code,entry_type,title,category,summary,content_text,tags,original_filename,stored_filename,mime_type,file_size,
      uploaded_by,uploaded_by_name,status,revision_no,index_status,index_message,indexed_at,reference_metadata)
-    VALUES ('raw_grain','document',?,'备件资料',?,?,?,?,?,?,?,NULL,'资料整理（Codex与DSH）','active',1,'ready',?,NOW(),?)`,
+    VALUES ('raw_grain','document',?,'备件资料',?,?,?,?,?,?,?,NULL,NULL,'active',1,'ready',?,NOW(),?)`,
     [row.title,row.summary,row.contentText,[row.referenceMetadata.family,row.referenceMetadata.manufacturer].join(','),row.originalFilename,filename,row.mimeType,row.size,
      '分类与核实摘要已建索；原图与完整型号须回查原件，扫描页未全文OCR',JSON.stringify(row.referenceMetadata)]);
    inserted.push({id:String(result.insertId),sha256:row.sha256,filename,title:row.title});save();

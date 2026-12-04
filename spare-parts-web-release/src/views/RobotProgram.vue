@@ -1,24 +1,50 @@
 <template>
  <div class="robot-program">
-  <section v-if="canManage && (!agentStatus.enabled || connectionResult?.ready===false)" class="panel connection-status"><div><strong>{{ connectionResult?.ready?'模型通道已连接':agentStatus.enabled?'模型通道已配置':'机器人分析未连接' }}</strong><p role="status">{{connectionResult?.message || agentStatus.message || '正在读取连接状态…'}}</p><ul v-if="agentStatus.issues?.length"><li v-for="issue in agentStatus.issues" :key="issue.code">{{issue.message}}<code>{{issue.setting}}</code></li></ul><small v-if="!agentStatus.enabled">由服务器管理员配置DeepSeek 通道并重启 API 后，点击重新检查连接。</small></div><el-button :loading="checkingConnection" :disabled="busy && !checkingConnection" @click="refreshConnection">重新检查连接</el-button></section>
-  <AppRobotToolbar v-if="appSurface" :project-id="projectId" :library="library" :busy="busy" :can-manage="canManage" :has-analysis="Boolean(analysis)" @select="openProject" @refresh="refreshLibrary" @import="backupInput?.click()" @rename="renameBackup(currentBackup)" @export="download"/>
+  <section v-if="!assistantHidden && (!appSurface || mobilePane==='assistant') && canManage && (!agentStatus.enabled || connectionResult?.ready===false)" class="panel connection-status"><div><strong>{{ connectionResult?.ready?'模型通道已连接':agentStatus.enabled?'模型通道已配置':'机器人分析未连接' }}</strong><p role="status">{{connectionResult?.message || agentStatus.message || '正在读取连接状态…'}}</p><ul v-if="agentStatus.issues?.length"><li v-for="issue in agentStatus.issues" :key="issue.code">{{issue.message}}<code>{{issue.setting}}</code></li></ul><small v-if="!agentStatus.enabled">由服务器管理员配置DeepSeek 通道并重启 API 后，点击重新检查连接。</small></div><el-button :loading="checkingConnection" :disabled="busy && !checkingConnection" @click="refreshConnection">重新检查连接</el-button></section>
+  <AppRobotToolbar v-if="appSurface" :project-id="projectId" :library="library" :busy="busy" :can-manage="canManage" :has-analysis="Boolean(analysis)" @select="openProject" @import="backupInput?.click()" @rename="renameBackup(currentBackup)" @export="download"/>
   <section v-if="!appSurface" class="panel backup-library">
 
    <div class="backup-library-left"><div class="backup-cards"><article v-for="item in library" :key="item.id" :class="{selected:projectId===item.id}"><button class="backup-select" type="button" :aria-pressed="projectId===item.id" @click="openProject(item.id)"><strong>{{item.displayName || item.filename}}</strong><span>{{item.annotationCount}} 处注释</span><small>{{new Date(item.updatedAt).toLocaleString()}}</small></button><el-button v-if="canManage" class="backup-edit" link size="small" :aria-label="`重命名备份 ${item.displayName || item.filename}`" @click="renameBackup(item)">重命名</el-button></article></div></div>
-   <div class="backup-library-actions"><RouterLink v-if="projectId" class="robot-model-preview" :to="{path:'/agv-vehicles',query:{family:'abb',backup:projectId,program:'1',routine:route.query.routine||previewRoutine}}">模型预演</RouterLink><el-button text aria-label="刷新备份" title="刷新备份" @click="refreshLibrary"><el-icon><Refresh /></el-icon></el-button><input v-if="canManage" ref="backupInput" class="backup-input" type="file" accept=".zip" aria-label="选择 ABB 备份 ZIP" @change="importBackup"/><el-button v-if="canManage" type="primary" :loading="reading" @click="backupInput?.click()">导入备份</el-button><el-button :disabled="busy || !analysis" :loading="exporting" @click="download">导出注释</el-button></div>
-   <p v-if="!library.length">{{canManage?'导入 ABB 备份 ZIP 开始分析。':'尚无备份，请联系系统管理员导入。'}}</p>
+   <div class="backup-library-actions"><RouterLink v-if="projectId" class="robot-model-preview" :to="{path:'/agv-vehicles',query:{family:'abb',backup:projectId,program:'1',routine:previewRoutine}}">模型预演</RouterLink><input v-if="canManage" ref="backupInput" class="backup-input" type="file" accept=".zip" aria-label="选择 ABB 备份 ZIP" @change="importBackup"/><el-button v-if="canManage" type="primary" :loading="reading" @click="backupInput?.click()">导入备份</el-button><el-button :disabled="busy || !analysis" :loading="exporting" @click="download">导出注释</el-button></div>
+   <p v-if="!library.length && !libraryError">{{canManage?'导入 ABB 备份 ZIP 开始分析。':'尚无备份，请联系系统管理员导入。'}}</p>
   </section>
   <input v-if="appSurface&&canManage" ref="backupInput" class="backup-input" type="file" accept=".zip" aria-label="选择 ABB 备份 ZIP" @change="importBackup"/>
+  <el-alert v-if="libraryError" :title="libraryError" type="error" :closable="false" show-icon><el-button v-if="!appSurface" text :disabled="busy" @click="refreshLibrary">重试读取备份</el-button></el-alert>
   <el-alert v-if="error" :title="error" type="error" :closable="false" show-icon />
   <p v-if="localNotice" class="local-notice" role="status">{{localNotice}}</p>
   <template v-if="report">
    <nav class="business-mobile-only mobile-reader-switch" aria-label="程序工作区"><button type="button" :aria-pressed="mobilePane==='source'" @click="showMobilePane('source')">读程序<span>{{selectedFile?.name}}</span></button><button type="button" :aria-pressed="mobilePane==='assistant'" @click="showMobilePane('assistant')">逻辑助手<span>{{busy?'正在处理':'总览 · 解读 · 问答'}}</span></button></nav>
    <div class="robot-workspace" :data-mobile-pane="mobilePane" :class="{'assistant-hidden':assistantHidden}">
-    <aside v-if="fileTreeVisible" class="panel file-list"><h3>程序与配置</h3><div v-for="group in fileGroups" :key="group.name"><h4>{{ group.name }}</h4><button v-for="file in group.files" :key="file.id" :class="{selected:file.id===selectedId}" @click="selectSource(file.id)"><span>{{ file.name }}</span><small>{{ file.readable ? file.routines.length+' 个例程' : '不可读' }}</small></button></div></aside>
+    <aside v-if="fileTreeVisible" class="panel file-list" aria-label="RAPID 程序树">
+     <h3>任务与模块</h3>
+     <section v-for="group in fileGroups" :key="group.name" class="file-tree-group">
+      <h4>{{ group.name }}</h4>
+      <details v-for="file in group.files" :key="file.id" :open="file.id===selectedId">
+       <summary :class="{selected:file.id===selectedId}">
+        <button type="button" class="file-tree-module" :title="file.module || file.name" :aria-current="file.id===selectedId?'true':undefined" @click="selectSource(file.id)">
+         <span class="file-tree-name">{{ file.module || file.name }}</span>
+        </button>
+        <small v-if="file.kind==='program' && /(?:^|\/)SYSMOD\//i.test(file.path)">系统模块</small>
+        <small v-else-if="!file.readable">不可读</small>
+       </summary>
+       <div v-if="file.routines?.length" class="routine-entries">
+        <button v-for="routine in file.routines" :key="routine.startLine" type="button" class="file-tree-routine"
+         :class="{selected:focusRange?.fileId===file.id&&focusRange?.startLine===routine.startLine}"
+         :title="`${routine.kind} ${routine.name}`" :aria-label="`${routine.kind} ${routine.name}`" @click="openRoutine(file,routine)">
+         <code class="file-tree-kind" :data-kind="routine.kind">{{ routine.kind }}</code>
+         <span class="file-tree-name">{{ routine.name }}</span>
+        </button>
+       </div>
+      </details>
+     </section>
+    </aside>
     <Teleport to="body" :disabled="!sourceExpanded">
     <section ref="sourcePanel" class="panel source-panel" :class="{'robot-reader-fullscreen':sourceExpanded}" :role="sourceExpanded?'dialog':undefined" :aria-modal="sourceExpanded?'true':undefined" :aria-label="sourceExpanded?'程序源码展开阅读':undefined" :tabindex="sourceExpanded?-1:undefined">
      <div class="reader-controls"><nav class="reader-tabs" aria-label="程序查看方式"><button v-for="t in readerTabs" :key="t.key" :class="{active:readerTab===t.key}" @click="readerTab=t.key">{{t.label}}</button><button v-if="!sourceExpanded" class="assistant-toggle" @click="assistantHidden=!assistantHidden">{{assistantHidden?'展开智能体':'收起智能体'}}</button></nav><el-select v-if="showCompactFilePicker" v-model="selectedId" class="compact-file-picker" size="small" aria-label="选择程序或配置文件" @change="focusRange=null"><el-option v-for="file in orderedFiles" :key="file.id" :label="(file.task || '配置')+' / '+file.name+(file.readable?'':'（不可读）')" :value="file.id" /></el-select><el-button v-if="sourceExpanded" class="reader-focus-action" size="small" @click="setReaderFocus('')">收起 <span class="reader-escape">Esc</span></el-button><el-button v-else-if="!selectedFile?.readable || readerTab==='routines'" class="reader-focus-action" size="small" @click="setReaderFocus('source')">展开阅读</el-button></div>
-     <div v-if="!selectedFile?.readable && readerTab!=='routines'" class="empty-source"><h3>此模块不能作为文本读取</h3><p>{{ selectedFile?.reason }}</p><p>其他模块可继续分析。导出包中保留此模块的原始字节。</p></div>
+     <label v-if="showCompactFilePicker && ['code','original'].includes(readerTab) && selectedFile?.routines.length" class="compact-routines">例程<select :value="focusRange?.startLine||''" @change="selectRoutineLine($event.target.value)"><option value="">跳转到例程</option><option v-for="routine in selectedFile.routines" :key="routine.startLine" :value="routine.startLine">{{routine.kind}} {{routine.name}}</option></select></label>
+     <RobotDataTable v-if="readerTab==='io'" :key="projectId+'-io'" class="program-data-panel" :rows="ioSignals" signals locate @locate="jump"/>
+     <RobotDataTable v-else-if="readerTab==='data'" :key="projectId+'-data'" class="program-data-panel" :rows="dataDeclarations" locate @locate="jump"/>
+     <div v-else-if="!selectedFile?.readable && readerTab!=='routines'" class="empty-source"><h3>此模块不能作为文本读取</h3><p>{{ selectedFile?.reason }}</p><p>其他模块可继续分析。导出包中保留此模块的原始字节。</p></div>
      <RobotSourceReader v-else-if="readerTab==='code'||readerTab==='original'" ref="sourceReader" :file="selectedFile" :notes="readerTab==='code'?(analysis?.annotations||[]):[]" :only-notes="readerTab==='code' && onlyNotes" :highlight="focusRange"><template #quick-actions><el-button v-if="appSurface&&!sourceExpanded" size="small" @click="setReaderFocus('source')">全屏</el-button></template><template #actions><template v-if="readerTab==='code' && coverage.lines>0"><label class="source-annotation-filter" title="仅显示带AI注释的代码行"><input v-model="onlyNotes" type="checkbox"/> 只看注释行</label><el-button class="source-annotation-action" size="small" @click="nextNote">下一条注释</el-button><el-button v-if="canManage && coverage.routines<coverage.totalRoutines" class="source-annotation-action" size="small" title="补充尚无注释的例程" @click="generateBatches(missingRoutineBatches(selectedFile,analysis?.annotations))">补充注释</el-button></template><el-button v-if="!sourceExpanded&&!appSurface" size="small" icon="FullScreen" :aria-expanded="false" @click="setReaderFocus('source')">展开</el-button></template></RobotSourceReader>
      <div v-else ref="callTreeViewport" class="source-scroll call-tree-scroll"><RobotCallTree :files="report.files" :selected-file-id="selectedId" :annotations="analysis?.annotations||[]" :overview="programOverview" :analysis="analysis" :reports="batchReports" :source-hash="report.sha256" @locate="jump" /></div>
     </section>
@@ -43,6 +69,7 @@
 <script setup>
 import AppRobotToolbar from '../app/AppRobotToolbar.vue'
 import {isAppSurface} from '../app/surface.mjs'
+import {useAppPullRefresh} from '../app/pull-refresh.mjs'
 const appSurface=isAppSurface()
 import {computed,nextTick,onMounted,onBeforeUnmount,ref} from 'vue'
 import {useRoute} from 'vue-router'
@@ -53,7 +80,9 @@ import AiModelInfo from '../components/AiModelInfo.vue'
 import RobotSourceReader from '../components/RobotSourceReader.vue'
 import RobotAnalysisView from '../components/RobotAnalysisView.vue'
 import RobotCallTree from '../components/RobotCallTree.vue'
-import {annotationBatches,annotationCoverage,explanationReview,missingRoutineBatches} from '../utils/robot-program.mjs'
+import RobotDataTable from '../components/RobotDataTable.vue'
+import {backupSignals,rapidDeclarations} from '../utils/abb-program-inspection.mjs'
+import {annotationBatches,annotationCoverage,missingRoutineBatches} from '../utils/robot-program.mjs'
 import {robotSession} from '../utils/robot-session.mjs'
 import {getRobotAgentStatus,checkRobotAgentConnection,renameRobotBackup,listRobotBackups,getRobotBackup,saveRobotBackup,askRobotBackup,downloadRobotBackup} from '../api'
 const report=ref(null),analysis=ref(null),pendingFile=ref(null),selectedId=ref(''),readerTab=ref('code'),focusRange=ref(null),question=ref(''),history=ref([]),confirmedChanges=ref(false)
@@ -61,9 +90,9 @@ const submittedQuestion=ref(''),newConversation=ref(false)
 const assistantTab=ref('overview'),programOverview=ref(null),batchReports=ref({}),dialogueAnalysis=ref(null),overviewRunning=ref(false)
 function startNewConversation(){if(busy.value)return;newConversation.value=true;dialogueAnalysis.value=null;confirmedChanges.value=false;submittedQuestion.value='';question.value='';error.value=''}
 const agentStatus=ref({enabled:false,canInteract:false,transport:'deepseek'}),reading=ref(false),analyzing=ref(false),exporting=ref(false),error=ref(''),annotationNotice=ref('')
-const library=ref([]),projectId=ref(''),revision=ref(0)
+const library=ref([]),libraryError=ref(''),projectId=ref(''),revision=ref(0)
 const checkingConnection=ref(false),connectionResult=ref(null),autoAnalyze=ref(true)
-const localNotice=ref(''),batchState=ref({}),batchRunning=ref(false),stopBatch=ref(false),batchLabel=ref(''),assistantHidden=ref(false),onlyNotes=ref(false)
+const localNotice=ref(''),batchState=ref({}),batchRunning=ref(false),stopBatch=ref(false),batchLabel=ref(''),assistantHidden=ref(!appSurface),onlyNotes=ref(false)
 const backupInput=ref(null)
 const sourceReader=ref(null),sourcePanel=ref(null),assistantPanel=ref(null),assistantBody=ref(null),callTreeViewport=ref(null)
 const readerFocus=ref(''),sourceExpanded=computed(()=>readerFocus.value==='source'),assistantExpanded=computed(()=>readerFocus.value==='assistant')
@@ -108,7 +137,9 @@ const canInteract=computed(()=>agentStatus.value.canInteract===true)
 const canManage=computed(()=>agentStatus.value.canManage===true)
 const busy=computed(()=>reading.value||analyzing.value||exporting.value||batchRunning.value||checkingConnection.value)
 const turns=computed(()=>history.value.filter(h=>h.role==='user').map((h,i)=>({question:h.content,answer:history.value.filter(h=>h.role==='assistant')[i]?.content||''})))
-const readerTabs=[{key:'code',label:'源码与注释'},{key:'original',label:'原始程序'},{key:'routines',label:'程序调用'}]
+const readerTabs=[{key:'code',label:'RAPID'},{key:'original',label:'原始程序'},{key:'routines',label:'调用关系'},{key:'io',label:'I/O 信号'},{key:'data',label:'程序数据'}]
+const ioSignals=computed(()=>backupSignals(report.value))
+const dataDeclarations=computed(()=>rapidDeclarations(report.value?.files))
 const fileById=id=>report.value?.files.find(f=>f.id===id)
 const selectedFile=computed(()=>fileById(selectedId.value))
 const previewRoutine=computed(()=>{const file=selectedFile.value,line=focusRange.value?.startLine;const routine=file?.routines?.find(r=>line>=r.startLine&&line<=r.endLine);return routine?file.id+':'+routine.name:undefined})
@@ -137,7 +168,11 @@ async function renameBackup(item){
  reading.value=true;error.value=''
  try{const saved=(await renameRobotBackup(item.id,{name:value.trim(),revision:item.id===projectId.value?revision.value:item.revision})).data;if(item.id===projectId.value)acceptProject(saved,{keepSource:true});await refreshLibrary()}catch(e){error.value=e.response?.data?.msg||e.message}finally{reading.value=false}
 }
-async function refreshLibrary(){try{library.value=(await listRobotBackups()).data}catch(e){error.value=e.response?.data?.msg||e.message}}
+async function refreshLibrary(){
+ libraryError.value=''
+ try{library.value=(await listRobotBackups()).data}catch(e){libraryError.value=e.response?.data?.msg||e.message}
+}
+useAppPullRefresh(refreshLibrary,{blocked:()=>busy.value||Boolean(readerFocus.value)})
 async function readBackup(){
  if(!canManage.value||busy.value||!pendingFile.value)return
  if(!/\.zip$/i.test(pendingFile.value.name)||pendingFile.value.size>20*1024*1024){error.value='请选择20MB以内的ABB备份ZIP';return}
@@ -147,6 +182,8 @@ async function readBackup(){
  if(saved&&autoAnalyze.value&&!saved.analysis){if(agentStatus.value.enabled)await generateBatches();else localNotice.value='备份已保存并完成源码读取；中文注释尚未生成。'+(agentStatus.value.message||'请重新检查模型连接。')}
 }
 function selectSource(id){selectedId.value=id;focusRange.value=null;readerTab.value='code';noteCursor=0}
+function openRoutine(file,routine){return jump({fileId:file.id,startLine:routine.startLine,endLine:routine.startLine})}
+function selectRoutineLine(line){const file=selectedFile.value,routine=file?.routines.find(item=>item.startLine===Number(line));if(routine)openRoutine(file,routine)}
 async function jump(reference){mobilePane.value='source';selectedId.value=reference.fileId;readerTab.value='code';focusRange.value=reference;onlyNotes.value=false;if(assistantExpanded.value)await setReaderFocus('source');await nextTick();await sourceReader.value?.reveal(reference)}
 async function ask(nextMode='auto'){if(!allowAI()||busy.value||!report.value||!await ensureConnection())return;if(agentStatus.value.quota?.remaining===0&&!agentStatus.value.quota.unlimited){error.value='今日机器人分析已达3次上限，请北京时间零点后再试';return}const prompt=question.value.trim();if(!prompt){error.value='请输入具体问题；完整注释请使用“分批生成中文注释”。';return}submittedQuestion.value=prompt;analyzing.value=true;error.value='';try{acceptProject((await askRobotBackup(projectId.value,{question:prompt,mode:nextMode,revision:revision.value,newConversation:newConversation.value})).data,{keepSource:true});question.value='';submittedQuestion.value='';newConversation.value=false}catch(e){error.value=e.response?.data?.msg||e.message}finally{analyzing.value=false;await refreshAgentStatus()}}
 async function generateBatches(custom=null){
@@ -200,10 +237,45 @@ onMounted(async()=>{reading.value=true;try{agentStatus.value=(await getRobotAgen
 .connection-status{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}.connection-status p,.connection-status li,.connection-status small{font-size:12px;color:#64748b;line-height:1.8}.connection-status ul{padding-left:20px}.connection-status code{display:inline-block;margin-left:8px;overflow-wrap:anywhere}
 .local-notice{font-size:12px;color:#52697a}
 .robot-workspace{display:grid;gap:16px}
-.file-list{overflow-y:auto;overscroll-behavior:contain}.file-list h3{font-size:14px}.file-list h4{font-size:11px;color:#788a9b}
-.file-list button{display:flex;flex-direction:column;align-items:flex-start;gap:4px;width:100%;margin:4px 0;padding:10px;border:1px solid transparent;border-radius:8px;background:#fff;color:#43576b;text-align:left;cursor:pointer}
-.file-list button.selected{background:#eef2fa;border-color:#cdd7ee;color:#35559c}
-.file-list button>span{display:block;max-width:100%;white-space:normal;overflow-wrap:anywhere;line-height:1.5;font-size:13px}.file-list small{font-size:11px;color:#7e8c9c}
+#app .robot-program .file-list{
+  --file-tree-mono:ui-monospace,Consolas,"Liberation Mono",monospace;
+  padding:12px 10px;overflow:auto;overscroll-behavior:contain
+}
+.file-list h3{margin:0 5px 8px;color:var(--ink,#183047);font-size:13px;line-height:1.4}
+.file-tree-group+.file-tree-group{margin-top:8px;padding-top:6px;border-top:1px solid var(--line,#dee5ed)}
+.file-tree-group h4{margin:0 5px 3px;color:var(--muted,#607487);font-size:11px;font-weight:650;line-height:1.4}
+.file-list summary{
+  display:flex;align-items:center;gap:5px;min-height:28px;padding:0 5px;border-radius:5px;list-style:none;
+  color:var(--muted,#607487);cursor:pointer
+}
+.file-list summary::-webkit-details-marker{display:none}
+.file-list summary::before{
+  content:'';box-sizing:border-box;flex:0 0 6px;height:6px;margin-inline:3px;
+  border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(-45deg)
+}
+.file-list details[open]>summary::before{transform:rotate(45deg)}
+.file-list summary small{flex:none;color:var(--muted,#607487);font-size:10px;line-height:1.4;white-space:nowrap}
+.file-list button{
+  display:flex;align-items:center;min-width:0;margin:0;padding:0;border:0;border-radius:5px;background:transparent;
+  color:var(--ink,#183047);font:12px/1.35 var(--file-tree-mono);text-align:left;cursor:pointer
+}
+.file-list .file-tree-module{flex:1 1 0;min-height:28px}
+.file-tree-module .file-tree-name{font-weight:600}
+.file-tree-name{display:block;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.routine-entries{margin:1px 0 2px 11px;padding-inline-start:6px;border-inline-start:1px solid var(--line,#dee5ed)}
+.file-list .file-tree-routine{gap:6px;width:100%;min-height:26px;padding:0 5px}
+.file-tree-kind{
+  display:grid;flex:0 0 32px;min-height:16px;place-items:center;border-radius:3px;
+  background:var(--brand-soft,#edf8f7);color:var(--brand-dark,#08636b);font:650 9px/1 var(--file-tree-mono)
+}
+.file-tree-kind[data-kind="FUNC"]{background:#eef0f7;color:#4b547e}
+.file-tree-kind[data-kind="TRAP"]{background:#f7f0e5;color:#754d28}
+.file-list :is(summary,.file-tree-routine):hover{background:var(--canvas,#f2f5f8)}
+.file-list :is(summary,.file-tree-routine).selected{background:var(--brand-soft,#edf8f7);color:var(--brand-dark,#08636b)}
+.file-list summary.selected .file-tree-module{color:inherit}
+.file-list :is(summary,button):focus-visible{outline:2px solid var(--brand-dark,#08636b);outline-offset:-2px}
+.program-data-panel{padding:12px;min-height:0}.compact-routines{display:flex;gap:8px;align-items:center;padding:0 12px 8px;color:#405c6d;font-size:13px}
+.compact-routines select{max-width:100%;min-width:0;padding:5px;border:1px solid #cbdde5;border-radius:5px;font:inherit;color:inherit;background:#fff}
 .robot-program .source-panel{padding:16px}
 .reader-tabs{display:flex;flex-wrap:wrap;gap:4px;min-width:0;margin:0}
 .reader-tabs button{border:0;border-bottom:2px solid transparent;background:#fff;color:#728296;padding:10px 7px;font:inherit;font-size:12px;cursor:pointer}.reader-tabs button.active{color:#3f5da1;border-bottom-color:#3f5da1}.reader-tabs .assistant-toggle{margin-left:auto;color:#49677e}

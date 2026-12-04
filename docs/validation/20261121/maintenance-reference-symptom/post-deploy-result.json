@@ -1,0 +1,7 @@
+{
+  "original": "/opt/spare-parts/staging/maintenance-reference-symptom-20261121",
+  "recycle": "/opt/spare-parts/recycle-bin/maintenance-reference-symptom-20261121-staging-1795252471320",
+  "at": "2026-11-21T09:14:31.321Z",
+  "indexSha256": "a9b6da68b86d7070d9ede0d3f96fdea8958a5dffbf42e3c736da124130e6e564",
+  "restore": "Move this directory back to the original path if needed for deployment verification. Production backups are under /opt/spare-parts/rollback/maintenance-reference-symptom-20261121"
+}

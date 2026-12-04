@@ -11,10 +11,6 @@ function fixture(rows, options = {}) {
     release() { state.releases++; },
     async query(sql, args) {
       if (sql.includes('FROM inventory i INNER JOIN parts p')) return [rows.filter(row => args.includes(row.id))];
-      if (sql.includes('FROM inventory_order_items item')) return [(options.pending || []).includes(args[0]) ? [{ id: 8, inventoryNo: 'PD008' }] : []];
-      if (sql.includes('FROM inventory_orders io')) return [[]];
-      if (sql.includes('FROM equipment_parts ep')) return [(options.linked || []).includes(args[0]) ? [{ id: 9 }] : []];
-      if (sql.includes('FROM equipment_parts WHERE')) return [(options.globalLinked || []).includes(args[0]) ? [{ id: 19 }] : []];
       if (sql.includes('SELECT COUNT(*)')) return [[{ total: options.remaining || 0 }]];
       if (sql.startsWith('UPDATE')) { state.writes.push({ sql, args }); return [{ affectedRows: args.length }]; }
       throw new Error(`Unexpected query: ${sql}`);
@@ -29,14 +25,13 @@ test('batch deletion validates, deduplicates and sorts IDs with a bounded size',
   assert.deepEqual(normalizeDeleteIds(['3', 1, 3]), [1, 3]);
   for (const input of [[], null, [true], ['1x'], [0], Array(201).fill(1)]) assert.throws(() => normalizeDeleteIds(input), error => error.status === 400);
 });
-test('deletion preview reports stock, pending counts, relations and missing rows without writes', async () => {
-  const { pool, state } = fixture([part(1), part(2, 5), part(3), part(4)], { pending: [3], linked: [14] });
+test('deletion preview reports stock and missing rows without writes', async () => {
+  const { pool, state } = fixture([part(1), part(2, 5), part(3), part(4)]);
   const result = await deleteParts(pool, admin, [1, 2, 3, 4, 5], { dryRun: true });
-  assert.deepEqual(result.eligibleIds, ['1']);
-  assert.equal(result.blockedCount, 4);
+  assert.deepEqual(result.eligibleIds, ['1', '3', '4']);
+  assert.equal(result.blockedCount, 2);
   assert.match(result.results[1].reason, /库存为5/);
-  assert.match(result.results[2].reason, /PD008/);
-  assert.match(result.results[3].reason, /关联设备型号/);
+  assert.equal(result.results[2].canDelete, true);
   assert.match(result.results[4].reason, /不存在/);
   assert.equal(state.writes.length, 0); assert.equal(state.commits, 0); assert.equal(state.releases, 1);
 });
@@ -76,11 +71,3 @@ test('already deleted records cannot be committed again', async () => {
   assert.equal(state.writes.length, 0);
 });
 
-test('last inventory cannot orphan an equipment relation in another workshop', async () => {
-  const { pool, state } = fixture([part(1)], { globalLinked: [11] });
-  const preview = await deleteParts(pool, admin, [1], { dryRun: true });
-  assert.equal(preview.eligibleCount, 0);
-  assert.match(preview.results[0].reason, /其他车间/);
-  await assert.rejects(deleteParts(pool, admin, [1]), error => error.status === 409);
-  assert.equal(state.writes.length, 0);
-});

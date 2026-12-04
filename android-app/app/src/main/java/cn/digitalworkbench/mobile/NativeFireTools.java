@@ -18,9 +18,12 @@ import java.util.ArrayList;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 
-/** File selection and fire inspection photo capture. Never receives login tokens. */
+/** File selection and system camera dispatch for field work. Never receives login tokens. */
 final class NativeFireTools {
     static final int PICK_FILE = 10, TAKE_PHOTO = 11, PHOTO_PERMISSION = 12;
+    private static final String FIRE_PATH = "/fire-inspection";
+    private static final String MAINTENANCE_PATH = "/maintenance-records";
+    private static final String PROFESSIONAL_PATH = "/professional-inspection";
     private final Activity activity;
     private final WebView web;
     private final String origin;
@@ -44,10 +47,30 @@ final class NativeFireTools {
     private boolean sameOrigin(Uri uri) {
         return uri != null && origin.equals(uri.getScheme() + "://" + uri.getEncodedAuthority()) && uri.getUserInfo() == null;
     }
-    private boolean firePage() {
-        String url = web.getUrl();
-        return !closed && url != null && sameOrigin(Uri.parse(url)) && "/fire-inspection".equals(Uri.parse(url).getPath())
-                && fireAccess.getAsBoolean() && !scope.get().isEmpty();
+    private boolean canCapture(String path) {
+        return fieldCameraPage(path) || (FIRE_PATH.equals(path) && fireAccess.getAsBoolean());
+    }
+    private static boolean fieldCameraPage(String path) {
+        return MAINTENANCE_PATH.equals(path) || PROFESSIONAL_PATH.equals(path);
+    }
+    static boolean fieldCameraRequest(String path, String[] types, int mode, boolean captureEnabled) {
+        if (!fieldCameraPage(path) || !acceptsImages(types)) return false;
+        // Both field forms use a single JPEG input for capture and a multi-format input for the album.
+        return captureEnabled || (mode == WebChromeClient.FileChooserParams.MODE_OPEN
+                && types.length == 1 && "image/jpeg".equalsIgnoreCase(types[0]));
+    }
+    private static boolean acceptsImages(String[] types) {
+        if (types == null) return false;
+        for (String type : types) if (type != null && type.startsWith("image/")) return true;
+        return false;
+    }
+    private static boolean acceptsWorkbookOnly(String[] types) {
+        if (types == null || types.length == 0) return false;
+        for (String type : types) {
+            if (!".xlsx".equalsIgnoreCase(type)
+                    && !"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet".equalsIgnoreCase(type)) return false;
+        }
+        return true;
     }
     private boolean unchanged(String page, String account) {
         return !closed && page != null && page.equals(web.getUrl()) && account != null && account.equals(scope.get());
@@ -58,11 +81,17 @@ final class NativeFireTools {
         if (fileCallback != null) { callback.onReceiveValue(null); toast("正在拍照或选择文件，请先完成或取消。"); return true; }
         String url = web.getUrl();
         if (closed || url == null || !sameOrigin(Uri.parse(url)) || scope.get().isEmpty()) { callback.onReceiveValue(null); return true; }
-        fileCallback = callback; filePage = url; fileScope = scope.get();
-        boolean image = false;
+        String path = Uri.parse(url).getPath();
         String[] types = params.getAcceptTypes();
-        if (types != null) for (String mime : types) if (mime != null && mime.startsWith("image/")) image = true;
-        if (image && firePage()) {
+        boolean fire = FIRE_PATH.equals(path);
+        boolean image = acceptsImages(types);
+        boolean camera = fire && image || fieldCameraRequest(path, types, params.getMode(), params.isCaptureEnabled());
+        if ((camera && !canCapture(path)) || (fire && !camera && !acceptsWorkbookOnly(types))) {
+            callback.onReceiveValue(null);
+            return true;
+        }
+        fileCallback = callback; filePage = url; fileScope = scope.get();
+        if (camera) {
             if (activity.checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
                 awaitingPermission = true;
                 activity.requestPermissions(new String[]{Manifest.permission.CAMERA}, PHOTO_PERMISSION);
@@ -77,7 +106,10 @@ final class NativeFireTools {
         return true;
     }
     private void capture() {
-        if (fileCallback == null || !unchanged(filePage, fileScope) || !firePage()) { finishFile(null, false); return; }
+        if (fileCallback == null || !unchanged(filePage, fileScope) || !canCapture(Uri.parse(filePage).getPath())) {
+            finishFile(null, false);
+            return;
+        }
         try {
             File dir = new File(activity.getCacheDir(), "fire-photos");
             if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("Capture cache unavailable");
@@ -85,7 +117,7 @@ final class NativeFireTools {
             cameraUri = FileProvider.getUriForFile(activity, activity.getPackageName() + ".photos", cameraFile);
             Intent intent = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
             intent.putExtra(MediaStore.EXTRA_OUTPUT, cameraUri);
-            intent.setClipData(ClipData.newRawUri("消防现场照片", cameraUri));
+            intent.setClipData(ClipData.newRawUri("现场照片", cameraUri));
             intent.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
             activity.startActivityForResult(intent, TAKE_PHOTO);
         } catch (IOException | RuntimeException e) { finishFile(null, false); toast("无法打开相机，请检查相机权限后重新拍照。"); }
@@ -112,6 +144,7 @@ final class NativeFireTools {
         if (fileCallback == null) return true;
         if (result != Activity.RESULT_OK || !unchanged(filePage, fileScope)) { finishFile(null, false); return true; }
         if (request == TAKE_PHOTO) {
+            if (!canCapture(Uri.parse(filePage).getPath())) { finishFile(null, false); return true; }
             if (cameraFile == null || cameraUri == null || cameraFile.length() <= 0 || cameraFile.length() > 20 * 1024 * 1024L) {
                 finishFile(null, false); toast("未取得有效照片，请重新拍照。");
             } else finishFile(new Uri[]{cameraUri}, true);

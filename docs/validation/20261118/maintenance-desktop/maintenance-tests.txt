@@ -1,0 +1,17 @@
+✔ installed phone web apps keep App presentation in landscape without changing ordinary wide desktop windows (1.0766ms)
+✔ native iOS keeps the App shell and business presentation together in landscape (0.2772ms)
+✔ App presentation stays independent of desktop window size and mini-program embedding (0.2928ms)
+✔ App routes keep field workflows separate from web management and configuration (0.4667ms)
+✔ every workshop sees the entry while only assigned qu staff can read data (1.9763ms)
+✔ numeric vehicle validation never binds vehicle number to the selected floor (2.5957ms)
+✔ current week is Monday-Sunday including cross-year dates (8.4825ms)
+✔ confirmed save unlocks without awaiting progress and failed saves retain their request and text (9.8086ms)
+✔ switching account during a pending save does not display the old account success or records (3.8283ms)
+ℹ tests 9
+ℹ suites 0
+ℹ pass 9
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 317.0827

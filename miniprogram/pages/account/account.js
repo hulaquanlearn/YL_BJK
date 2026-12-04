@@ -11,12 +11,12 @@ function accountRoleLabel(user) {
 }
 
 Page({
-  data: { canManageAccounts:false,user: null, userInitial: '用', isAdmin: false, isViewer: false, oldPassword: '', newPassword: '', confirmPassword: '', submitting: false },
+  data: { canManageAccounts:false,user: null, userInitial: '用', isAdmin: false, oldPassword: '', newPassword: '', confirmPassword: '', submitting: false },
 
   onShow() {
     if (!auth.requireLogin()) return;
     const user = auth.getUser();
-    this.setData({ canManageAccounts:auth.canEditAnyWorkshop(),user, roleLabel:accountRoleLabel(user), userInitial: user?.displayName?.slice(0, 1) || '用', isAdmin: user?.role === 'admin', isViewer: auth.isViewer() });
+    this.setData({ canManageAccounts:auth.canEditAnyWorkshop(),user, roleLabel:accountRoleLabel(user), userInitial: user?.displayName?.slice(0, 1) || '用', isAdmin: user?.role === 'admin' });
   },
 
   onInput(e) { this.setData({ [e.currentTarget.dataset.field]: e.detail.value }); },
@@ -44,7 +44,6 @@ Page({
       if (!res.confirm) return;
       api.logout().catch(() => {}).finally(() => {
         auth.clearSession();
-        getApp().globalData.user = null;
         wx.reLaunch({ url: '/pages/login/login' });
       });
     } });

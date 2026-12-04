@@ -28,7 +28,7 @@ router.post('/login', loginLimiter, asyncHandler(async (req, res) => {
 
   const [rows] = await pool.query(
     `SELECT id, username, password_hash, display_name, role, staff_workshop_code, staff_position,
-            enabled, token_version
+            enabled, token_version, inquiry_unlimited
      FROM app_users WHERE username = ? AND CAST(username AS BINARY) = CAST(? AS BINARY) LIMIT 1`,
     [username, username]
   );
@@ -42,12 +42,12 @@ router.post('/login', loginLimiter, asyncHandler(async (req, res) => {
     await connection.beginTransaction();
     const [latest] = await connection.query(
       `SELECT id, username, password_hash, display_name, role, staff_workshop_code, staff_position,
-              enabled, token_version FROM app_users WHERE id = ? FOR UPDATE`, [user.id]);
+              enabled, token_version, inquiry_unlimited FROM app_users WHERE id = ? FOR UPDATE`, [user.id]);
     current = latest[0];
     if (!current || !Number(current.enabled) || current.password_hash !== user.password_hash
       || Number(current.token_version) !== Number(user.token_version)) throw new ApiError(401, '账号状态已变化，请重新登录');
     await connection.query('UPDATE app_users SET last_login_at = NOW() WHERE id = ?', [user.id]);
-    token = await createSession(user.id, connection);
+    token = await createSession(user.id, connection, req);
     await connection.commit();
   } catch (error) { await connection.rollback(); throw error; }
   finally { connection.release(); }

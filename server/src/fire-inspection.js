@@ -25,9 +25,7 @@ async function loadFireAccess(user, pool = require('./db').pool, { lock = false 
   const [rows] = await pool.query(`SELECT id FROM fire_areas ORDER BY id${lock ? ' FOR SHARE' : ''}`);
   return { canRead: true, canManage: false, areaIds: rows.map(r=>Number(r.id)) };
  }
- const [rows] = await pool.query(`SELECT m.area_id FROM fire_members m INNER JOIN fire_areas a ON a.id=m.area_id AND a.active=1 WHERE m.user_id=?${lock ? ' FOR SHARE' : ''}`, [id(user.id)]);
- const areaIds = rows.map(r => Number(r.area_id));
- return { canRead: areaIds.length > 0, canManage: false, areaIds };
+ return { canRead: false, canManage: false, areaIds: [] };
 }
 function assertArea(access, areaId) { if (!access?.canManage && !access?.areaIds?.includes(Number(areaId))) fail(403, '没有该消防区域的权限'); }
 function assertManager(access) { if (!access?.canManage) fail(403, '仅系统管理员或原粮车间管理员可执行该操作'); }

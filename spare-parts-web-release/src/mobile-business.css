@@ -60,15 +60,9 @@ body.workbench-mobile #app .knowledge-page .knowledge-grid .knowledge-card foote
 body.workbench-mobile #app .knowledge-page .knowledge-pagination{justify-content:center}
 body.workbench-mobile .knowledge-detail-dialog .detail-file{flex-wrap:wrap;gap:12px}
 body.workbench-mobile .knowledge-detail-dialog .detail-file>div{min-width:0;overflow-wrap:anywhere}
-body.workbench-mobile .knowledge-detail-dialog .file-actions{display:flex;flex:1 1 100%;gap:8px}
 body.workbench-mobile .knowledge-detail-dialog .detail-manage{display:flex;flex-wrap:wrap;gap:8px}
 body.workbench-mobile .knowledge-detail-dialog .detail-manage .el-button{margin:0;min-height:44px}
-body.workbench-mobile .knowledge-assistant-dialog .assistant-session{display:flex;align-items:center;gap:10px;font-size:12px}
-body.workbench-mobile .knowledge-assistant-dialog .assistant-query{position:sticky;bottom:0;background:#fff;padding-top:12px;z-index:1}
 body.workbench-mobile .knowledge-editor-dialog .knowledge-editor-form,body.workbench-mobile .knowledge-editor-dialog .form-grid,body.workbench-mobile .knowledge-editor-dialog .knowledge-fault-fields{grid-template-columns:minmax(0,1fr)}
-body.workbench-mobile .mobile-shift{font-size:12px;color:#698096;margin:12px 0}
-body.workbench-mobile .mobile-coverage-warning{display:block;color:#966534;font-size:11px;margin-top:10px}
-body.workbench-mobile .mobile-record-open{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:44px;padding:12px 0 0;margin-top:12px;border:0;border-top:1px solid #edf1f5;background:#fff;color:#235b85;font:inherit;font-size:13px;cursor:pointer}
 
 body.workbench-mobile .mobile-account-switcher{flex-direction:column;gap:8px;padding:16px;border:1px solid #e0e7ef;border-radius:18px;background:#fff;font-size:12px;font-weight:650;color:#6b8094}
 body.workbench-mobile #app .personal-center>.personal-tabs>.el-tabs__header{display:none}
@@ -78,9 +72,6 @@ body.workbench-mobile #app .personal-center .personal-panel{padding:18px;border-
 body.workbench-mobile #app .personal-center .identity-grid{gap:16px;margin:22px 0}
 body.workbench-mobile #app .personal-center .personal-panel>.el-form>.el-button{width:100%;min-height:46px}
 body.workbench-mobile #app .personal-center .identity-grid strong{overflow-wrap:anywhere}
-body.workbench-mobile #app .work-storage .storage-toolbar,body.workbench-mobile #app .work-storage .storage-controls{display:flex;flex-wrap:wrap;gap:10px}
-body.workbench-mobile #app .work-storage .storage-controls label{flex:1 1 100%}
-body.workbench-mobile #app .work-storage .storage-controls button{flex:1;min-height:44px}
 body.workbench-mobile #app .work-storage .data-categories{display:flex;flex-wrap:wrap;gap:7px}
 body.workbench-mobile #app .work-storage .data-categories button{padding:9px;min-width:0;border-radius:7px}
 body.workbench-mobile #app .work-storage .data-detail table,body.workbench-mobile #app .work-storage .data-detail tbody,body.workbench-mobile #app .work-storage .data-detail tr,body.workbench-mobile #app .work-storage .data-detail td{display:block;width:100%;box-sizing:border-box}
@@ -91,63 +82,29 @@ body.workbench-mobile #app .work-storage .data-actions{display:flex!important;fl
 body.workbench-mobile #app .work-storage .data-actions .el-button{margin:0;min-height:42px;padding:8px 12px;background:#f6f8fb;border-radius:10px}
 body.workbench-mobile #app .work-storage .data-preserved{font-size:11px;line-height:1.8;overflow-wrap:anywhere}
 
-body.workbench-mobile #app .raw-duties .duty-toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:14px;border:1px solid #e0e7ef;border-radius:16px;background:#fff}
-body.workbench-mobile #app .raw-duties .duty-toolbar>label{flex:1;min-width:180px}
-body.workbench-mobile #app .raw-duties .duty-search{flex-basis:100%;width:100%}
-body.workbench-mobile #app .raw-duties .desktop-fill-button,body.workbench-mobile #app .raw-duties .desktop-batch-button,body.workbench-mobile #app .raw-duties .personnel-summary{display:none}
-body.workbench-mobile #app .raw-duties .duty-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-body.workbench-mobile #app .raw-duties .mobile-personnel-summary{display:block}
-body.workbench-mobile .mobile-duty-list-heading{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:18px 0 10px}
-body.workbench-mobile .mobile-duty-list-heading h3{font-size:15px;margin:0}
-body.workbench-mobile .mobile-duty-selection{align-items:center;justify-content:space-between;gap:8px;margin:10px 0 14px}
-body.workbench-mobile #app .raw-duties .mobile-personnel-summary>article{padding:16px;border-radius:17px;margin-bottom:12px}
-body.workbench-mobile #app .raw-duties .mobile-personnel-summary>article>header{display:flex;gap:10px;align-items:center}
-body.workbench-mobile #app .raw-duties .mobile-personnel-summary>article>header>div{flex:1;min-width:0}
-body.workbench-mobile #app .raw-duties .mobile-personnel-summary>article>header>.el-checkbox{flex:none;margin:0}
-body.workbench-mobile #app .raw-duties .mobile-personnel-summary>article>footer{display:flex;flex-wrap:wrap;gap:8px}
-body.workbench-mobile #app .raw-duties .mobile-personnel-summary>article>footer>small{flex-basis:100%}
-body.workbench-mobile #app .raw-duties .mobile-personnel-summary>article>footer>.el-button{margin:0;min-height:44px;flex:1}
-body.workbench-mobile #app .raw-duties #pane-members>.el-table,body.workbench-mobile #app .raw-duties #pane-templates>.el-table{display:none}
-body.workbench-mobile #app .raw-duties #pane-templates{display:flex;flex-direction:column}
-body.workbench-mobile #app .raw-duties .template-toolbar{order:-1;margin-bottom:14px}
-body.workbench-mobile .mobile-duty-admin-cards,body.workbench-mobile .mobile-duty-template-cards{flex-direction:column;gap:12px}
-body.workbench-mobile .mobile-duty-admin-cards>.panel,body.workbench-mobile .mobile-duty-template-cards>.panel{padding:16px;border-radius:17px}
-body.workbench-mobile .mobile-duty-admin-cards h3,body.workbench-mobile .mobile-duty-template-cards h3{margin:0 0 16px;font-size:16px}
-body.workbench-mobile .mobile-duty-admin-cards label,body.workbench-mobile .mobile-duty-template-cards label{display:block;font-size:12px;color:#6b8094;margin-bottom:14px}
-body.workbench-mobile .mobile-duty-admin-cards label>.el-input,body.workbench-mobile .mobile-duty-admin-cards label>.el-select,body.workbench-mobile .mobile-duty-template-cards label>.el-input,body.workbench-mobile .mobile-duty-template-cards label>.el-select,body.workbench-mobile .mobile-duty-template-cards label>.el-textarea{display:block;width:100%;margin-top:8px}
-body.workbench-mobile .mobile-duty-admin-cards footer{display:flex;align-items:center;justify-content:space-between;gap:10px}
-body.workbench-mobile #app .raw-duties .fill-toolbar{padding:14px;border-radius:16px;gap:12px;flex-wrap:wrap}
-body.workbench-mobile #app .raw-duties .owner-tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;border:0;background:#e9eff5;padding:5px;border-radius:14px;margin:14px 0}
-body.workbench-mobile #app .raw-duties .owner-tabs button{border:0;min-height:44px;border-radius:10px;background:transparent}
-body.workbench-mobile #app .raw-duties .owner-tabs button.active{background:#fff;color:#173f66;box-shadow:0 2px 8px #23394d0c}
-body.workbench-mobile #app .raw-duties .fill-status,body.workbench-mobile #app .raw-duties .fill-category{border-radius:17px;padding:16px}
-body.workbench-mobile #app .raw-duties .fill-category>article{align-items:flex-start;gap:12px}
-body.workbench-mobile #app .raw-duties .fill-category>article>div{min-width:0}
-body.workbench-mobile #app .raw-duties .fill-category h3{font-size:15px;line-height:1.6;overflow-wrap:anywhere}
-body.workbench-mobile #app .raw-duties .owner-submit{position:sticky;bottom:8px;z-index:3;display:flex;flex-wrap:wrap;gap:8px;border:1px solid #dce5ee;border-radius:16px;padding:12px;background:#fff;box-shadow:0 4px 24px #23394d14}
-body.workbench-mobile #app .raw-duties .owner-submit>.el-button{margin:0;min-height:44px}
-body.workbench-mobile .duty-item-dialog .item-dialog-footer{display:flex;gap:8px;flex-wrap:wrap}
-body.workbench-mobile .duty-item-dialog .item-dialog-footer .el-button{flex:1;min-height:46px;margin:0}
-body.workbench-mobile .duty-item-dialog .field-label>.el-select,body.workbench-mobile .duty-item-dialog .field-label>.el-date-editor{width:100%}
-
 /* Administration uses the same commands and confirms, arranged for phone operation. */
 .provider-refresh{display:none}
 body.workbench-mobile #app .account-users{padding:0;border:0;background:transparent;min-width:0}
-body.workbench-mobile #app .account-users .users-toolbar{display:grid;grid-template-columns:minmax(0,1fr) 44px auto;gap:10px;margin-bottom:16px}
-body.workbench-mobile #app .account-users .users-toolbar>.el-input{grid-column:1/-1;width:100%;max-width:none}
-body.workbench-mobile #app .account-users .users-toolbar>.users-count{font-size:12px;min-width:0}
-body.workbench-mobile #app .account-users .users-toolbar>.el-button{margin:0;min-height:44px}
-body.workbench-mobile #app .account-users .user-list{display:grid;gap:12px}
-body.workbench-mobile #app .account-users .user-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;padding:16px;border:1px solid #e1e7ef;border-radius:16px;background:#fff;min-width:0}
-body.workbench-mobile #app .account-users .user-identity{grid-column:1;grid-row:1;min-width:0}
-body.workbench-mobile #app .account-users .user-identity strong{font-size:16px;line-height:1.5}
-body.workbench-mobile #app .account-users .user-identity small{font-size:11px;line-height:1.7}
-body.workbench-mobile #app .account-users .user-status{grid-column:2;grid-row:1;border-radius:8px;padding:5px 8px;background:#f0f3f7;font-size:11px;text-align:center}
+body.workbench-mobile #app .account-users .users-toolbar{display:grid;grid-template-columns:minmax(0,1fr) minmax(93px,29%) auto;align-items:center;gap:8px;margin-bottom:12px}
+body.workbench-mobile #app .account-users .users-toolbar>.el-input,body.workbench-mobile #app .account-users .users-toolbar>.users-workshop-filter{width:100%;min-width:0;max-width:none}
+body.workbench-mobile #app .account-users .users-toolbar :is(.el-input__wrapper,.el-select__wrapper,.users-add){min-height:44px}
+body.workbench-mobile #app .account-users .users-toolbar>.users-add{margin:0;padding-inline:9px;white-space:nowrap}
+body.workbench-mobile #app .account-users .users-count-footer{margin:12px 0 0;font-size:12px}
+body.workbench-mobile #app .account-users .user-list{display:grid;gap:8px}
+body.workbench-mobile #app .account-users .user-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 8px;padding:10px 12px 8px;border:1px solid #e1e7ef;border-radius:12px;background:#fff;min-width:0}
+body.workbench-mobile #app .account-users .user-identity{grid-column:1;grid-row:1;display:flex;align-items:baseline;flex-wrap:wrap;gap:0 7px;min-width:0}
+body.workbench-mobile #app .account-users .user-identity strong{font-size:15px;line-height:1.45}
+body.workbench-mobile #app .account-users .user-identity small{margin:0;font-size:11px;line-height:1.45}
+body.workbench-mobile #app .account-users .user-status{grid-column:2;grid-row:1;justify-self:end;border-radius:6px;padding:3px 7px;background:#f0f3f7;font-size:11px;text-align:center}
 body.workbench-mobile #app .account-users .user-status.enabled{background:#edf7f1;color:#278361}
-body.workbench-mobile #app .account-users .user-role{grid-column:1/-1;grid-row:2;line-height:1.7;overflow-wrap:anywhere;font-size:12px}
-body.workbench-mobile #app .account-users .user-actions{grid-column:1/-1;grid-row:3;justify-content:flex-end;gap:10px;border-top:1px solid #edf1f5;padding-top:8px}
-body.workbench-mobile #app .account-users .user-actions .el-button{min-height:44px;margin:0}
+body.workbench-mobile #app .account-users .user-role{grid-column:1;grid-row:2;line-height:1.5;overflow-wrap:anywhere;font-size:12px}
+body.workbench-mobile #app .account-users .user-actions{grid-column:2;grid-row:2;justify-content:flex-end;gap:4px}
+body.workbench-mobile #app .account-users .user-actions .el-button{min-height:38px;margin:0;padding-inline:8px}
 body.workbench-mobile #app .account-users .user-staff-fields{grid-template-columns:minmax(0,1fr)}
+body.workbench-mobile .user-account-dialog{display:flex;flex-direction:column;margin:calc(14px + env(safe-area-inset-top,0px)) auto 14px;max-height:calc(100vh - 28px);max-height:calc(100dvh - 28px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))}
+body.workbench-mobile .user-account-dialog .el-dialog__body{min-height:0;overflow:auto}
+body.workbench-mobile .user-account-dialog :is(.el-input__wrapper,.el-select__wrapper,.el-dialog__footer .el-button){min-height:44px}
+body.workbench-mobile .user-account-dialog .el-select{width:100%}
 
 body.workbench-mobile #app .ai-logs{gap:12px}
 body.workbench-mobile #app .ai-logs .filters{grid-template-columns:repeat(2,minmax(0,1fr));padding:14px;gap:12px 10px}
@@ -221,24 +178,6 @@ body.workbench-mobile #app .statistics-page .chart-canvas{height:220px}
 
 /* Field reading and filling dialogs share a single scroll surface. */
 body.workbench-mobile .el-dialog{align-self:center;height:fit-content}
-body.workbench-mobile .knowledge-assistant-dialog{height:min(760px,calc(100dvh - 16px));margin:8px auto!important}
-body.workbench-mobile .knowledge-assistant-dialog .el-dialog__body{display:flex;flex-direction:column;min-height:0;flex:1}
-body.workbench-mobile .knowledge-assistant-dialog .knowledge-assistant{padding:0;min-width:0}
-body.workbench-mobile .knowledge-assistant-dialog .assistant-session{flex-wrap:wrap;gap:4px 8px;line-height:1.5;padding-bottom:8px}
-body.workbench-mobile .knowledge-assistant-dialog .assistant-query{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end;padding:10px 0 0;border-top:1px solid #e6ebf2}
-body.workbench-mobile .knowledge-assistant-dialog .assistant-query>.el-button{min-height:44px;margin:0}
-body.workbench-mobile .knowledge-assistant-dialog .assistant-evidence button{max-width:100%;white-space:normal;overflow-wrap:anywhere;text-align:left;min-height:44px}
 body.workbench-mobile .knowledge-detail-dialog .detail-heading h2{font-size:18px;line-height:1.5;overflow-wrap:anywhere}
 body.workbench-mobile .knowledge-detail-dialog .detail-file{padding:12px}
-body.workbench-mobile .knowledge-detail-dialog .file-actions>.el-button{min-width:0;flex:1;min-height:44px;margin:0}
-body.workbench-mobile #app .raw-duties .fill-status,body.workbench-mobile #app .raw-duties .fill-category{padding:12px;border-radius:12px}
-body.workbench-mobile #app .raw-duties .fill-category>article{padding:12px 0;gap:10px}
-body.workbench-mobile #app .raw-duties .owner-submit{position:static;border-radius:12px;box-shadow:none;padding:12px;margin-top:12px}
-body.workbench-mobile #app .raw-duties .owner-submit>.el-button{flex:1;min-width:0;white-space:normal}
-body.workbench-mobile .duty-dialog,body.workbench-mobile .duty-item-dialog{max-height:calc(100dvh - 16px);margin:8px auto!important}
-body.workbench-mobile .duty-item-dialog .el-dialog__body{overscroll-behavior:contain;scroll-padding-block:12px}
-body.workbench-mobile .duty-item-dialog .item-dialog-heading strong{font-size:16px;line-height:1.5;overflow-wrap:anywhere}
-body.workbench-mobile .duty-item-dialog .item-dialog-heading span{font-size:12px;line-height:1.6}
-body.workbench-mobile .duty-item-dialog .item-dialog-footer{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%}
-body.workbench-mobile .duty-item-dialog .item-dialog-footer>.el-button{white-space:normal;min-height:46px;padding:8px;margin:0}
 .item-save-error{padding:10px 12px;background:#fff1f1;border-radius:8px;color:#a83344;font-size:13px;line-height:1.6}

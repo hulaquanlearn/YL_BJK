@@ -1,0 +1,20 @@
+✔ every workshop sees the entry while only assigned qu staff can read data (0.9788ms)
+✔ numeric vehicle validation never binds vehicle number to the selected floor (1.4997ms)
+✔ current week is Monday-Sunday including cross-year dates (2.218ms)
+✔ confirmed save unlocks without awaiting progress and failed saves retain their request and text (3.3363ms)
+✔ switching account during a pending save does not display the old account success or records (1.0091ms)
+✔ work description follows authorized entries instead of advertising unavailable assessment (1.3588ms)
+✔ mobile catalogue retains all current business domains and excludes retired features (0.5478ms)
+✔ raw-grain employee mobile entry points obey existing read restrictions (0.38ms)
+✔ native App keeps field operations and blocks web administration even from old saved links (0.23ms)
+✔ native snapshot exposes only display identity and permitted functionality (0.2461ms)
+✔ native navigation rejects outside origins, retired routes, and unauthorized account tabs (0.2068ms)
+✔ native navigation honors router rejection and unsaved-form cancellation (0.2295ms)
+ℹ tests 12
+ℹ suites 0
+ℹ pass 12
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 94.0858

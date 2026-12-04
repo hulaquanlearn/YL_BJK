@@ -35,3 +35,4 @@ ios-app/build/
 ios-app/DerivedData/
 ios-app/**/xcuserdata/
 ios-app/*.xcarchive/
+/tools/modeling/__pycache__/

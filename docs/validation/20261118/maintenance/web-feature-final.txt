@@ -1,0 +1,30 @@
+✔ 原粮员工仅显示备件查询和库位，工段长与其他车间班长使用同一岗位标识 (0.6673ms)
+✔ visible work entrances do not grant unassigned or other-workshop staff data access (0.2233ms)
+✔ an editor cannot trigger another workshop control and updated scopes are enforced (0.8101ms)
+✔ fire assignments open only the fire function and their work centre, independently of workshop duties (2.4441ms)
+✔ checked status belongs to the selected cycle and never erases the independent abnormal flag (0.1237ms)
+✔ scan links stay in this application and carry no authorization or submit action (0.8793ms)
+✔ import selection excludes ambiguous duplicate rows without discarding unconfigured equipment (0.1606ms)
+✔ import defaults exclude existing-code warnings and already imported rows while retaining new source rows (0.0963ms)
+✔ large ledgers render bounded pages and do not restrict the underlying lookup data (0.2179ms)
+✔ unselected warning rows do not prevent safe rows from importing, while selected sheet header warnings still require review (0.1289ms)
+✔ every workshop sees the entry while only assigned qu staff can read data (1.0252ms)
+✔ numeric vehicle validation never binds vehicle number to the selected floor (1.7087ms)
+✔ current week is Monday-Sunday including cross-year dates (1.9047ms)
+✔ confirmed save unlocks without awaiting progress and failed saves retain their request and text (3.5548ms)
+✔ switching account during a pending save does not display the old account success or records (1.0016ms)
+✔ work description follows authorized entries instead of advertising unavailable assessment (1.3486ms)
+✔ mobile catalogue retains all current business domains and excludes retired features (0.5877ms)
+✔ raw-grain employee mobile entry points obey existing read restrictions (0.414ms)
+✔ native App keeps field operations and blocks web administration even from old saved links (0.2599ms)
+✔ native snapshot exposes only display identity and permitted functionality (0.2816ms)
+✔ native navigation rejects outside origins, retired routes, and unauthorized account tabs (0.2133ms)
+✔ native navigation honors router rejection and unsaved-form cancellation (0.3163ms)
+ℹ tests 22
+ℹ suites 0
+ℹ pass 22
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 125.237

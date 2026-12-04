@@ -1,0 +1,26 @@
+{
+  "fixtureOnly": true,
+  "interactions": [
+    "category",
+    "previous-week-empty",
+    "next-week",
+    "keyword-enter",
+    "excel-five-sheets"
+  ],
+  "layoutResults": [
+    {
+      "controls": 8,
+      "headingCount": 0,
+      "overflow": false,
+      "toolbarHeight": 86,
+      "width": 1280
+    },
+    {
+      "controls": 8,
+      "headingCount": 0,
+      "overflow": false,
+      "toolbarHeight": 86,
+      "width": 760
+    }
+  ]
+}

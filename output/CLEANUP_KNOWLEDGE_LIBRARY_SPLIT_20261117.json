@@ -1,0 +1,67 @@
+{
+  "id": "knowledge-library-split-20261117",
+  "local": {
+    "permanentDelete": false,
+    "rollback": "Server complete prior web/API retained; local source snapshots, logs, manifests and screenshots retained",
+    "items": [
+      {
+        "status": "recycled",
+        "path": "D:\\wx_xiangm\\xiangmu\\.local\\knowledge-library-split-20261117\\web-build",
+        "bytes": 215948603
+      },
+      {
+        "status": "recycled",
+        "path": "D:\\wx_xiangm\\xiangmu\\.local\\knowledge-library-split-20261117\\web-dist-isolated",
+        "bytes": 8594305
+      },
+      {
+        "status": "recycled",
+        "path": "D:\\wx_xiangm\\xiangmu\\.local\\knowledge-library-split-20261117\\production-assets",
+        "bytes": 8593645
+      },
+      {
+        "status": "recycled",
+        "path": "D:\\wx_xiangm\\xiangmu\\.local\\knowledge-library-split-20261117\\payload",
+        "bytes": 3281111
+      },
+      {
+        "status": "recycled",
+        "path": "D:\\wx_xiangm\\xiangmu\\.local\\knowledge-library-split-20261117\\esbuild-temp",
+        "bytes": 2190488
+      },
+      {
+        "status": "recycled",
+        "path": "D:\\wx_xiangm\\xiangmu\\.local\\knowledge-library-split-20261117\\production-assets.tar.gz",
+        "bytes": 3081432
+      },
+      {
+        "status": "recycled",
+        "path": "D:\\wx_xiangm\\xiangmu\\.local\\knowledge-library-split-20261117\\payload.tar.gz",
+        "bytes": 1013643
+      },
+      {
+        "status": "recycled",
+        "path": "D:\\wx_xiangm\\xiangmu\\spare-parts-web-release\\.local\\knowledge-library-split-20261117",
+        "bytes": 0
+      }
+    ],
+    "at": "2026-11-17T02:36:09.5682271Z",
+    "method": "Windows system Recycle Bin"
+  },
+  "server": {
+    "at": "2026-11-17T02:35:54.499Z",
+    "checks": 3449,
+    "stagingRecycled": "/opt/spare-parts/recycle-bin/knowledge-library-split-20261117-staging-final",
+    "rollbackPreserved": true,
+    "privateFilesPreserved": true
+  },
+  "serverPreflight": {
+    "liveUntouched": true,
+    "recycled": "/opt/spare-parts/recycle-bin/knowledge-library-split-20261117-preflight-1",
+    "moved": [
+      "verified-web",
+      "verified-server",
+      "remote-tests-failed.log"
+    ]
+  }
+}

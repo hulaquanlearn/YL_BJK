@@ -52,18 +52,19 @@ function buildAreaStats(rows = []) {
     mergeUnits(layer.units, row.unit, quantity);
   });
 
+  const { compareBusinessNames } = require('./business-order');
   return [...areaMap.values()].map(area => {
     const shelves = [...area.shelves.values()].map(shelf => {
       const layers = [...shelf.layers.values()].map(layer => {
         const unitTotals = mapUnitTotals(layer.units);
         return { layer: layer.layer, count: layer.count, unitTotals, unitSummary: unitSummary(unitTotals) };
-      }).sort((a, b) => String(a.layer).localeCompare(String(b.layer), 'zh-CN', { numeric: true }));
+      }).sort((a, b) => compareBusinessNames(a.layer,b.layer));
       const unitTotals = mapUnitTotals(shelf.units);
       return { shelfNo: shelf.shelfNo, count: shelf.count, unitTotals, unitSummary: unitSummary(unitTotals), layers };
-    }).sort((a, b) => String(a.shelfNo).localeCompare(String(b.shelfNo), 'zh-CN', { numeric: true }));
+    }).sort((a, b) => compareBusinessNames(a.shelfNo,b.shelfNo));
     const unitTotals = mapUnitTotals(area.units);
     return { area: area.area, count: area.count, unitTotals, unitSummary: unitSummary(unitTotals), shelves };
-  }).sort((a, b) => b.count - a.count || a.area.localeCompare(b.area, 'zh-CN'));
+  }).sort((a, b) => b.count - a.count || compareBusinessNames(a.area,b.area));
 }
 
 module.exports = { normalizeUnit, formatUnitTotals, unitSummary, buildAreaStats };

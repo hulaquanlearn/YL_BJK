@@ -1,0 +1,280 @@
+vite v6.4.3 building for production...
+
+(!) outDir D:\wx_xiangm\xiangmu\.local\maintenance-records-20261118\build-verified is not inside project root and will not be emptied.
+Use --emptyOutDir to override.
+
+transforming...
+node_modules/@vueuse/core/dist/index.js (3362:0): A comment
+
+"/* #__PURE__ */"
+
+in "node_modules/@vueuse/core/dist/index.js" contains an annotation that Rollup cannot interpret due to the position of the comment. The comment will be removed to avoid issues.
+node_modules/@vueuse/core/dist/index.js (5780:22): A comment
+
+"/* #__PURE__ */"
+
+in "node_modules/@vueuse/core/dist/index.js" contains an annotation that Rollup cannot interpret due to the position of the comment. The comment will be removed to avoid issues.
+✓ 2858 modules transformed.
+rendering chunks...
+computing gzip size...
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/CNS2-V.bcmap                                0.09 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/Roman.bcmap                                 0.10 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/Katakana.bcmap                              0.10 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/ETenms-B5-H.bcmap                           0.10 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/UniJIS-UCS2-HW-H.bcmap                      0.12 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/Hiragana.bcmap                              0.12 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/Hankaku.bcmap                               0.13 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/B5-V.bcmap                                  0.14 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/CNS1-V.bcmap                                0.14 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/B5pc-V.bcmap                                0.14 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/HKdla-B5-V.bcmap                            0.15 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/HKdlb-B5-V.bcmap                            0.15 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/HKgccs-B5-V.bcmap                           0.15 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/HKm314-B5-V.bcmap                           0.15 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/HKm471-B5-V.bcmap                           0.15 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/UniCNS-UCS2-V.bcmap                         0.16 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/UniCNS-UTF16-V.bcmap                        0.16 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/UniCNS-UTF8-V.bcmap                         0.16 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/ETen-B5-V.bcmap                             0.16 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/ETHK-B5-V.bcmap                             0.16 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/HKscs-B5-V.bcmap                            0.16 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/KSC-V.bcmap                                 0.16 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/UniCNS-UTF32-V.bcmap                        0.16 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/KSC-EUC-V.bcmap                             0.16 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/UniKS-UTF16-V.bcmap                         0.16 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/KSC-Johab-V.bcmap                           0.17 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/KSCms-UHC-V.bcmap                           0.17 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/KSCpc-EUC-V.bcmap                           0.17 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/V.bcmap                                     0.17 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/UniKS-UTF32-V.bcmap                         0.17 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/78-V.bcmap                                  0.17 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/KSCms-UHC-HW-V.bcmap                        0.17 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/UniKS-UTF8-V.bcmap                          0.17 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/EUC-V.bcmap                                 0.17 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/RKSJ-V.bcmap                                0.17 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/ETenms-B5-V.bcmap                           0.17 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/78-EUC-V.bcmap                              0.17 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/78-RKSJ-V.bcmap                             0.17 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/GB-V.bcmap                                  0.18 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/GBT-V.bcmap                                 0.18 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/UniGB-UTF16-V.bcmap                         0.18 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/UniKS-UCS2-V.bcmap                          0.18 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/GB-EUC-V.bcmap                              0.18 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/WP-Symbol.bcmap                             0.18 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/GBK-EUC-V.bcmap                             0.18 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/GBT-EUC-V.bcmap                             0.18 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/GBKp-EUC-V.bcmap                            0.18 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/GBpc-EUC-V.bcmap                            0.18 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/UniGB-UTF8-V.bcmap                          0.18 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/GBTpc-EUC-V.bcmap                           0.18 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/UniGB-UTF32-V.bcmap                         0.18 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/UniGB-UCS2-V.bcmap                          0.19 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/Ext-V.bcmap                                 0.22 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/Adobe-GB1-0.bcmap                           0.22 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/Ext-RKSJ-V.bcmap                            0.22 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/GBK2K-V.bcmap                               0.22 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/Adobe-Japan1-0.bcmap                        0.23 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/Adobe-Japan1-1.bcmap                        0.23 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/Adobe-Japan1-2.bcmap                        0.23 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/Adobe-Korea1-0.bcmap                        0.24 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/Adobe-Japan1-3.bcmap                        0.24 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/Adobe-GB1-1.bcmap                           0.25 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/NWP-V.bcmap                                 0.25 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/90pv-RKSJ-V.bcmap                           0.26 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/Add-V.bcmap                                 0.28 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/Add-RKSJ-V.bcmap                            0.29 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/78ms-RKSJ-V.bcmap                           0.29 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/90ms-RKSJ-V.bcmap                           0.29 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/90msp-RKSJ-V.bcmap                          0.29 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/Adobe-CNS1-0.bcmap                          0.32 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/Adobe-Japan1-4.bcmap                        0.34 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/Adobe-CNS1-1.bcmap                          0.37 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/Adobe-CNS1-2.bcmap                          0.38 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/Adobe-Korea1-1.bcmap                        0.39 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/Adobe-Korea1-2.bcmap                        0.39 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/Adobe-CNS1-3.bcmap                          0.40 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/Adobe-CNS1-4.bcmap                          0.41 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/Adobe-CNS1-5.bcmap                          0.41 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/Adobe-CNS1-6.bcmap                          0.41 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/Adobe-Japan1-5.bcmap                        0.43 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/Adobe-GB1-2.bcmap                           0.47 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/Adobe-GB1-3.bcmap                           0.47 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/Adobe-Japan1-6.bcmap                        0.49 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/CNS2-H.bcmap                                0.50 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/GB-H.bcmap                                  0.53 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/RKSJ-H.bcmap                                0.53 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/GB-EUC-H.bcmap                              0.55 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/H.bcmap                                     0.55 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/GBpc-EUC-H.bcmap                            0.56 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/EUC-H.bcmap                                 0.58 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/Adobe-GB1-4.bcmap                           0.60 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/Adobe-GB1-5.bcmap                           0.63 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/UniJIS-UTF16-V.bcmap                        0.64 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/UniJIS2004-UTF16-V.bcmap                    0.65 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/UniJIS-UCS2-V.bcmap                         0.66 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/UniJIS-UTF32-V.bcmap                        0.68 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/UniJIS-UTF8-V.bcmap                         0.68 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/UniJIS-UCS2-HW-V.bcmap                      0.68 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/UniJIS2004-UTF32-V.bcmap                    0.68 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/UniJIS2004-UTF8-V.bcmap                     0.68 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/UniJISX0213-UTF32-V.bcmap                   0.68 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/UniJISX02132004-UTF32-V.bcmap               0.69 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/UniJISPro-UCS2-V.bcmap                      0.69 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/UniJISPro-UCS2-HW-V.bcmap                   0.71 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/CNS1-H.bcmap                                0.71 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/90msp-RKSJ-H.bcmap                          0.72 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/90ms-RKSJ-H.bcmap                           0.72 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/UniJISPro-UTF8-V.bcmap                      0.73 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/83pv-RKSJ-H.bcmap                           0.91 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/90pv-RKSJ-H.bcmap                           0.98 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/B5-H.bcmap                                  1.09 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/B5pc-H.bcmap                                1.10 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/ETen-B5-H.bcmap                             1.13 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/standard_fonts/LICENSE_FOXIT                      1.55 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/HKm314-B5-H.bcmap                           1.77 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/CNS-EUC-H.bcmap                             1.78 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/KSC-H.bcmap                                 1.83 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/KSC-EUC-H.bcmap                             1.85 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/CNS-EUC-V.bcmap                             1.92 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/KSCpc-EUC-H.bcmap                           2.02 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/HKm471-B5-H.bcmap                           2.17 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/HKgccs-B5-H.bcmap                           2.29 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/78-H.bcmap                                  2.38 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/78-RKSJ-H.bcmap                             2.40 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/78-EUC-H.bcmap                              2.40 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/Add-RKSJ-H.bcmap                            2.41 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/HKdlb-B5-H.bcmap                            2.41 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/Add-H.bcmap                                 2.42 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/Ext-H.bcmap                                 2.54 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/Ext-RKSJ-H.bcmap                            2.54 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/78ms-RKSJ-H.bcmap                           2.65 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/HKdla-B5-H.bcmap                            2.65 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/NWP-H.bcmap                                 2.77 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/KSCms-UHC-H.bcmap                           2.79 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/KSCms-UHC-HW-H.bcmap                        2.79 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/ETHK-B5-H.bcmap                             4.43 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/HKscs-B5-H.bcmap                            4.44 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/GBT-H.bcmap                                 7.27 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/GBT-EUC-H.bcmap                             7.29 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/GBTpc-EUC-H.bcmap                           7.30 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/GBKp-EUC-H.bcmap                           14.69 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/GBK-EUC-H.bcmap                            14.69 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/standard_fonts/FoxitSymbol.pfb                   16.73 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/KSC-Johab-H.bcmap                          16.79 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/standard_fonts/FoxitFixed.pfb                    17.60 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/standard_fonts/FoxitFixedBold.pfb                18.06 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/standard_fonts/FoxitFixedItalic.pfb              18.75 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/standard_fonts/FoxitFixedBoldItalic.pfb          19.15 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/standard_fonts/FoxitSerifBold.pfb                19.40 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/standard_fonts/FoxitSerif.pfb                    19.47 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/GBK2K-H.bcmap                              19.66 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/standard_fonts/FoxitSerifBoldItalic.pfb          20.73 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/standard_fonts/FoxitSerifItalic.pfb              21.23 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/standard_fonts/LICENSE_LIBERATION                22.15 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/Adobe-Korea1-UCS2.bcmap                    23.29 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/UniJIS-UCS2-H.bcmap                        25.44 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/UniKS-UCS2-H.bcmap                         25.78 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/UniKS-UTF16-H.bcmap                        26.33 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/UniKS-UTF32-H.bcmap                        26.45 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/UniKS-UTF8-H.bcmap                         27.79 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/standard_fonts/FoxitDingbats.pfb                 29.51 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/Adobe-GB1-UCS2.bcmap                       33.97 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/UniJIS-UTF16-H.bcmap                       39.44 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/UniJIS2004-UTF16-H.bcmap                   39.53 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/UniJISX0213-UTF32-H.bcmap                  40.52 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/UniJIS-UTF32-H.bcmap                       40.54 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/UniJISX02132004-UTF32-H.bcmap              40.61 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/UniJIS2004-UTF32-H.bcmap                   40.63 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/Adobe-Japan1-UCS2.bcmap                    40.95 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/Adobe-CNS1-UCS2.bcmap                      41.19 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/UniJIS-UTF8-H.bcmap                        41.70 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/UniJIS2004-UTF8-H.bcmap                    41.78 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/UniGB-UCS2-H.bcmap                         43.37 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/UniGB-UTF16-H.bcmap                        44.09 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/UniGB-UTF32-H.bcmap                        45.74 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/UniGB-UTF8-H.bcmap                         46.84 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/UniCNS-UCS2-H.bcmap                        48.28 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/UniCNS-UTF16-H.bcmap                       50.42 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/UniCNS-UTF32-H.bcmap                       52.68 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/cmaps/UniCNS-UTF8-H.bcmap                        53.63 kB
+../.local/maintenance-records-20261118/build-verified/assets/turnover-assembly-CE22sWew.png                  71.48 kB
+../.local/maintenance-records-20261118/build-verified/assets/assembly-side-BGxz5wQo.png                      81.77 kB
+../.local/maintenance-records-20261118/build-verified/assets/assembly-top-3r4CU8kj.png                       91.11 kB
+../.local/maintenance-records-20261118/build-verified/assets/assembly-end-CG1Dc9ss.png                       91.21 kB
+../.local/maintenance-records-20261118/build-verified/assets/transfer-trolley-C1sAcOnN.png                   99.36 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/standard_fonts/LiberationSans-BoldItalic.ttf    135.12 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/standard_fonts/LiberationSans-Bold.ttf          137.05 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/standard_fonts/LiberationSans-Regular.ttf       139.51 kB
+../.local/maintenance-records-20261118/build-verified/assets/grab-actuator-DlcdbjnD.png                     152.90 kB
+../.local/maintenance-records-20261118/build-verified/pdfjs/standard_fonts/LiberationSans-Italic.ttf        162.04 kB
+../.local/maintenance-records-20261118/build-verified/assets/grab-assembly-BJBX1TaD.png                     214.05 kB
+../.local/maintenance-records-20261118/build-verified/assets/abb-program-worker-B6jdL0Z0.js                 372.30 kB
+../.local/maintenance-records-20261118/build-verified/index.html                                            895.86 kB │ gzip: 137.39 kB
+../.local/maintenance-records-20261118/build-verified/models/abb-irb6700/irb6700-150-320.meshopt.glb.gz     961.63 kB
+../.local/maintenance-records-20261118/build-verified/models/abb-irb6700/tool-640.meshopt.glb.gz          1,255.05 kB
+../.local/maintenance-records-20261118/build-verified/models/abb-irb6700/irb6700-150-320.meshopt.glb      1,319.46 kB
+../.local/maintenance-records-20261118/build-verified/assets/pdf.worker-C7GJJv2S.js                       1,337.71 kB
+../.local/maintenance-records-20261118/build-verified/models/abb-irb6700/tool-700.meshopt.glb.gz          1,494.32 kB
+../.local/maintenance-records-20261118/build-verified/models/abb-irb6700/tool-640.meshopt.glb             2,716.52 kB
+../.local/maintenance-records-20261118/build-verified/models/abb-irb6700/tool-700.meshopt.glb             3,730.04 kB
+../.local/maintenance-records-20261118/build-verified/models/abb-irb6700/flexpendant.meshopt.glb.gz       6,592.78 kB
+../.local/maintenance-records-20261118/build-verified/models/abb-irb6700/flexpendant.meshopt.glb          9,033.90 kB
+../.local/maintenance-records-20261118/build-verified/assets/collect-parts-BX10kb-1.js                        0.71 kB │ gzip:   0.49 kB
+../.local/maintenance-records-20261118/build-verified/assets/inventory-scope-DchxUUwn.js                      0.71 kB │ gzip:   0.42 kB
+../.local/maintenance-records-20261118/build-verified/assets/model-fit-BKFQt40P.js                            0.82 kB │ gzip:   0.44 kB
+../.local/maintenance-records-20261118/build-verified/assets/AiModelInfo-J7UbR75d.js                          1.02 kB │ gzip:   0.66 kB
+../.local/maintenance-records-20261118/build-verified/assets/spare-documents-C3bs1ZnC.js                      1.12 kB │ gzip:   0.83 kB
+../.local/maintenance-records-20261118/build-verified/assets/ActionMenu-BaktV_cT.js                           1.36 kB │ gzip:   0.75 kB
+../.local/maintenance-records-20261118/build-verified/assets/model-click-pan-BBfVYs_u.js                      1.63 kB │ gzip:   0.85 kB
+../.local/maintenance-records-20261118/build-verified/assets/list-view-state-Dpyoa8Mr.js                      1.68 kB │ gzip:   0.88 kB
+../.local/maintenance-records-20261118/build-verified/assets/RoomEnvironment-taqV9VFf.js                      2.06 kB │ gzip:   0.88 kB
+../.local/maintenance-records-20261118/build-verified/assets/Login-DNf-AS70.js                                2.42 kB │ gzip:   1.39 kB
+../.local/maintenance-records-20261118/build-verified/assets/model-surface-anchor-CSv_x4Im.js                 2.43 kB │ gzip:   1.19 kB
+../.local/maintenance-records-20261118/build-verified/assets/CSS2DRenderer-OUbi5PlS.js                        2.46 kB │ gzip:   1.12 kB
+../.local/maintenance-records-20261118/build-verified/assets/WorkbookUploadMark-CSP5TNjf.js                   4.17 kB │ gzip:   2.17 kB
+../.local/maintenance-records-20261118/build-verified/assets/AppDownload-CYHTScGo.js                          4.83 kB │ gzip:   2.47 kB
+../.local/maintenance-records-20261118/build-verified/assets/Portal-CXcMQVys.js                               7.43 kB │ gzip:   2.69 kB
+../.local/maintenance-records-20261118/build-verified/assets/PdfReader-CtHBw0l_.js                            8.60 kB │ gzip:   3.85 kB
+../.local/maintenance-records-20261118/build-verified/assets/FireParkModel-CldpvzTq.js                       10.32 kB │ gzip:   5.01 kB
+../.local/maintenance-records-20261118/build-verified/assets/CraneTechnicalGuide-BS49n7so.js                 13.02 kB │ gzip:   5.45 kB
+../.local/maintenance-records-20261118/build-verified/assets/DataQuality-Cvrortl0.js                         13.22 kB │ gzip:   4.91 kB
+../.local/maintenance-records-20261118/build-verified/assets/Movements-Dvr61RAD.js                           13.73 kB │ gzip:   4.80 kB
+../.local/maintenance-records-20261118/build-verified/assets/Statistics-CZrrvlLz.js                          13.75 kB │ gzip:   5.47 kB
+../.local/maintenance-records-20261118/build-verified/assets/stock-health-Bdq3A2gv.js                        14.83 kB │ gzip:   4.71 kB
+../.local/maintenance-records-20261118/build-verified/assets/Replenishment-DBvf4lXZ.js                       17.37 kB │ gzip:   6.24 kB
+../.local/maintenance-records-20261118/build-verified/assets/ControlPasswords-qO1fu4Ud.js                    17.90 kB │ gzip:   7.60 kB
+../.local/maintenance-records-20261118/build-verified/assets/OrbitControls-kG3KCkAw.js                       19.72 kB │ gzip:   4.46 kB
+../.local/maintenance-records-20261118/build-verified/assets/Equipment-B_Y2mZzs.js                           22.92 kB │ gzip:   7.15 kB
+../.local/maintenance-records-20261118/build-verified/assets/MaintenanceRecords-ByZAap47.js                  23.67 kB │ gzip:   8.61 kB
+../.local/maintenance-records-20261118/build-verified/assets/browser-BM_ppikt.js                             25.40 kB │ gzip:   9.97 kB
+../.local/maintenance-records-20261118/build-verified/assets/AbbProgramControl-Bd3qn6Z9.js                   34.59 kB │ gzip:  12.99 kB
+../.local/maintenance-records-20261118/build-verified/assets/Check-Bx9OmppR.js                               39.36 kB │ gzip:  12.40 kB
+../.local/maintenance-records-20261118/build-verified/assets/ModelPreview-EsNRoo6W.js                        41.73 kB │ gzip:  13.45 kB
+../.local/maintenance-records-20261118/build-verified/assets/structured-clone-BVdWu89I.js                    44.34 kB │ gzip:  17.62 kB
+../.local/maintenance-records-20261118/build-verified/assets/Account-B43H55fQ.js                             47.67 kB │ gzip:  16.13 kB
+../.local/maintenance-records-20261118/build-verified/assets/GLTFLoader-CmgLZQ-9.js                          48.57 kB │ gzip:  14.40 kB
+../.local/maintenance-records-20261118/build-verified/assets/network-BCn5QfZZ.js                             51.44 kB │ gzip:  19.49 kB
+../.local/maintenance-records-20261118/build-verified/assets/AbbRobotGuide-CNrzYbep.js                       58.49 kB │ gzip:  24.06 kB
+../.local/maintenance-records-20261118/build-verified/assets/index-Cpv4pyCb.js                               61.17 kB │ gzip:  23.16 kB
+../.local/maintenance-records-20261118/build-verified/assets/RobotProgram-CVyX9A79.js                        63.13 kB │ gzip:  22.71 kB
+../.local/maintenance-records-20261118/build-verified/assets/RawDuties-BH1msp8j.js                           64.91 kB │ gzip:  19.62 kB
+../.local/maintenance-records-20261118/build-verified/assets/Warehouse3D-SUCtsxSU.js                         66.77 kB │ gzip:  24.25 kB
+../.local/maintenance-records-20261118/build-verified/assets/Inventory-CimHNPiM.js                           81.78 kB │ gzip:  23.47 kB
+../.local/maintenance-records-20261118/build-verified/assets/CraneShowroom-CwSejYvj.js                       85.57 kB │ gzip:  31.13 kB
+../.local/maintenance-records-20261118/build-verified/assets/AbbRobotViewer-DzZ46M29.js                     102.79 kB │ gzip:  37.82 kB
+../.local/maintenance-records-20261118/build-verified/assets/vue-BV3souaT.js                                114.86 kB │ gzip:  44.66 kB
+../.local/maintenance-records-20261118/build-verified/assets/FireInspection-2NvwVcMY.js                     115.25 kB │ gzip:  35.25 kB
+../.local/maintenance-records-20261118/build-verified/assets/Knowledge-DGiBouDl.js                          129.99 kB │ gzip:  41.98 kB
+../.local/maintenance-records-20261118/build-verified/assets/AgvVehicles-5wcTXUcb.js                        173.83 kB │ gzip:  67.03 kB
+../.local/maintenance-records-20261118/build-verified/assets/bound-part-model-CYVagyPk.js                   323.41 kB │ gzip:  55.44 kB
+../.local/maintenance-records-20261118/build-verified/assets/ModelLibrary-D43yF6RG.js                       355.58 kB │ gzip: 158.71 kB
+../.local/maintenance-records-20261118/build-verified/assets/charts-CmpA9xPk.js                             516.77 kB │ gzip: 177.26 kB
+../.local/maintenance-records-20261118/build-verified/assets/pdf-BQjqb89D.js                                540.84 kB │ gzip: 164.54 kB
+../.local/maintenance-records-20261118/build-verified/assets/three-DBwohFle.js                              734.41 kB │ gzip: 190.20 kB
+../.local/maintenance-records-20261118/build-verified/assets/element-D9h-l_sI.js                          1,073.57 kB │ gzip: 338.60 kB
+
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 28.01s

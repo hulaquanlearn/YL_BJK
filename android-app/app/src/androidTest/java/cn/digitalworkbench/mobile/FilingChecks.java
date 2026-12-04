@@ -15,6 +15,7 @@ import android.widget.TextView;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.util.concurrent.atomic.AtomicReference;
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 /** Real Android consent, identity and navigation checks with no production accounts. */
@@ -118,7 +119,8 @@ final class FilingChecks {
             instrumentation.runOnMainSync(()->dialog.set(updater.show("https://filing-qa.invalid")));
             View updatePanel=dialog.get().getWindow().getDecorView();
             require(contains(updatePanel,AppInfo.FILING));require(contains(updatePanel,AppInfo.NAME));require(contains(updatePanel,installed.versionName));
-            require(text(updatePanel,"隐私说明")!=null);require(text(updatePanel,"检查更新")!=null);
+            require(text(updatePanel,"隐私说明")!=null);require(updatePanel.findViewWithTag("update-primary")!=null);
+            require(updatePanel.findViewWithTag("update-download")!=null);require(text(updatePanel,"下载与分享 App")!=null);
             android.content.IntentFilter filter=new android.content.IntentFilter(Intent.ACTION_VIEW);filter.addDataScheme("https");
             Instrumentation.ActivityMonitor browser=instrumentation.addMonitor(filter,null,true);
             instrumentation.runOnMainSync(()->updatePanel.findViewWithTag("update-filing").performClick());
@@ -130,21 +132,27 @@ final class FilingChecks {
             final boolean[] navigated={false};
             instrumentation.runOnMainSync(()->{
                 NativeHome home=new NativeHome(screen,new JSONObject(),new NativeHome.Actions(){public void navigate(String p,String t){}public void logout(){}public void updates(){navigated[0]=true;}});
-                screen.setContentView(home);home.select(4);clickEntry(home,"检查更新");
+                screen.setContentView(home);home.select(4);clickEntry(home,AppInfo.UPDATE_ENTRY);
                 require(text(home,"个人资料")!=null);require(text(home,"关于与隐私")==null);require(text(home,"退出登录")!=null);
+                require(text(home,"下载 App")==null);require(text(home,"平台用量")==null);require(text(home,"账号管理")==null);
             });require(navigated[0]);
             instrumentation.runOnMainSync(()->{
                 NativeLogin login=new NativeLogin(screen,"https://filing-qa.invalid",new CredentialVault(screen),(o,u,p)->new JSONObject(),d->{});screen.setContentView(login);
                 require(!contains(login,"供本人及指定授权人员使用"));require(text(login,"隐私说明")!=null);require(text(login,"关于与隐私")==null);require(contains(login,AppInfo.FILING));require(!contains(login,"成功登录后加密保存"));require(!contains(login,"仅此手机"));login.close();
             });screenshot("04-login-isolated");
-            View loginHeading=text(screen.getWindow().getDecorView(),"登录");android.graphics.Rect visible=new android.graphics.Rect();require(loginHeading!=null&&loginHeading.getGlobalVisibleRect(visible));require(visible.top<screen.getResources().getDisplayMetrics().heightPixels/2);
-            JSONObject sample=new JSONObject("{\"name\":\"演示账号\",\"initial\":\"演\",\"role\":\"界面验证\",\"modules\":[{\"title\":\"备件管理\",\"path\":\"/inventory\",\"links\":[{\"label\":\"库存查询\",\"path\":\"/inventory\"},{\"label\":\"盘点管理\",\"path\":\"/check\"},{\"label\":\"3D库位\",\"path\":\"/warehouse-3d\"}]},{\"title\":\"工作管理\",\"path\":\"/raw-duties\",\"links\":[{\"label\":\"履职填报\",\"path\":\"/raw-duties\"},{\"label\":\"消防点检\",\"path\":\"/fire-inspection\"},{\"label\":\"设备模型展示\",\"path\":\"/agv-vehicles\"}]}]}");
+            View loginScreen=screen.getWindow().getDecorView();
+            View loginSubmit=loginScreen.findViewWithTag("login-submit"), loginHeading=text(loginScreen,"数字工作台");
+            android.graphics.Rect submitBounds=new android.graphics.Rect(), headingBounds=new android.graphics.Rect();
+            require(loginSubmit!=null&&loginSubmit.getGlobalVisibleRect(submitBounds));
+            require(loginHeading!=null&&loginHeading.getGlobalVisibleRect(headingBounds)
+                &&headingBounds.top<screen.getResources().getDisplayMetrics().heightPixels/2);
+            JSONObject sample=new JSONObject("{\"name\":\"演示账号\",\"initial\":\"演\",\"role\":\"界面验证\",\"modules\":[{\"title\":\"备件管理\",\"path\":\"/inventory\",\"links\":[{\"label\":\"库存查询\",\"path\":\"/inventory\"},{\"label\":\"盘点管理\",\"path\":\"/check\"},{\"label\":\"3D库位\",\"path\":\"/warehouse-3d\"}]},{\"id\":\"work\",\"title\":\"工作管理\",\"path\":\"/fire-inspection\",\"links\":[{\"label\":\"履职填报\",\"path\":\"/raw-duties\"},{\"label\":\"消防点检\",\"path\":\"/fire-inspection\"},{\"label\":\"设备模型展示\",\"path\":\"/agv-vehicles\"}]}]}");
             AtomicReference<NativeHome> workspace=new AtomicReference<>();
             AtomicReference<String> destination=new AtomicReference<>();
             instrumentation.runOnMainSync(()->{
                 android.widget.LinearLayout root=new android.widget.LinearLayout(screen);root.setOrientation(1);root.setBackgroundColor(NativeHome.PAPER);root.setOnApplyWindowInsetsListener((v,insets)->{v.setPadding(insets.getSystemWindowInsetLeft(),insets.getSystemWindowInsetTop(),insets.getSystemWindowInsetRight(),insets.getSystemWindowInsetBottom());return insets;});
                 NativeHome home=new NativeHome(screen,sample,new NativeHome.Actions(){public void navigate(String p,String t){destination.set(p);}public void logout(){}});workspace.set(home);
-                android.widget.LinearLayout nav=NativeHome.navigation(screen,sample,0,i->{});
+                android.widget.LinearLayout nav=NativeHome.navigation(screen,0,i->{});
                 root.addView(home,new android.widget.LinearLayout.LayoutParams(-1,0,1));root.addView(nav);screen.setContentView(root);
                 require(!contains(root,"连接设置"));require(!contains(root,"刷新功能目录"));
                 require(inGroup(home,"工作管理","消防点检"));require(countText(home,"消防点检")==1);
@@ -152,12 +160,43 @@ final class FilingChecks {
                 clickEntry(home,"消防点检");require("/fire-inspection".equals(destination.get()));
             });screenshot("05-workspace-isolated");
             instrumentation.runOnMainSync(()->{
-                workspace.get().select(4);android.widget.LinearLayout parent=(android.widget.LinearLayout)workspace.get().getParent();parent.removeViewAt(1);parent.addView(NativeHome.navigation(screen,sample,4,i->workspace.get().select(i)));
-                require(countText(workspace.get(),"检查更新")==1);require(contains(workspace.get(),"演示账号"));require(contains(workspace.get(),"界面验证"));
+                workspace.get().select(4);android.widget.LinearLayout parent=(android.widget.LinearLayout)workspace.get().getParent();parent.removeViewAt(1);parent.addView(NativeHome.navigation(screen,4,i->workspace.get().select(i)));
+                require(countText(workspace.get(),AppInfo.UPDATE_ENTRY)==1);require(contains(workspace.get(),"演示账号"));require(contains(workspace.get(),"界面验证"));
                 require(text(workspace.get(),"个人资料")!=null);require(text(workspace.get(),"关于与隐私")==null);require(text(workspace.get(),"退出登录")!=null);
             });
             require(text(workspace.get(),"消息提醒")==null);
             screenshot("06-profile-isolated");
+            JSONObject admin=new JSONObject().put("role","管理员界面验证").put("roleCode","admin");
+            JSONObject nonAdmin=new JSONObject().put("role","系统管理员").put("roleCode","raw_grain");
+            JSONObject mixed=new JSONObject().put("roleCode","viewer").put("modules",new JSONArray().put(
+                new JSONObject().put("id","work").put("title","工作管理").put("path","/portal").put("links",new JSONArray()
+                    .put(new JSONObject().put("label","消防点检").put("path","/fire-inspection").put("disabled",true).put("accessHint","原粮车间人员与获授权人员可使用。"))
+                    .put(new JSONObject().put("label","设备模型展示").put("path","/agv-vehicles").put("disabled",false)))));
+            instrumentation.runOnMainSync(()->{
+                NativeHome.Actions actions=new NativeHome.Actions(){
+                    public void navigate(String path,String title){destination.set(path);}
+                    public void logout(){}
+                };
+                NativeHome systemAdmin=new NativeHome(screen,admin,actions);
+                systemAdmin.select(4);
+                clickEntry(systemAdmin,"平台用量");require(NativeHome.PLATFORM_USAGE.equals(destination.get()));
+                clickEntry(systemAdmin,"账号管理");require(NativeHome.ACCOUNT_MANAGEMENT.equals(destination.get()));
+                NativeHome workshopAdmin=new NativeHome(screen,nonAdmin,actions);
+                workshopAdmin.select(4);
+                require(text(workshopAdmin,"平台用量")==null);require(text(workshopAdmin,"账号管理")==null);
+                require(NativeHome.accessHint(nonAdmin,android.net.Uri.parse(NativeHome.PLATFORM_USAGE))!=null);
+                require(NativeHome.accessHint(admin,android.net.Uri.parse(NativeHome.PLATFORM_USAGE))==null);
+                NativeHome catalog=new NativeHome(screen,mixed,actions);
+                screen.setContentView(catalog);
+                require(text(catalog,"消防点检")!=null);require(text(catalog,"设备模型展示")!=null);
+                destination.set(null);clickEntry(catalog,"消防点检");require(destination.get()==null);
+                try{
+                    AlertDialog hint=(AlertDialog)field(catalog,"accessDialog");
+                    require(hint.isShowing()&&contains(hint.getWindow().getDecorView(),"原粮车间人员与获授权人员可使用。"));
+                    hint.dismiss();
+                }catch(Exception error){throw new RuntimeException(error);}
+                clickEntry(catalog,"设备模型展示");require("/agv-vehicles".equals(destination.get()));
+            });
             JSONObject fireOnly=new JSONObject("{\"modules\":[{\"id\":\"work\",\"title\":\"工作管理\",\"path\":\"/fire-inspection\",\"enter\":\"消防点检\",\"links\":[{\"label\":\"消防点检\",\"path\":\"/fire-inspection\"}]}]}");
             JSONObject noFire=new JSONObject("{\"modules\":[{\"id\":\"spare\",\"title\":\"备件管理\",\"path\":\"/inventory\",\"links\":[{\"label\":\"库存查询\",\"path\":\"/inventory\"}]}]}");
             instrumentation.runOnMainSync(()->{
@@ -166,7 +205,7 @@ final class FilingChecks {
                 destination.set(null);clickEntry(home,"消防点检");require("/fire-inspection".equals(destination.get()));
                 NativeHome restricted=new NativeHome(screen,noFire,new NativeHome.Actions(){public void navigate(String p,String t){}public void logout(){}});
                 require(text(restricted,"消防点检")==null);require(text(restricted,"库存查询")!=null);
-                require(NativeHome.navigation(screen,noFire,0,i->{}).getChildCount()==3);
+                require(NativeHome.navigation(screen,0,i->{}).getChildCount()==3);
             });
             instrumentation.runOnMainSync(()->dialog.set(AppInfo.showPrivacy(screen,true)));
             instrumentation.runOnMainSync(()->dialog.get().getButton(AlertDialog.BUTTON_NEGATIVE).performClick());instrumentation.waitForIdleSync();require(!AppInfo.accepted(context));

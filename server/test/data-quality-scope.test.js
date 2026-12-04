@@ -13,6 +13,7 @@ function loadRoute(rows = []) {
   const multer = () => ({ single: () => () => {} });
   multer.memoryStorage = () => ({});
   const mocks = {
+    '../business-order': require('../src/business-order'),
     express: { Router: () => router }, crypto: require('node:crypto'), path, multer,
     'read-excel-file/node': () => {},
     '../db': { pool: { query: async (sql, params) => { queries.push({ sql, params }); return [rows]; } } },
@@ -32,7 +33,7 @@ test('data quality uses all six parameterized inventory filters before summary a
   const app = loadRoute([row]);
   const query = { workshopCode: 'raw_grain', warehouseAreaName: '五粮货区', partType: '易损件', searchKeyword: ' 轴承 ', stockStatus: 'zero', lowStock: '1', issueType: 'missing_unit', page: '1', pageSize: '20' };
   let response;
-  await app.handlers.get('get /data-quality')({ query }, { json: result => { response = result; } });
+  await app.handlers.get('get /data-quality')({ query, user: { role: 'admin' } }, { json: result => { response = result; } });
   const { sql, params } = app.queries[0];
   assert.match(sql, /w\.name = \? OR i\.warehouse = \?/);
   assert.match(sql, /TRIM\(p\.part_type\)/);

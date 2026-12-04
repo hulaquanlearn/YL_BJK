@@ -1,0 +1,16 @@
+{
+  "id": "qu-workbench-20261118",
+  "status": "deployed-and-verified",
+  "at": "2026-11-18T07:04:35.360Z",
+  "checks": 9403,
+  "webFiles": 1070,
+  "changedWebFiles": 33,
+  "removedObsoleteWebFiles": 32,
+  "apiFiles": 0,
+  "restarted": [],
+  "protectedFiles": 2386,
+  "androidManifestPreserved": true,
+  "indexSha256": "ff6269de0ffd93b26b08c8d18002a14f6abc89e5e6f1d4ae104a8ac02e18ad9b",
+  "rollback": "/opt/spare-parts/rollback/qu-workbench-20261118",
+  "recycledStaging": "/opt/spare-parts/recycle-bin/qu-workbench-20261118-staging-1794985475360"
+}

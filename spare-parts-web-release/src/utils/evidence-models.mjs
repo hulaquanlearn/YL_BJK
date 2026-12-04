@@ -47,15 +47,6 @@ export function resolveEvidenceModel(part, catalog = evidenceModels) {
   return matches.length === 1 ? matches[0] : null
 }
 
-export function unsafeCategory(part) {
-  const text = normalize(`${part?.materialDesc || part?.name || ''} ${part?.spec || ''}`)
-  const category = normalize(`${part?.categoryModelName || part?.categoryName || ''} ${part?.categoryModelUrl || ''}`)
-  const protector = /电机保护|马达断路器|\bgv[23][- ]?(?:me|pm|p)\d/.test(text)
-  if (protector && /电机|motor|reducer/.test(category)) return true
-  if ((protector || /\b[124]\s*p\b/.test(text)) && /3p|三极|circuit-breaker/.test(category)) return true
-  return false
-}
-
 // Explicit ledger binding is authoritative; no descriptor-based fallback.
 export function warehouseModelUrl(part) {
   const url=String(part?.categoryModelUrl || '').trim()

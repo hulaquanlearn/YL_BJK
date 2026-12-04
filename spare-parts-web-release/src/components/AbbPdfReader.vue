@@ -71,7 +71,6 @@ async function renderPage(page){
   pageReady.add(page);pageRatio.value=Math.max(.2,viewport.height/viewport.width)
  }catch(e){if(e.name!=='RenderingCancelledException'&&!disposed)error.value='本页暂时无法显示，请重试。'}finally{if(activeRender&&renderTasks.get(page)===activeRender)renderTasks.delete(page)}
 }
-async function renderVisible(){for(const page of visiblePages)await renderPage(page)}
 function observePages(){
  observer?.disconnect()
  if(!surface.value)return

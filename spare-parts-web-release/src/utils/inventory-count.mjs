@@ -11,7 +11,7 @@ export function inventoryCountSummary(order) {
   const byId = new Map(marked.map(item => [inventoryCountItemId(item), item]))
   const rows = all.map(row => {
     const abnormal = byId.get(inventoryCountItemId(row))
-    const snapshot = inventoryCountQuantity(row.snapshotStock ?? row.sysStockNum)
+    const snapshot = inventoryCountQuantity(row.bookStock === undefined ? row.snapshotStock ?? row.sysStockNum : row.bookStock)
     const actual = abnormal ? inventoryCountQuantity(abnormal.actualStock) : row.actualStock === undefined ? snapshot : inventoryCountQuantity(row.actualStock)
     const status = snapshot === null || actual === null ? 'unverified' : inventoryQuantitiesDiffer(snapshot, actual) ? 'difference' : 'normal'
     return { row, snapshot, actual, status, unit: row.sysStockUnit || abnormal?.sysStockUnit || '' }

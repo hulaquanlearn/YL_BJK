@@ -1,109 +1,41 @@
 {
-  "at": "2026-11-15T14:39:41.057Z",
-  "id": "dsh-audit-fixes-20261115",
+  "id": "professional-inspection-20261120-qu-r2",
   "status": "deployed-and-verified",
-  "checks": 14219,
-  "webFiles": 1066,
-  "changedWebFiles": 32,
-  "removedObsoleteWebFiles": 31,
+  "at": "2026-11-20T02:40:50.907Z",
+  "checks": 9507,
+  "webFiles": 1072,
+  "changedWebFiles": 35,
+  "removedObsoleteWebFiles": 34,
   "apiFiles": 3,
-  "unchangedApiFiles": 114,
-  "remoteRegressionTests": 33,
-  "protectedFiles": 2264,
-  "protectedPreserved": true,
-  "androidUnchanged": true,
-  "webProcessesPreserved": true,
   "restarted": [
-    "spare-parts-api (id 1)"
+    "spare-parts-api"
   ],
-  "processes": [
-    {
-      "id": 1,
-      "name": "spare-parts-api",
-      "pid": 1894059,
-      "cwd": "/opt/spare-parts/server",
-      "script": "/opt/spare-parts/server/src/app.js",
-      "status": "online"
-    },
-    {
-      "id": 2,
-      "name": "spare-parts-web",
-      "pid": 88680,
-      "cwd": "/opt/spare-parts/web",
-      "script": "/opt/spare-parts/web/server.js",
-      "status": "online"
-    },
-    {
-      "id": 3,
-      "name": "spare-parts-web",
-      "pid": 88693,
-      "cwd": "/opt/spare-parts/web",
-      "script": "/opt/spare-parts/web/server.js",
-      "status": "online"
-    }
-  ],
-  "rollback": "/opt/spare-parts/rollback/dsh-audit-fixes-20261115",
-  "version": "V1.9.10",
-  "scope": "DSH A01-A05: auth race, stale sessions, renamed equipment code collisions, batch quantities and test debt",
-  "source": {
-    "server/src/auth.js": "c8eb57fce7f45c0c3eabd1afbb81f7ca68de39019fc850bfab4d6a9d81c60763",
-    "server/src/routes/auth.js": "c0766c25595ace9915708ce59e62692dd6c04f7ee304d6a8abc891fed60ddbca",
-    "server/src/routes/operations.js": "7aa6eedfbe24c569359bcc22432955453e87b587730a64590f5c27e45448672e",
-    "spare-parts-web-release/src/api/office.js": "9dd6f9462c0b9ccff7749827c85eec39d7ec3cfefc5ba72a5a842385ef1b5567",
-    "spare-parts-web-release/src/api/raw-duties.js": "c929773315e73518335c5c365cde239e01a30e464f9b59677de1316f7ee5e715",
-    "spare-parts-web-release/test/header-workspace.test.mjs": "df1b7c5494f6a3c674bff018975becb78b6ca72a7cc8336c1bdd9ce53a4b4432",
-    "miniprogram/services/api.js": "c544caefd76dc1ebf39ea94582efdb41294979419add240b5cb065509306cf56",
-    "miniprogram/services/auth.js": "6d14ba97397fe6bf0de6f6556f0073c81743749baa6e67203132cb54a47c27ef",
-    "miniprogram/pages/approve/approve.js": "2ca121792eb1f5eb508bf58c06260dde2ced364f763814ee936de0b63ec72af6",
-    "miniprogram/pages/addPart/addPart.js": "830dc26cbdf7cc062492413ad1659b87c073205f50085b9dabcb2c20b5968b9f",
-    "miniprogram/pages/aiAgent/aiAgent.js": "b03314241d4ddb56b98bf37503d82dbe8b03af3a7af00cb9e469fb14765020ed",
-    "miniprogram/pages/account/account.js": "8085203b00b93ccb8657e246286e595ec431139ad4eb788763d2dd1d1455277c",
-    "miniprogram/pages/index/index.js": "67aea1d8fa16e987f27c83226ea60e76ccb9efcbbb31af5dadfcb6b4757460f9",
-    "miniprogram/pages/filter/filter.js": "927a225d0588c5d03765693d4021832d01e896ca40b996c0c0f4a2f4a319e352",
-    "miniprogram/pages/inventory/inventory.js": "8d8724537ea437f7eec824f4b1cb05989f0b8a31defe904e0e3f26f48e5e9007",
-    "miniprogram/pages/detail/detail.js": "94a740d6a90ee7a36dc8cb3bf5f254db09c61fca51321ffeef00890cffdcafd4",
-    "miniprogram/pages/home/home.js": "a01d7fc3209b661aa26fc118c1d14741cab768583356dfd7011fbd7efbadb5b3",
-    "miniprogram/pages/login/login.js": "2f22ae2dd1d6d64bd6597eae1308a2dd685c249d9e970774cd1ceaa217ea185d",
-    "miniprogram/pages/stats/stats.js": "4f69f6b5d1bd0e8a4e63af3e4f364078237abeda55458d273a43c99fd39faa65",
-    "miniprogram/pages/users/users.js": "be5453c0b002e39f84591b61ca691cac5da686d44265fbcb8b35daf5fa1fd821"
-  },
-  "previousDeployment": {
-    "id": "fire-evidence-compact-final-20261115",
-    "at": "2026-11-15T14:06:24.014Z",
-    "indexSha256": "d734c93e0076a5f699b2a9d6d3584f0c14e8f6a37c840ab477d9a4de094078fc"
-  },
-  "buildPassed": true,
-  "apiTests": 516,
-  "webTests": 804,
-  "artifactChecks": 263,
-  "compiledClientTests": 6,
-  "miniProgram": {
-    "sourceFixed": true,
-    "published": false
-  },
-  "nativeEmulatorOrRealPhoneTested": false,
-  "productionAccountWritesTested": false,
-  "realMySQLConcurrencyTested": false,
-  "packageGenerated": false,
-  "localCleanup": {
-    "count": 5,
-    "bytes": 231047495,
-    "record": "output/CLEANUP_DSH_AUDIT_20261115.json",
-    "portReleased": true
-  },
-  "serverStagingRecycled": "/opt/spare-parts/recycle-bin/dsh-audit-fixes-20261115-staging-final",
-  "evidence": "docs/PROJECT_AUDIT_FIXES_20261115.md",
-  "additionalCleanup": {
-    "at": "2026-11-15T14:45:24.530Z",
+  "protectedFiles": 2386,
+  "androidManifestPreserved": true,
+  "indexSha256": "439d54eb49d1781e9724dd450f0b386abf74a48ab9c8ba369d3e5bc16e9cdffd",
+  "rollback": "/opt/spare-parts/rollback/professional-inspection-20261120-qu-r2",
+  "integration": {
     "status": "passed",
-    "localCount": 89,
-    "localBytes": 3241175541,
-    "serverCount": 16,
-    "serverBytes": 3463939549,
-    "record": "output/CLEANUP_REDUNDANT_20261115.json",
-    "evidence": "docs/REDUNDANT_CLEANUP_20261115.md",
-    "recycleManifest": "/opt/spare-parts/recycle-bin/redundant-20261115/RECYCLE.json",
-    "latestRollbackPreserved": "/opt/spare-parts/rollback/dsh-audit-fixes-20261115",
-    "servicesPreserved": true
+    "checks": 63,
+    "productionAccounts": {
+      "allowed": 6,
+      "denied": 14,
+      "chengZishuoVerified": true
+    },
+    "temporaryMysqlRecords": 2,
+    "businessRowsUnchanged": true,
+    "counts": {
+      "issues": 0,
+      "photos": 0
+    }
+  },
+  "recycledStaging": "/opt/spare-parts/recycle-bin/professional-inspection-20261120-staging-1795142525284",
+  "android": {
+    "id": "app-icons-20261120",
+    "at": "2026-11-20T07:57:07.769Z",
+    "version": "1.9.10-android.28",
+    "sha256": "564a9a909b76ccdf10f87a6ce12e68ab93b3977b541b5c498b7e40c0b8a145d0",
+    "rollback": "/opt/spare-parts/rollback/app-icons-20261120",
+    "status": "deployed-and-verified"
   }
 }

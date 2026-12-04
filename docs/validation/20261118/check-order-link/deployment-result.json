@@ -1,0 +1,16 @@
+{
+  "id": "check-order-link-20261118",
+  "status": "deployed-and-verified",
+  "at": "2026-11-18T07:10:37.502Z",
+  "checks": 9391,
+  "webFiles": 1070,
+  "changedWebFiles": 33,
+  "removedObsoleteWebFiles": 32,
+  "apiFiles": 0,
+  "restarted": [],
+  "protectedFiles": 2386,
+  "androidManifestPreserved": true,
+  "indexSha256": "a64ea492900373f6dd8eef15396ca1eb78f180b04f407c612533e1c0840cbb79",
+  "rollback": "/opt/spare-parts/rollback/check-order-link-20261118",
+  "recycledStaging": "/opt/spare-parts/recycle-bin/check-order-link-20261118-staging-1794985837502"
+}

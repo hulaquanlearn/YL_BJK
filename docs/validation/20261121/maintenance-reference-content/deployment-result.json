@@ -1,0 +1,81 @@
+{
+  "id": "maintenance-reference-content-20261121",
+  "status": "deployed-and-verified",
+  "at": "2026-11-21T08:38:30.039Z",
+  "checks": 9392,
+  "webFiles": 1073,
+  "changedWebFiles": 35,
+  "removedObsoleteWebFiles": 33,
+  "apiFiles": 0,
+  "protectedFiles": 2386,
+  "indexSha256": "04e8ad11166aceab9238c0ff3f10ec857e04ded17399ee9cb2ecb9fbcb0245f0",
+  "rollback": "/opt/spare-parts/rollback/maintenance-reference-content-20261121",
+  "knowledge": {
+    "status": "applied",
+    "articles": 15,
+    "revisions": [
+      [
+        23,
+        2
+      ],
+      [
+        27,
+        3
+      ],
+      [
+        28,
+        3
+      ],
+      [
+        29,
+        3
+      ],
+      [
+        30,
+        3
+      ],
+      [
+        31,
+        3
+      ],
+      [
+        32,
+        3
+      ],
+      [
+        33,
+        3
+      ],
+      [
+        34,
+        3
+      ],
+      [
+        35,
+        3
+      ],
+      [
+        36,
+        3
+      ],
+      [
+        37,
+        3
+      ],
+      [
+        38,
+        3
+      ],
+      [
+        39,
+        3
+      ],
+      [
+        40,
+        3
+      ]
+    ],
+    "auditSnapshots": 15,
+    "backup": "/opt/spare-parts/rollback/maintenance-reference-content-20261121/knowledge-fault-before.json"
+  }
+}

@@ -3,13 +3,16 @@
  <el-alert v-if="error" class="camera-error" :title="error" type="warning" :closable="true" @close="error=''" />
  <el-dialog v-model="visible" title="拍摄现场照片" width="min(640px,96vw)" append-to-body align-center :close-on-click-modal="false" @closed="close">
   <video ref="video" class="fire-live-camera" autoplay playsinline muted aria-label="现场相机预览" />
-  <p class="camera-note">靠近检查标签，拍清表头、月份标记和本月完整检查行。筒体贴标可分正面、左侧、右侧补拍，保留重叠文字。</p>
+  <p class="camera-note">{{ guide }}</p>
   <template #footer><el-button @click="close">取消</el-button><el-button type="primary" :disabled="!ready || disabled" @click="capture">拍照并使用</el-button></template>
  </el-dialog>
 </template>
 <script setup>
 import {ref,nextTick,onBeforeUnmount,watch} from 'vue'
-const props=defineProps({disabled:Boolean}),emit=defineEmits(['capture'])
+const props=defineProps({
+ disabled:Boolean,
+ guide:{type:String,default:'靠近检查标签，拍清表头、月份标记和本月完整检查行。筒体贴标可分正面、左侧、右侧补拍，保留重叠文字。'}
+}),emit=defineEmits(['capture'])
 const nativeAndroid=/\bDigitalWorkbenchAndroid\//.test(navigator.userAgent)
 const input=ref(null),video=ref(null),visible=ref(false),ready=ref(false),error=ref('')
 let stream=null,request=0,disposed=false
@@ -25,7 +28,7 @@ async function open(){
   if(disposed||id!==request||props.disabled){current.getTracks().forEach(t=>t.stop());return}
   stream=current;await nextTick();if(!video.value)throw Error()
   video.value.srcObject=stream;await video.value.play();if(id===request)ready.value=true
- }catch{if(id===request){close();error.value='无法打开相机，请允许相机权限后重试。消防照片仅支持现场拍摄。'}}
+ }catch{if(id===request){close();error.value='无法打开相机，请允许相机权限后重试。'}}
 }
 function receive(event){const file=event.target.files?.[0];event.target.value='';if(file&&!props.disabled&&!disposed)emit('capture',{target:{files:[file],value:''}})}
 async function capture(){

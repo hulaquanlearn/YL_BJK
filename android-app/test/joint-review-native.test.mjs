@@ -90,8 +90,8 @@ public class WebView {
 }`,
 'android/webkit/WebChromeClient.java': `package android.webkit; import android.content.Intent;
 public class WebChromeClient {public static class FileChooserParams {
- public static final int MODE_OPEN_MULTIPLE=1;public String[] types={"*/*"};public int mode;
- public String[] getAcceptTypes(){return types;}public int getMode(){return mode;}public Intent createIntent(){return new Intent("pick");}
+ public static final int MODE_OPEN=0, MODE_OPEN_MULTIPLE=1;public String[] types={"*/*"};public int mode;public boolean capture;
+ public String[] getAcceptTypes(){return types;}public int getMode(){return mode;}public boolean isCaptureEnabled(){return capture;}public Intent createIntent(){return new Intent("pick");}
 }}`,
 'android/widget/Toast.java': `package android.widget; public class Toast {public static final int LENGTH_LONG=1;public static final java.util.List<String> messages=new java.util.ArrayList<>();public static Toast makeText(Object context,String s,int n){messages.add(s);return new Toast();}public void show(){}}`,
 'androidx/core/content/FileProvider.java': `package androidx.core.content; import java.io.File;import android.app.Activity;import android.net.Uri;
@@ -144,7 +144,35 @@ public class JointReviewChecks {
   test("permission denial releases chooser and retry",()->{Activity a=activity();a.permission=-1;WebView w=web();String[] s={"A"};NativeFireTools f=fire(a,w,s);try{Selected chosen=new Selected();f.choose(chosen,image());check(a.permissionsRequested==1&&a.requests.isEmpty(),"permission gate bypassed");f.permission(12,new int[]{-1});f.permission(12,new int[]{-1});check(chosen.calls==1&&chosen.value==null,"denial must complete once");f.choose(new Selected(),image());check(a.permissionsRequested==2&&a.requests.isEmpty(),"retry after permission denial failed");}finally{f.close();}});
   test("permission grant after account switch cannot launch camera",()->{Activity a=activity();a.permission=-1;WebView w=web();String[] s={"A"};NativeFireTools f=fire(a,w,s);try{Selected chosen=new Selected();f.choose(chosen,image());s[0]="B";f.permission(12,new int[]{0});check(a.requests.isEmpty()&&chosen.calls==1&&chosen.value==null,"stale account opened camera");}finally{f.close();}});
   skip("camera unavailable releases chooser", "missing-camera path creates a native photo cache before launch; not exercised");
-  test("file picker filters non-content URIs",()->{Activity a=activity();WebView w=web();String[] s={"A"};NativeFireTools f=fire(a,w,s);try{Selected chosen=new Selected();f.choose(chosen,new WebChromeClient.FileChooserParams());ClipData c=ClipData.newRawUri("one",Uri.parse("file:///synthetic.txt"));c.items.add(new ClipData.Item(Uri.parse("content://fixture/item")));f.result(10,-1,new Intent().setClipData(c));check(chosen.calls==1&&chosen.value.length==1&&"content".equals(chosen.value[0].getScheme()),"unsafe picker URI accepted");}finally{f.close();}});
+  test("fire photo requests never fall back to the gallery",()->{
+   Activity a=activity();WebView w=web();NativeFireTools f=new NativeFireTools(a,w,ORIGIN,()->false,()->"A");
+   try {for(WebChromeClient.FileChooserParams params:new WebChromeClient.FileChooserParams[]{image(),new WebChromeClient.FileChooserParams()}) {
+    Selected chosen=new Selected();f.choose(chosen,params);
+    check(chosen.calls==1&&chosen.value==null&&a.requests.isEmpty(),"fire request opened chooser without permission or specific photo type");
+   }}finally{f.close();}
+  });
+  test("fire workbook import remains a file picker",()->{
+   Activity a=activity();NativeFireTools f=fire(a,web(),new String[]{"A"});
+   try {WebChromeClient.FileChooserParams params=new WebChromeClient.FileChooserParams();params.types=new String[]{".xlsx"};
+    f.choose(new Selected(),params);check(a.requests.equals(List.of(NativeFireTools.PICK_FILE)),"fire workbook import must open a picker");
+   }finally{f.close();}
+  });
+  test("maintenance capture takes the camera permission path and album opens a picker",()->{
+   Activity a=activity();a.permission=-1;WebView w=new WebView(ORIGIN+"/maintenance-records");NativeFireTools f=new NativeFireTools(a,w,ORIGIN,()->false,()->"A");
+   try {
+    WebChromeClient.FileChooserParams camera=image();camera.capture=true;
+    Selected cancelled=new Selected();f.choose(cancelled,camera);
+    check(a.permissionsRequested==1&&a.requests.isEmpty(),"maintenance capture did not take the camera path");
+    f.permission(NativeFireTools.PHOTO_PERMISSION,new int[]{-1});check(cancelled.calls==1&&cancelled.value==null,"camera permission denial did not resolve");
+    WebChromeClient.FileChooserParams album=image();album.mode=WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE;
+    Selected selected=new Selected();f.choose(selected,album);
+    check(a.requests.equals(List.of(NativeFireTools.PICK_FILE)),"album did not open a picker");
+    ClipData clip=ClipData.newRawUri("photos",Uri.parse("file:///synthetic.jpg"));
+    clip.items.add(new ClipData.Item(Uri.parse("content://fixture/photo")));
+    f.result(NativeFireTools.PICK_FILE,Activity.RESULT_OK,new Intent().setClipData(clip));
+    check(selected.calls==1&&selected.value.length==1&&"content".equals(selected.value[0].getScheme()),"album did not return the selected content");
+   }finally{f.close();}
+  });
   test("native login validates bounded server response",()->{JSONObject user=new JSONObject().put("id",1).put("username","synthetic").put("role","operator");JSONObject data=new JSONObject().put("token","A".repeat(64)).put("user",user);check(NativeAuth.validate(new JSONObject().put("success",true).put("data",data))==data,"valid synthetic login rejected");boolean bad=false;try{NativeAuth.validate(new JSONObject().put("success",false).put("data",data));}catch(Exception expected){bad=true;}check(bad,"failed login accepted");check(NativeAuth.validOrigin(ORIGIN)&&!NativeAuth.validOrigin("http://synthetic.invalid")&&!NativeAuth.validOrigin("https://user@synthetic.invalid"),"origin constraints broken");check(!NativeAuth.message(new IOException("private diagnostic")).contains("private"),"raw error leaked");});
   System.out.println("Checks: "+checks+"; scenarios passed: "+passed+"; failed: "+failures.size()+"; skipped: "+skipped);if(!failures.isEmpty())throw new AssertionError(String.join("; ",failures));
  }

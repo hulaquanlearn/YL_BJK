@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import vm from 'node:vm'
+import { usesTextPartLocation } from '../src/utils/inventory-presentation.mjs'
 
 const ref = value => ({ value })
 const deferred = () => { let resolve; const promise = new Promise(r => { resolve = r }); return { promise, resolve } }
@@ -13,7 +14,7 @@ function loadFunction(file, name, end, state) {
 }
 test('inventory filter choices follow the latest workshop even if the previous request returns last', async () => {
   const old = deferred(), current = deferred()
-  const state = { filterRequestToken: 0, query: { workshopCode: 'raw_grain' }, areas: ref([]), partTypes: ref([]), workshops: ref([]),
+  const state = { filterRequestToken: 0, query: { workshopCode: 'raw_grain' }, areas: ref([]), partTypes: ref([]), workshops: ref([]), usesTextPartLocation,
     getFilters: ({ workshopCode }) => workshopCode === 'raw_grain' ? old.promise : current.promise }
   loadFunction('Inventory', 'loadFilters', 'let dashboardToken', state)
   const first = state.loadFilters()
@@ -28,12 +29,12 @@ test('inventory filter choices follow the latest workshop even if the previous r
 })
 test('inventory count scope options cannot switch back to an earlier workshop', async () => {
   const old = deferred(), current = deferred()
-  const state = { scopeRequest: 0, scopeError: ref(false), form: { workshopCode: 'raw_grain' }, areas: ref([]), shelfMap: ref({}),
+  const state = { scopeRequest: 0, scopeError: ref(false), usesTextPartLocation:code=>code==='qu_making', form: { workshop: 'raw_grain' }, areas: ref([]), shelfMap: ref({}),
     getFilters: ({ workshopCode }) => workshopCode === 'raw_grain' ? old.promise : current.promise }
-  loadFunction('Check', 'loadScopeOptions', 'function isSelected', state)
-  const first = state.loadScopeOptions()
-  state.form.workshopCode = 'qu_making'
-  const second = state.loadScopeOptions()
+  loadFunction('InventoryCount', 'loadScope', 'async function changeScope', state)
+  const first = state.loadScope()
+  state.form.workshop = 'brewing'
+  const second = state.loadScope()
   current.resolve({ data: { areas: ['当前货区'], shelfMap: { current: [2] } } })
   await second
   old.resolve({ data: { areas: ['旧货区'], shelfMap: { old: [1] } } })
@@ -44,9 +45,9 @@ test('inventory count scope options cannot switch back to an earlier workshop', 
 })
 test('rapid count-order clicks retain the last requested detail', async () => {
   const old = deferred(), current = deferred()
-  const state = { detailRequest: 0, detail: ref(null), detailVisible: ref(false), detailTarget: ref(null), detailError: ref(''), detailLoading: ref(false), detailItemLimit: ref(30),
+  const state = { detailRequest: 0, detail: ref(null), detailVisible: ref(false), detailTarget: ref(null), detailError: ref(''), detailLoading: ref(false), detailItemLimit: ref(30), detailKeyword:ref(''), differencesOnly:ref(false), active:()=>true,
     getInventoryOrder: id => id === 'old' ? old.promise : current.promise }
-  loadFunction('Check', 'viewDetail', 'function abnormalFor', state)
+  loadFunction('Check', 'viewDetail', 'function closeDetail', state)
   const first = state.viewDetail({ _id: 'old' }), second = state.viewDetail({ _id: 'current' })
   current.resolve({ data: { _id: 'current' } })
   await second

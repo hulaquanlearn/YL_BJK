@@ -1,0 +1,28 @@
+{
+  "at": "2026-11-18T01:39:25.075Z",
+  "productSource": {
+    "spare-parts-web-release/src/app/AppFireRecordEvidence.vue": "e66f881ced6538cf82a60bd7f01c36663a677ffda9568efb05b862eca0ea0b1c"
+  },
+  "testSource": {
+    "spare-parts-web-release/test/fire-app-evidence.test.mjs": "f4e0d3175c597523f1adaac14bfaa314240aececc7b29e531f4e6e736c18b2d3"
+  },
+  "component": [
+    {
+      "component": "AppFireRecordEvidence",
+      "oldScope": "data-v-1593e670",
+      "newScope": "data-v-103ede30",
+      "localConstants": 16,
+      "externalBindings": 15
+    }
+  ],
+  "nonEvidenceCodeByteIdentical": true,
+  "unrelatedStylesPreserved": true,
+  "existingFirePreviewImagePreserved": true,
+  "apiUnchanged": true,
+  "unrelatedNavigationTest": {
+    "file": "test/fire-inspection.test.mjs:13",
+    "actual": "/maintenance-records",
+    "expected": "/fire-inspection",
+    "cause": "Existing worktree changes to preferredWorkPath outside this task; these changes were not deployed by this task."
+  }
+}

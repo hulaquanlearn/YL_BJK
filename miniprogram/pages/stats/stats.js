@@ -1,5 +1,6 @@
 const api = require('../../services/api.js');
 const auth = require('../../services/auth.js');
+const { usesTextPartLocation, textPartLocation, inventoryWorkshop, inventoryWorkshopName } = require('../../services/inventory-display.js');
 
 Page({
   data: {
@@ -13,8 +14,10 @@ Page({
     expandedShelf: {}
   },
 
-  onLoad() {
+  onLoad(options = {}) {
     if (!auth.requireLogin()) return;
+    const workshopCode = inventoryWorkshop(auth, options.workshopCode);
+    this.setData({ workshopCode, workshopName: inventoryWorkshopName(workshopCode) });
     this.getFullStats();
   },
 
@@ -25,16 +28,19 @@ Page({
   async getFullStats() {
     this.setData({ isLoading: true });
     try {
-      const res = await api.getStats();
+      const workshopCode = inventoryWorkshop(auth, this.data.workshopCode);
+      const usesArea = !usesTextPartLocation(workshopCode);
+      const res = await api.getStats({ workshopCode });
       const lowStockParts = (res.data?.lowStockParts || []).map(item => {
         const maxStock = item.maxStock === null || item.maxStock === undefined ? null : Number(item.maxStock);
         const suggestedQuantity = maxStock === null ? null : Math.max(maxStock - (Number(item.totalStock) || 0), 0);
-        return { ...item, suggestedQuantity };
+        return { ...item, suggestedQuantity, textLocation: textPartLocation(item) };
       });
       this.setData({
         summary: res.data?.summary || this.data.summary,
         unitTotals: res.data?.unitTotals || [],
-        areaStats: res.data?.areaStats || [],
+        usesArea,
+        areaStats: usesArea ? res.data?.areaStats || [] : [],
         lowStockParts, lowStockPreview:lowStockParts.slice(0,3),
         isLoading: false,
         hasLoaded: true
@@ -65,11 +71,12 @@ Page({
     const unitText = this.data.unitTotals.length
       ? this.data.unitTotals.map(item => `${item.total}${item.unit}`).join('、')
       : '暂无数量';
-    let reportContent = `=== 备件库存统计报表 ===\n生成时间：${reportTime}\n\n`;
+    let reportContent = `=== ${this.data.workshopName}备件库存统计报表 ===\n生成时间：${reportTime}\n\n`;
     reportContent += `备件品类：${this.data.summary.materialCategoryCount}\n`;
     reportContent += `库存记录：${this.data.summary.inventoryRecords}\n`;
     reportContent += `低库存记录：${this.data.summary.lowStock}\n`;
-    reportContent += `按单位库存：${unitText}\n\n各货区分布：\n`;
+    reportContent += `按单位库存：${unitText}\n`;
+    if (this.data.areaStats.length) reportContent += '\n各货区分布：\n';
     this.data.areaStats.forEach(area => {
       reportContent += `【${area.area}】${area.count}条；${area.unitSummary}\n`;
       area.shelves.forEach(shelf => {
@@ -85,6 +92,7 @@ Page({
   },
 
   goToLowStockParts() {
-    wx.navigateTo({ url: '/pages/index/index?lowStock=1' });
+    const workshopCode = inventoryWorkshop(auth, this.data.workshopCode);
+    if (workshopCode) wx.navigateTo({ url: '/pages/index/index?lowStock=1&workshopCode=' + workshopCode });
   }
 });

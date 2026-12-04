@@ -7,7 +7,7 @@ import {emptyReferenceMetadata,spareDocumentFamilies,spareDocumentKinds,referenc
 const source=fs.readFileSync(new URL('../src/views/Knowledge.vue',import.meta.url),'utf8')
 function subject({confirm=async()=>{},save=async()=>({msg:'已保存'}),role='admin'}={}){
  const calls=[];let leave
- const context=vm.createContext({isAppSurface:()=>false,
+ const context=vm.createContext({isAppSurface:()=>false,useAppPullRefresh(){},
   ref:value=>({value}),computed:get=>({get value(){return get()}}),reactive:value=>value,onMounted(){},onBeforeUnmount(){},onBeforeRouteLeave:fn=>leave=fn,watch(){},emptyReferenceMetadata,spareDocumentFamilies,spareDocumentKinds,referenceStatusLabels,
   useRouter:()=>({currentRoute:{value:{query:{}}}}),getUser:()=>({role,id:1}),canEditAnyWorkshop:()=>role!=='viewer',userWorkshopCode:()=> 'raw_grain',isViewer:()=>role==='viewer',
   marked:{setOptions(){},parse:v=>v},DOMPurify:{sanitize:v=>v},FormData,Blob,

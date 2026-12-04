@@ -2,9 +2,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {createRequire} from 'node:module'
+import {createContext,runInContext} from 'node:vm'
 const require=createRequire(import.meta.url)
 const {baseParse}=require('@vue/compiler-dom')
-const {compile,createRenderer,h,reactive,nextTick}=require('vue/dist/vue.cjs.js')
+const {compile,createRenderer,h,reactive,nextTick,ref,computed,watch}=require('vue/dist/vue.cjs.js')
 
 function footer(file,model){
  const source=readFileSync(new URL('../src/views/'+file,import.meta.url),'utf8').split('<script')[0]
@@ -27,13 +28,12 @@ function mount(template,state){
 
 for(const [file,model,settings] of [
  ['Inventory.vue','importVisible',{file:'importFile',plan:'importPreview',checking:'importPreviewing',saving:'importSubmitting',validate:'previewImport',apply:'submitImport',scope:'importWorkshopCode'}],
- ['Equipment.vue','importVisible',{file:'importFile',plan:'importPreview',checking:'previewing',saving:'saving',validate:'previewImportFile',apply:'applyImport',scope:'importWorkshopCode'}],
  ['ModelLibrary.vue','bindingImport.visible',{file:'file',plan:'plan',checking:'loading',saving:'saving',validate:'checkBindingImport',apply:'applyBindingImport',nested:true}]
 ])test(file+' requires successful validation before exposing the single import action',async()=>{
  let validations=0,writes=0
  const value=reactive({[settings.file]:null,[settings.plan]:null,[settings.checking]:false,[settings.saving]:false,visible:true})
  const state=settings.nested?reactive({bindingImport:value}):value
- if(!settings.nested){state.importVisible=true;state[settings.scope]='raw_grain'}
+ if(!settings.nested){state.importVisible=true;state.nativeAndroid=false;state[settings.scope]='raw_grain'}
  state[settings.validate]=()=>{validations++;value[settings.plan]=settings.nested?{errors:[{reason:'invalid'}]}:{errorCount:1}}
  state[settings.apply]=()=>{writes++}
  const view=mount(footer(file,model),state)
@@ -49,4 +49,72 @@ for(const [file,model,settings] of [
   value[settings.saving]=false;value[settings.plan]=null;await nextTick()
   assert.equal(view.buttons()[1].label,'校验文件')
  }finally{view.unmount()}
+})
+
+function inventoryImport(role, browsingWorkshop) {
+ const source=readFileSync(new URL('../src/views/Inventory.vue',import.meta.url),'utf8')
+ const settings=source.slice(source.indexOf('const importBusy'),source.indexOf('const templateDownloading'))
+ const actions=source.slice(source.indexOf('function canImportInCurrentSession'),source.indexOf('function openStock'))
+ const targetWatcher=source.split('\n').find(line=>line.startsWith('watch(importWorkshopCode,'))
+ const workshopRoles={raw_grain:'raw_grain',qu_making:'qu_making',brewing:'brewing'}
+ const uploads=[]
+ let token='active-session'
+ const state={
+  viewAlive:true, initialViewToken:token, canEditAny:role==='admin'||Boolean(workshopRoles[role]),
+  getToken:()=>token, getUser:()=>({role}),
+  canEditWorkshop:code=>role==='admin'||workshopRoles[role]===code,
+  computed, watch, FormData,
+  importVisible:ref(false), importSubmitting:ref(false), importPreviewing:ref(false),
+  importWorkshopCode:ref(''), importFile:ref(null), importPreview:ref(null), importUploadRef:ref(null),
+  query:{workshopCode:browsingWorkshop}, refreshAll:()=>{}, workshopChanged:()=>{}, workshopName:code=>code,
+  ElMessage:{warning:()=>{},success:()=>{},error:()=>{}},
+  previewPartsImport:async form=>{
+   const workshopCode=form.get('workshopCode')
+   uploads.push(['preview',workshopCode,form.get('file').name])
+   return {data:{workshopCode,total:1,errorCount:0}}
+  },
+  importParts:async form=>{uploads.push(['submit',form.get('workshopCode'),form.get('file').name]);return {}}
+ }
+ const context=createContext(state)
+ runInContext([settings,actions,targetWatcher].join('\n'),context)
+ return {state,uploads,changeSession:()=>{token='different-session'}}
+}
+
+test('stock ledger imports follow the account workshop while administrators explicitly select a target',async()=>{
+ const filename='stock.xlsx',file=new File(['workbook placeholder'],filename)
+ const worker=inventoryImport('qu_making','brewing')
+ worker.state.openImport()
+ assert.equal(worker.state.importWorkshopCode.value,'qu_making')
+ worker.state.importWorkshopCode.value='brewing'
+ worker.state.handleImportFile({raw:file})
+ await worker.state.previewImport()
+ assert.deepEqual(worker.uploads,[])
+ worker.state.openImport()
+ worker.state.handleImportFile({raw:file})
+ await worker.state.previewImport()
+ await worker.state.submitImport()
+ assert.deepEqual(worker.uploads,[['preview','qu_making',filename],['submit','qu_making',filename]])
+
+ const admin=inventoryImport('admin','raw_grain')
+ admin.state.openImport()
+ assert.equal(admin.state.importWorkshopCode.value,'')
+ admin.state.handleImportFile({raw:file})
+ await admin.state.previewImport()
+ assert.deepEqual(admin.uploads,[])
+ admin.state.importWorkshopCode.value='brewing'
+ await admin.state.previewImport()
+ admin.state.importWorkshopCode.value='qu_making'
+ assert.equal(admin.state.importPreview.value,null)
+ await admin.state.submitImport()
+ await admin.state.previewImport()
+ admin.changeSession()
+ await admin.state.submitImport()
+ assert.deepEqual(admin.uploads,[['preview','brewing',filename],['preview','qu_making',filename]])
+
+ const viewer=inventoryImport('viewer','qu_making')
+ viewer.state.openImport()
+ assert.equal(viewer.state.importVisible.value,false)
+ await viewer.state.previewImport()
+ await viewer.state.submitImport()
+ assert.deepEqual(viewer.uploads,[])
 })

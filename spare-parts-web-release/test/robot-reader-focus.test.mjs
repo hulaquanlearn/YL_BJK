@@ -9,7 +9,7 @@ function page(){
  const trigger={isConnected:true,getClientRects:()=>[{}],focus(){doc.activeElement=this}}
  const doc={activeElement:trigger,body:{style:{overflow:'auto',paddingRight:'2px'},classList:{contains:()=>false}},documentElement:{clientWidth:1265},addEventListener:(name,fn)=>listeners.set(name,fn),removeEventListener:name=>listeners.delete(name)}
  let dispose
- const context=vm.createContext({useRoute:()=>({query:{}}),isAppSurface:()=>false,ref:value=>({value}),computed:fn=>({get value(){return fn()}}),onMounted(){},onBeforeUnmount:fn=>dispose=fn,nextTick:async()=>{},document:doc,window:{innerWidth:1280,getComputedStyle:()=>({paddingRight:'2px'}),matchMedia:()=>media},navigator:{userAgent:'Desktop test'},localStorage:{setItem(){},getItem(){return ''}},ElMessageBox:{},setTimeout})
+ const context=vm.createContext({useRoute:()=>({query:{}}),useAppPullRefresh(){},isAppSurface:()=>false,ref:value=>({value}),computed:fn=>({get value(){return fn()}}),onMounted(){},onBeforeUnmount:fn=>dispose=fn,nextTick:async()=>{},document:doc,window:{innerWidth:1280,getComputedStyle:()=>({paddingRight:'2px'}),matchMedia:()=>media},navigator:{userAgent:'Desktop test'},localStorage:{setItem(){},getItem(){return ''}},ElMessageBox:{},setTimeout})
  const script=fs.readFileSync(new URL('../src/views/RobotProgram.vue',import.meta.url),'utf8').match(/<script setup>([\s\S]*?)<\/script>/)[1].replace(/^import .+$/gm,'')
  vm.runInContext(script+'\nthis.state={readerFocus,sourceExpanded,assistantExpanded,sourceReader,sourcePanel,assistantPanel,assistantBody,readerKeydown,setReaderFocus,fileTreeVisible,showCompactFilePicker,selectedId,readerTab,assistantTab,analysis,history,question};',context)
  return{state:context.state,doc,listeners,media,trigger,dispose:()=>dispose()}

@@ -1,0 +1,13 @@
+{
+  "status": "passed",
+  "currentCandidate": "a64ea492900373f6dd8eef15396ca1eb78f180b04f407c612533e1c0840cbb79",
+  "detailVerified": true,
+  "checks": [
+    "desktop removes dedicated details column",
+    "Enter opens detail by order number",
+    "old records without number can still open",
+    "long order number wraps within its cell",
+    "mobile layout still displays actual stock in details"
+  ],
+  "data": "local workshop fixture"
+}
