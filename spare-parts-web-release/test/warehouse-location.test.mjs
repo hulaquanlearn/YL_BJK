@@ -7,6 +7,7 @@ import {
   PHYSICAL_ROOM_HALF_DEPTH,
   applyPhysicalShelfLayout,
   layerLocalY,
+  hasFixedShelfLocation,
   partBelongsToShelf,
   resolvePartLocation,
   sideAwareSlotLocalX,
@@ -46,6 +47,21 @@ test('falls back to discrete location fields when no six-digit code exists', () 
     locationCode: null,
     source: 'fields'
   })
+})
+
+test('text-only, missing and invalid positions never match an unnamed shelf', () => {
+  for (const part of [
+    { locationType: 'free_text', locationNote: '破曲楼一楼', shelf: null },
+    { locationCode: '001107' }, { locationCode: '160305' },
+    { locationCode: '162005' }, { locationCode: '162300' }, { shelf: 16, layer: 3 }
+  ]) {
+    assert.equal(hasFixedShelfLocation(part), false)
+    assert.equal(partBelongsToShelf(part, null), false)
+    assert.equal(partBelongsToShelf(part, 16), false)
+  }
+  assert.equal(hasFixedShelfLocation({ locationCode: '162305' }), true)
+  assert.equal(hasFixedShelfLocation({ shelf: 16, position: 2, layer: 3, location: 5 }), true)
+  assert.equal(hasFixedShelfLocation({ locationType: 'free_text', locationCode: '162305' }), false)
 })
 
 test('keeps the numbered layout and entrance-side clearance with four physical levels', () => {
@@ -135,7 +151,11 @@ test('derives per-layer slot capacity from loaded parts for older APIs', () => {
   assert.equal(slotCapacityForLocation({}, parts[2], parts), 18)
 })
 
-test('maps layer numbers from the bottom shelf upwards', () => {
+test('raw grain starts at the top and brewing keeps its bottom-up numbering', () => {
+  for (const layer of [1, 2, 3, 4]) {
+    assert.equal(layerLocalY(3.2, 4, layer, 'raw_grain'), layerLocalY(3.2, 4, 5 - layer, 'brewing'))
+    assert.equal(layerLocalY(3.2, 4, layer, 'brewing'), layerLocalY(3.2, 4, layer))
+  }
   const firstLayer = layerLocalY(3.2, 4, 1)
   const fourthLayer = layerLocalY(3.2, 4, 4)
   assert.ok(firstLayer < fourthLayer)

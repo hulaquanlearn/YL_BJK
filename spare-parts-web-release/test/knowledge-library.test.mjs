@@ -1,3 +1,4 @@
+import * as navigationHelpers from '../src/utils/knowledge-navigation-state.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -16,7 +17,7 @@ assert.deepEqual(errors,[])
 const script=descriptor.scriptSetup.content,ast=parse(script,{sourceType:'module'})
 // Execute original AST ranges, not a test-side reimplementation or regex-rewritten functions.
 const executable=ast.program.body.filter(node=>node.type!=='ImportDeclaration').map(node=>script.slice(node.start,node.end)).join('\n')
-const exposed=['libraries','desktopLibraries','requestedLibrary','libraryCategories','faultPreview','filters','entries','total','stats','categories','categoryOptions','tagSuggestions','reviewVisible','ownFaultOnly','canUseAssistant','applyLibrary','setLibrary','openLibrarySection','selectReferenceFamily','reset','setCategory','search','workshopChanged','routeQueryChanged','load','loadStats','loading','maintenanceAssistantAllowed','canAskEntry','maintenanceEntryType','maintenanceReference','openAssistant','askAssistant','maintenanceTypeChanged','assistantAuthChanged','invalidateAssistant','assistantSessionKey','assistantVisible','assistantMode','maintenanceType','aiContext','aiQuestion','aiAnswer','aiEvidence','aiMessages','aiTurns','aiLoading','openEvidenceSource','openDetail','detail','detailVisible','detailLoading','detailError','newAssistantConversation']
+const exposed=['libraries','appEntries','requestedLibrary','faultPreview','filters','entries','total','stats','categories','categoryOptions','tagSuggestions','reviewVisible','ownFaultOnly','canUseAssistant','applyLibrary','setLibrary','selectNavigation','reset','setCategory','search','workshopChanged','routeQueryChanged','load','loadStats','loading','maintenanceAssistantAllowed','canAskEntry','maintenanceEntryType','maintenanceReference','openAssistant','askAssistant','maintenanceTypeChanged','assistantAuthChanged','invalidateAssistant','assistantSessionKey','assistantVisible','assistantMode','maintenanceType','aiContext','aiQuestion','aiAnswer','aiEvidence','aiMessages','aiTurns','aiLoading','openEvidenceSource','openDetail','detail','detailVisible','detailLoading','detailError','newAssistantConversation','navigation','openCreate']
 const plain=value=>value===undefined?undefined:JSON.parse(JSON.stringify(value))
 const deferred=()=>{let resolve,reject;const promise=new Promise((yes,no)=>{resolve=yes;reject=no});return {promise,resolve,reject}}
 const settle=async()=>{for(let i=0;i<5;i++)await Promise.resolve()}
@@ -30,7 +31,7 @@ function subject({library,user={id:1,role:'admin'},token='session-1',storage=new
   replace:async value=>{calls.push({kind:'replace',value:plain(value)});route.value=app?knowledgeRoute(value.query):value},
   push:async value=>{calls.push({kind:'push',value});if(app){historyStack.push(route.value);router.options.history.state={...value.state,back:route.value.fullPath};route.value=knowledgeRoute(value.query)}},
   back:()=>{calls.push({kind:'back'});route.value=historyStack.pop()}}
- const c=vm.createContext({ref,reactive,computed,emptyReferenceMetadata,spareDocumentFamilies,spareDocumentKinds,referenceStatusLabels,isAppSurface:()=>app,useRouter:()=>router,isKnowledgeAssistantPage,returnFromKnowledgeAssistant,
+ const c=vm.createContext({...navigationHelpers,clientPlatform:()=>'web',clearSession(){},ref,reactive,computed,emptyReferenceMetadata,spareDocumentFamilies,spareDocumentKinds,referenceStatusLabels,isAppSurface:()=>app,useRouter:()=>router,isKnowledgeAssistantPage,returnFromKnowledgeAssistant,
   getUser:()=>currentUser,getToken:()=>currentToken,canEditAnyWorkshop:()=>['admin','raw_grain','qu_making','brewing'].includes(currentUser?.role),userWorkshopCode:()=>currentUser?.staffWorkshopCode||'raw_grain',isViewer:()=>currentUser?.role==='viewer',
   watch(){},useAppPullRefresh(){},onMounted:fn=>{mounted=fn},onBeforeUnmount:fn=>{unmount=fn},onBeforeRouteLeave(){},
   window:{addEventListener:(name,fn)=>events.set(name,fn),removeEventListener:name=>events.delete(name)},URL:{revokeObjectURL(){}},
@@ -67,22 +68,15 @@ test('desktop library rail, App tabs and fault scopes are real template AST cont
  const classIs=(node,name)=>node.props.some(p=>p.type===6&&p.name==='class'&&p.value?.content===name)
 
  assert.deepEqual(Object.entries(plain(subject().s.libraries)),[['maintenance','维保知识'],['equipment','设备资料'],['parts','备件资料']])
- const desktop=nodes.find(n=>n.tag==='nav'&&classIs(n,'knowledge-library-navigator'))
+ const desktop=nodes.find(n=>n.tag==='KnowledgeNavigation')
  assert.ok(desktop)
- assert.equal(prop(desktop.children.find(n=>n.type===1),'for')?.exp?.content,'(label, key) in desktopLibraries')
- assert.ok(!nodes.some(n=>classIs(n,'knowledge-library-switch')))
- const parentButton=nodes.find(n=>n.tag==='button'&&classIs(n,'knowledge-library-button'))
- assert.equal(prop(parentButton,'on','click')?.exp?.content,'openLibrarySection(key)')
- assert.equal(prop(parentButton,'bind','aria-expanded')?.exp?.content,'filters.library===key')
- const category=nodes.find(n=>n.tag==='button'&&prop(n,'on','click')?.exp?.content==='setCategory(item.category)')
- assert.equal(prop(category,'for')?.exp?.content,'item in categories')
- assert.equal(category.children.find(n=>n.tag==='b')?.children[0]?.content?.content,'item.total')
- const settings=nodes.find(n=>n.tag==='button'&&classIs(n,'knowledge-category-settings'))
- assert.equal(prop(settings,'if')?.exp?.content,"key==='maintenance' && filters.library===key && $showControl(canMaintain)")
+ assert.equal(prop(desktop,'bind','can-manage')?.exp?.content,'isAdmin')
+ assert.equal(prop(desktop,'bind','own-fault-only')?.exp?.content,'ownFaultOnly')
+ assert.equal(prop(desktop,'on','select')?.exp?.content,'selectNavigation')
  const app=nodes.find(n=>n.tag==='nav'&&classIs(n,'app-library-tabs'))
  const appButton=app.children.find(n=>n.type===1&&n.tag==='button')
- assert.equal(prop(appButton,'for')?.exp?.content,'(label,key) in libraries')
- assert.equal(prop(appButton,'on','click')?.exp?.content,'setLibrary(key)')
+ assert.equal(prop(appButton,'for')?.exp?.content,'item in appEntries')
+ assert.equal(prop(appButton,'on','click')?.exp?.content,"selectNavigation({entryId:item.id,source:item.source,category:'',family:''})")
  const scopes=nodes.filter(n=>n.tag==='el-select'&&prop(n,'model')?.exp?.content==='filters.faultField')
  assert.equal(scopes.length,2)
  for(const select of scopes){
@@ -122,33 +116,30 @@ test('App knowledge Q&A is a separate history entry that restores the verified s
  assert.equal(first.s.filters.search,'急停')
 })
 
-test('the desktop rail displays workshop-specific maintenance counts and keeps search when clearing a category',async()=>{
+test('loading workshop-specific counts retains the current filters',async()=>{
  const scopedCounts=[{category:'AGV',total:2},{category:'工作站',total:2}]
  const {s,calls}=subject({stats:async()=>({data:{total:4,categories:scopedCounts}})})
  Object.assign(s.filters,{workshopCode:'qu_making',search:'急停',category:'AGV',page:2})
  await s.loadStats()
  assert.deepEqual(calls.find(call=>call.kind==='stats').params,{workshopCode:'qu_making',library:'maintenance'})
  assert.deepEqual(plain(s.categories.value),scopedCounts)
- s.openLibrarySection('maintenance')
- await settle()
- const query=calls.findLast(call=>call.kind==='list').params
- assert.deepEqual([query.library,query.category,query.page,query.search,query.workshopCode],['maintenance','',1,'急停','qu_making'])
- assert.ok(!calls.some(call=>call.kind==='replace'))
+ await s.setLibrary('maintenance')
+ assert.deepEqual([s.filters.library,s.filters.category,s.filters.page,s.filters.search,s.filters.workshopCode],['maintenance','AGV',2,'急停','qu_making'])
+ assert.ok(!calls.some(call=>call.kind==='replace'||call.kind==='list'))
 })
 
-test('the desktop parts rail applies existing family filters and the parent clears its category filters',async()=>{
+test('selecting a navigation family clears dependent filters and keeps the search term',async()=>{
  const {s,calls}=subject()
- await s.openLibrarySection('parts')
+ await s.setLibrary('parts')
  Object.assign(s.filters,{search:'轴承',documentKind:'尺寸图',referenceManufacturer:'SKF',page:3})
- s.selectReferenceFamily('轴承与轴承座')
- await settle()
  const latest=()=>calls.findLast(call=>call.kind==='list').params
- assert.deepEqual([latest().referenceFamily,latest().referenceManufacturer,latest().documentKind,latest().page],['轴承与轴承座','SKF','尺寸图',1])
- s.selectReferenceFamily('轴承与轴承座')
- assert.equal(latest().referenceFamily,'')
- assert.equal(latest().referenceManufacturer,'SKF')
- s.openLibrarySection('parts')
- assert.deepEqual([latest().library,latest().search,latest().referenceFamily,latest().referenceManufacturer,latest().documentKind],['parts','轴承','','',''])
+ await s.selectNavigation({source:'parts',category:'',family:'轴承与轴承座'})
+ assert.deepEqual([latest().referenceFamily,latest().referenceManufacturer,latest().documentKind,latest().page],['轴承与轴承座','','',1])
+ await s.selectNavigation({source:'parts',category:'',family:''})
+ assert.deepEqual([latest().library,latest().search,latest().referenceFamily],['parts','轴承',''])
+ await s.selectNavigation({source:'equipment',category:'设备资料',family:''})
+ assert.equal(latest().library,'equipment')
+ assert.equal(latest().category,'设备资料')
 })
 
 for(const [input,expected] of [[undefined,'maintenance'],['engineering','equipment'],['unknown','equipment'],['equipment','equipment'],['parts','parts'],['maintenance','maintenance']]){
@@ -161,7 +152,10 @@ for(const staffPosition of ['maintenance','manufacturer_maintenance']){
  test(`raw_grain ${staffPosition} stays locked to maintenance across routes, reset and handlers`,async()=>{
   const {s,calls}=subject({library:'parts',user:{id:2,role:'viewer',staffPosition,staffWorkshopCode:'raw_grain'}})
   assert.equal(s.ownFaultOnly,true);assert.equal(s.filters.library,'maintenance');assert.equal(s.filters.workshopCode,'raw_grain')
-  assert.deepEqual(Object.keys(plain(s.desktopLibraries)),['maintenance'])
+  await s.navigation.load()
+  assert.equal(s.navigation.error.value,'')
+  assert.deepEqual(plain(s.appEntries.value).map(item=>item.source),['maintenance'])
+  assert.deepEqual(plain(s.navigation.items.value[0].children).map(item=>item.value),['AGV','工作站'])
   for(const library of ['equipment','engineering','parts','maintenance']){assert.equal(s.requestedLibrary({library}),'maintenance');await s.setLibrary(library)}
   s.routeQueryChanged({library:'parts',search:'轴承'});s.reset();await settle()
   assert.equal(s.filters.library,'maintenance');assert.equal(s.filters.workshopCode,'raw_grain');assert.equal(s.filters.type,'fault')
@@ -181,9 +175,9 @@ test('switching each library clears incompatible state and dialogs but preserves
   assert.equal(s.reviewVisible.value,false);assert.equal(s.assistantVisible.value,false);assert.equal(s.aiAnswer.value,'')
   const route=calls.filter(c=>c.kind==='replace').at(-1).value.query
   assert.equal(route.library,library==='maintenance'?undefined:library);assert.equal(route.entryId,undefined)
-  if(library==='parts')assert.deepEqual(plain(s.categoryOptions.value),['备件资料'])
-  else if(library==='maintenance')assert.deepEqual(plain(s.categoryOptions.value),['AGV','工作站'])
-  else assert.ok(!s.categoryOptions.value.includes('备件资料')&&!s.categoryOptions.value.includes('故障经验'))
+  await s.openCreate();if(library==='parts')assert.deepEqual(plain(s.categoryOptions.value).map(item=>item.value),['备件资料'])
+  else if(library==='maintenance')assert.deepEqual(plain(s.categoryOptions.value).map(item=>item.value),['AGV','工作站'])
+  else assert.ok(!s.categoryOptions.value.some(item=>['备件资料','故障经验'].includes(item.value)))
  }
  assert.deepEqual(calls.filter(c=>['list','stats'].includes(c.kind)).map(c=>[c.kind,c.params.library]),[['list','parts'],['stats','parts'],['list','maintenance'],['stats','maintenance'],['list','equipment'],['stats','equipment']])
 })
@@ -236,7 +230,7 @@ test('late list and statistics cannot overwrite a newer library',async()=>{
  const {s}=subject({library:'equipment',list:p=>p.library==='equipment'?oldList.promise:Promise.resolve({data:[{id:'parts'}],total:1}),stats:p=>p.library==='equipment'?oldStats.promise:Promise.resolve({data:{total:1,categories:[{category:'备件资料'}],tags:['SKF']}})})
  const first=s.load(),second=s.loadStats();await s.setLibrary('parts')
  oldList.resolve({data:[{id:'old'}],total:90});oldStats.resolve({data:{total:90,categories:[{category:'旧分类'}],tags:['旧标签']}});await Promise.all([first,second])
- assert.equal(s.entries.value[0].id,'parts');assert.equal(s.total.value,1);assert.equal(s.stats.total,1);assert.deepEqual(plain(s.categoryOptions.value),['备件资料']);assert.deepEqual(plain(s.tagSuggestions.value),['SKF'])
+ assert.equal(s.entries.value[0].id,'parts');assert.equal(s.total.value,1);assert.equal(s.stats.total,1);assert.deepEqual(navigationHelpers.navigationCategoryOptions({items:s.navigation.items.value,source:s.filters.library}).map(item=>item.value),['备件资料']);assert.deepEqual(plain(s.tagSuggestions.value),[],'statistics cannot populate editor suggestions')
 })
 
 for(const [label,user,allowed] of [

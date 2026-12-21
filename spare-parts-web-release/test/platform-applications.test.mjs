@@ -72,11 +72,11 @@ test('an old account response cannot populate a new account usage page',async()=
  let token='first',resolve,state;const Empty={render:()=>null},Component=component('PersonalUsage.vue',{Vue:{...Vue,onMounted(){},onBeforeUnmount(){}},getPersonalUsage:()=>new Promise(r=>{resolve=r}),getToken:()=>token,getUser:()=>({id:1,role:'admin'}),OpenaiPlatformUsage:Empty,ProviderApplications:Applications},'data,load,loading');
  Component.setup({},{expose:s=>{state=s}});const task=state.load();token='second';resolve({data:{private:'OLD'}});await task;assert.equal(state.data.value,null);
 });
-test('the GPT card labels stale source, exact metrics and pending costs without a manual reload',async()=>{
+test('the GPT card shows exact metrics and pending costs without the statistics explanation',async()=>{
  let calls=0,state
  const fixture={status:'partial',stale:true,source:'本机同步 · OpenAI 平台',from:'2026-11-01',to:'2026-11-02',
   checkedAt:'2026-11-03T04:00:00Z',totals:{modelCalls:307,totalTokens:19430097,inputTokens:19194937,
-   outputTokens:235160,cachedTokens:16814326},costPending:true,costUsd:null,scope:'目标密钥的跨应用用量'}
+   outputTokens:235160,cachedTokens:16814326},costPending:true,costUsd:null,scope:'目标密钥的跨应用用量',message:'本机采集快照'}
  const Component=component('OpenaiPlatformUsage.vue',{
   Vue:{...Vue,onMounted(){},onBeforeUnmount(){}},getOpenaiPlatformUsage:async()=>{calls++;return{data:fixture}},
   getToken:()=> 'test-session',getUser:()=>({id:1,role:'admin'})
@@ -86,8 +86,8 @@ test('the GPT card labels stale source, exact metrics and pending costs without 
  const app=Vue.createSSRApp({render:()=>render({},[])})
  app.component('ElButton',{setup:(_,ctx)=>()=>Vue.h('button',ctx.slots.default?.())})
  const html=await renderToString(app)
- for(const value of ['GPT API','19,430,097','待出账','快照超过 36 小时','2026-11-01 至 2026-11-02 · UTC','目标密钥的跨应用用量']) assert.ok(html.includes(value),value)
- assert.doesNotMatch(html,/刷新快照|刷新统计/)
+ for(const value of ['GPT API','19,430,097','待出账','快照超过 36 小时','2026-11-01 至 2026-11-02 · UTC']) assert.ok(html.includes(value),value)
+ assert.doesNotMatch(html,/刷新快照|刷新统计|统计口径|目标密钥的跨应用用量|本机采集快照/)
  assert.ok(!html.includes(fixture.source))
  assert.equal(calls,1)
 })

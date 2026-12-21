@@ -19,6 +19,21 @@ function source(path, value) {
 }
 const stubs = {
 'android/Manifest.java': `package android; public final class Manifest { public static final class permission { public static final String CAMERA="camera"; } }`,
+'android/app/AlertDialog.java': `package android.app;
+public class AlertDialog {
+ public interface CancelListener {void onCancel(AlertDialog d);} public CancelListener cancelListener; public boolean showing;
+ public void setOnCancelListener(CancelListener l){cancelListener=l;}
+ public void show(){showing=true;} public void dismiss(){showing=false;} public void cancel(){if(cancelListener!=null)cancelListener.onCancel(this);}
+ public interface Listener {void click(AlertDialog dialog,int button);}
+ public static class Builder {
+  public Builder(Activity a){} public Builder setTitle(String text){return this;}
+  public Builder setNegativeButton(String text,Listener cb){return this;}
+  public Builder setPositiveButton(String text,Listener cb){return this;}
+  public AlertDialog show(){return new AlertDialog();}
+ }
+}`,
+'cn/digitalworkbench/mobile/AppDialog.java': `package cn.digitalworkbench.mobile; public class AppDialog extends android.app.AlertDialog { public static AppDialog exporting(android.app.Activity a,Runnable cancel){AppDialog d=new AppDialog();d.setOnCancelListener(x->cancel.run());d.show();return d;} }`,
+'android/provider/Settings.java': `package android.provider; public class Settings {public static final String ACTION_APPLICATION_DETAILS_SETTINGS="settings";}`,
 'android/app/Activity.java': `package android.app;
 import java.io.File; import android.content.*; import android.net.Uri;
 public class Activity {
@@ -27,6 +42,8 @@ public class Activity {
  public final java.util.List<Integer> requests=new java.util.ArrayList<>();
  public final java.util.List<Intent> intents=new java.util.ArrayList<>(); public final java.util.List<Uri> revoked=new java.util.ArrayList<>();
  public final ContentResolver resolver=new ContentResolver();
+ public boolean shouldShowRequestPermissionRationale(String permission){return false;}
+ public void startActivity(Intent intent){intents.add(intent);}
  public Activity(File cache){this.cache=cache;}
  public File getCacheDir(){return cache;} public String getPackageName(){return "qa.synthetic";}
  public void startActivityForResult(Intent intent,int request){if(throwLaunch)throw new IllegalStateException("no handler");intents.add(intent);requests.add(request);}
@@ -35,20 +52,13 @@ public class Activity {
  public void revokeUriPermission(Uri uri,int flags){revoked.add(uri);}
  public ContentResolver getContentResolver(){return resolver;}
 }`,
-'android/app/ProgressDialog.java': `package android.app;
-public class ProgressDialog {
- public interface CancelListener {void onCancel(ProgressDialog d);} public CancelListener cancelListener; public boolean showing;
- public ProgressDialog(Activity a){} public void setTitle(String s){} public void setMessage(String s){}
- public void setCanceledOnTouchOutside(boolean b){} public void setOnCancelListener(CancelListener l){cancelListener=l;}
- public void show(){showing=true;} public void dismiss(){showing=false;} public void cancel(){if(cancelListener!=null)cancelListener.onCancel(this);}
-}`,
 'android/content/Intent.java': `package android.content;
 import android.net.Uri; import java.util.*;
 public class Intent {
  public static final String ACTION_CREATE_DOCUMENT="create", CATEGORY_OPENABLE="open", EXTRA_TITLE="title", EXTRA_ALLOW_MULTIPLE="multi";
  public static final int FLAG_GRANT_WRITE_URI_PERMISSION=2, FLAG_GRANT_READ_URI_PERMISSION=1;
  public String action,type; public int flags; public Uri data; public ClipData clip; public final Map<String,Object> extras=new HashMap<>();
- public Intent(){} public Intent(String a){action=a;} public Intent addCategory(String s){return this;} public Intent setType(String s){type=s;return this;}
+ public Intent(String a,Uri u){action=a;data=u;} public Intent(){} public Intent(String a){action=a;} public Intent addCategory(String s){return this;} public Intent setType(String s){type=s;return this;}
  public Intent putExtra(String s,Object value){extras.put(s,value);return this;} public Intent addFlags(int f){flags|=f;return this;}
  public Intent setClipData(ClipData c){clip=c;return this;} public ClipData getClipData(){return clip;}
  public Intent setData(Uri u){data=u;return this;} public Uri getData(){return data;} public String getStringExtra(String k){return (String)extras.get(k);}
@@ -65,6 +75,7 @@ public class ContentResolver {public ByteArrayOutputStream saved=new ByteArrayOu
 'android/content/pm/PackageManager.java': `package android.content.pm; public class PackageManager {public static final int PERMISSION_GRANTED=0, PERMISSION_DENIED=-1;}`,
 'android/net/Uri.java': `package android.net; import java.net.*; import java.nio.charset.StandardCharsets; import java.util.*;
 public class Uri {
+ public static Uri fromParts(String scheme,String value,String fragment){return parse(scheme+":"+value);}
  final String raw; final URI uri; private Uri(String s){raw=s;uri=URI.create(s);} public static Uri parse(String s){return new Uri(s);}
  public String getScheme(){return uri.getScheme();} public String getEncodedAuthority(){return uri.getRawAuthority();}
  public String getAuthority(){return uri.getAuthority();} public String getUserInfo(){return uri.getUserInfo();}
@@ -126,7 +137,7 @@ public class JointReviewChecks {
  static void callStage(WebExports e,String name,int...args)throws Exception{for(Method method:WebExports.class.getDeclaredMethods()){if(!method.getName().equals(name))continue;method.setAccessible(true);Object[] values=new Object[method.getParameterCount()];int offset=values.length==args.length?0:1;if(offset==1)values[0]=field(e,"job");for(int i=0;i<args.length;i++)values[i+offset]=args[i];method.invoke(e,values);return;}throw new AssertionError("Missing stage "+name);}
  static WebView web(){return new WebView(ORIGIN+"/fire-inspection");}
  static WebExports exports(Activity a,WebView w){return new WebExports(a,w,ORIGIN);}
- static void cancel(WebExports e)throws Exception{((ProgressDialog)field(e,"progress")).cancel();}
+ static void cancel(WebExports e)throws Exception{((AlertDialog)field(e,"progress")).cancel();}
  static void begin(WebExports e,String suffix){e.download("blob:"+ORIGIN+"/"+suffix,"","application/pdf");}
  static String state(boolean ready,int size,int count)throws Exception{return new JSONObject().put("ready",ready).put("name","synthetic.pdf").put("mime","application/pdf").put("size",size).put("count",count).toString();}
  static final class Selected implements ValueCallback<Uri[]> {int calls;Uri[] value;public void onReceiveValue(Uri[] v){calls++;value=v;}}
@@ -134,9 +145,9 @@ public class JointReviewChecks {
  static NativeFireTools fire(Activity a,WebView w,String[] account){return new NativeFireTools(a,w,ORIGIN,()->true,()->account[0]);}
  public static void main(String[] args)throws Exception {
   scratch=new File(args[0]);
-  test("cancel/retry ignores old export-start callback",()->{Activity a=activity();WebView w=web();WebExports e=exports(a,w);try{begin(e,"A");WebView.Call old=w.last();ProgressDialog oldDialog=(ProgressDialog)field(e,"progress");cancel(e);begin(e,"B");int queued=w.calls.size();old.reply("null");check(w.calls.size()==queued,"cancelled A callback started polling B");check((boolean)field(e,"busy"),"B must remain active");oldDialog.cancel();check((boolean)field(e,"busy"),"old dialog cancel listener cancelled B");}finally{e.close();}});
-  test("cancel/retry ignores old export-metadata error",()->{Activity a=activity();WebView w=web();WebExports e=exports(a,w);try{begin(e,"A");w.last().reply("null");WebView.Call old=w.last();cancel(e);begin(e,"B");old.reply(new JSONObject().put("error","synthetic old error").toString());check((boolean)field(e,"busy"),"cancelled A metadata error cancelled B");check(((ProgressDialog)field(e,"progress")).showing,"B progress was dismissed by A");}finally{e.close();}});
-  test("cancel/retry ignores old export-chunk error",()->{Activity a=activity();WebView w=web();WebExports e=exports(a,w);try{begin(e,"A");callStage(e,"pollChunk",0,1,1,0);WebView.Call old=w.last();cancel(e);begin(e,"B");old.reply("\\\"ERROR\\\"");check((boolean)field(e,"busy"),"cancelled A chunk error failed current B");check(((ProgressDialog)field(e,"progress")).showing,"B progress was dismissed by A");}finally{e.close();}});
+  test("cancel/retry ignores old export-start callback",()->{Activity a=activity();WebView w=web();WebExports e=exports(a,w);try{begin(e,"A");WebView.Call old=w.last();AlertDialog oldDialog=(AlertDialog)field(e,"progress");cancel(e);begin(e,"B");int queued=w.calls.size();old.reply("null");check(w.calls.size()==queued,"cancelled A callback started polling B");check((boolean)field(e,"busy"),"B must remain active");oldDialog.cancel();check((boolean)field(e,"busy"),"old dialog cancel listener cancelled B");}finally{e.close();}});
+  test("cancel/retry ignores old export-metadata error",()->{Activity a=activity();WebView w=web();WebExports e=exports(a,w);try{begin(e,"A");w.last().reply("null");WebView.Call old=w.last();cancel(e);begin(e,"B");old.reply(new JSONObject().put("error","synthetic old error").toString());check((boolean)field(e,"busy"),"cancelled A metadata error cancelled B");check(((AlertDialog)field(e,"progress")).showing,"B progress was dismissed by A");}finally{e.close();}});
+  test("cancel/retry ignores old export-chunk error",()->{Activity a=activity();WebView w=web();WebExports e=exports(a,w);try{begin(e,"A");callStage(e,"pollChunk",0,1,1,0);WebView.Call old=w.last();cancel(e);begin(e,"B");old.reply("\\\"ERROR\\\"");check((boolean)field(e,"busy"),"cancelled A chunk error failed current B");check(((AlertDialog)field(e,"progress")).showing,"B progress was dismissed by A");}finally{e.close();}});
   test("cancel/retry ignores old chunk-start callback",()->{Activity a=activity();WebView w=web();WebExports e=exports(a,w);try{begin(e,"A");callStage(e,"readChunk",0,1,1);WebView.Call old=w.last();cancel(e);begin(e,"B");int queued=w.calls.size();old.reply("null");check(w.calls.size()==queued,"old FileReader callback polled current B");}finally{e.close();}});
   skip("successful export keeps exact synthetic bytes", "native cache/SAF copy requires JVM file IO; not exercised");
   test("untrusted export URL is rejected before JS",()->{Activity a=activity();WebView w=web();WebExports e=exports(a,w);try{e.download("https://other.invalid/x.pdf","","application/pdf");check(w.calls.isEmpty(),"cross-origin export ran JS");check(!(boolean)field(e,"busy"),"rejected export stayed busy");}finally{e.close();}});

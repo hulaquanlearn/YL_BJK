@@ -85,42 +85,39 @@ async function makePartsErrorWorkbook(sourceBuffer, errors) {
     }
   }
 
-  const resultColumn = sheet.columnCount + 1;
-  const reasonColumn = resultColumn + 1;
-  const suggestionColumn = resultColumn + 2;
+  // Only copy rejected rows, never unrelated sheets or live formulas.
+  const out = new ExcelJS.Workbook();
+  const dest = out.addWorksheet(sheet.name, {views:[{state:'frozen',ySplit:1}]});
   const header = sheet.getRow(headerRowNumber);
-  header.getCell(resultColumn).value = '校验结果';
-  header.getCell(reasonColumn).value = '错误原因';
-  header.getCell(suggestionColumn).value = '修改建议';
-  for (const column of [resultColumn, reasonColumn, suggestionColumn]) {
-    header.getCell(column).font = { bold: true, color: { argb: 'FFFFFFFF' } };
-    header.getCell(column).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFC2410C' } };
-    header.getCell(column).alignment = { vertical: 'middle', horizontal: 'center' };
-  }
-  sheet.getColumn(resultColumn).width = 12;
-  sheet.getColumn(reasonColumn).width = 48;
-  sheet.getColumn(suggestionColumn).width = 58;
-
+  const fields = [];
+  header.eachCell((c,n) => {
+    if (!['原行号','校验结果','错误原因','修改建议'].includes(c.text.trim())) fields.push(n);
+  });
+  dest.columns = fields.map(n=>({header:header.getCell(n).text,width:Math.max(16, Math.min(46,sheet.getColumn(n).width||18))}))
+    .concat([{header:'原行号',width:12},{header:'错误原因',width:44},{header:'修改建议',width:48}]);
+  dest.getRow(1).eachCell(c=>{c.font={bold:true,color:{argb:'FFFFFFFF'}};c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF274362'}}});
   const grouped = new Map();
-  for (const error of errors) {
-    const rowNumber = Number(error.row);
-    if (!Number.isInteger(rowNumber) || rowNumber <= headerRowNumber) continue;
-    const list = grouped.get(rowNumber) || [];
-    list.push(error);
-    grouped.set(rowNumber, list);
+  for (const e of errors) {
+    if (!Number.isSafeInteger(e.row) || e.row <= headerRowNumber || e.row > sheet.rowCount) continue;
+    if (!grouped.has(e.row)) grouped.set(e.row,[]);
+    grouped.get(e.row).push(e);
   }
-  for (let rowNumber = headerRowNumber + 1; rowNumber <= sheet.rowCount; rowNumber += 1) {
-    const row = sheet.getRow(rowNumber);
-    const rowErrors = grouped.get(rowNumber) || [];
-    row.getCell(resultColumn).value = rowErrors.length ? '需修改' : '通过';
-    row.getCell(reasonColumn).value = rowErrors.map(error => `${error.field}：${error.reason}`).join('\n');
-    row.getCell(suggestionColumn).value = [...new Set(rowErrors.map(error => error.suggestion))].join('\n');
-    row.getCell(resultColumn).font = { bold: true, color: { argb: rowErrors.length ? 'FFC2410C' : 'FF15803D' } };
-    row.getCell(reasonColumn).alignment = { vertical: 'top', wrapText: true };
-    row.getCell(suggestionColumn).alignment = { vertical: 'top', wrapText: true };
-    if (rowErrors.length) row.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFF7ED' } };
+  for (const [n,list] of [...grouped].sort(([a],[b])=>a-b)) {
+    const original=sheet.getRow(n);
+    const values=fields.map(i=>{
+      const c=original.getCell(i);
+      return c.value && typeof c.value==='object' ? c.text : c.value;
+    });
+    const reasons=[...new Set(list.map(e=>e.field+'：'+e.reason))].join('\n');
+    const suggestions=[...new Set(list.map(e=>e.suggestion))].join('\n');
+    const line=dest.addRow([...values,n,reasons,suggestions]);
+    fields.forEach((i,k)=>{line.getCell(k+1).numFmt=original.getCell(i).numFmt || 'General'});
+    for(const col of [fields.length+2,fields.length+3])line.getCell(col).alignment={vertical:'middle',wrapText:true};
+    line.getCell(fields.length+2).font={color:{argb:'FF92400E'}};
+    line.height=Math.min(360,Math.max(32,list.length*28,Math.ceil(Math.max(reasons.length,suggestions.length)/20)*17));
   }
-  return workbook.xlsx.writeBuffer();
+  dest.autoFilter={from:{row:1,column:1},to:{row:dest.rowCount,column:dest.columnCount}};
+  return out.xlsx.writeBuffer();
 }
 
 function sendXlsx(res, filename, buffer) {

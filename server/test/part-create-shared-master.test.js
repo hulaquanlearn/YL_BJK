@@ -6,6 +6,7 @@ const vm = require('node:vm');
 const { ApiError } = require('../src/utils');
 const { normalizeWorkshopCode, assertWorkshopWrite } = require('../src/workshop-scope');
 const { parseNonNegativeQuantity } = require('../src/inventory-guards');
+const { parseInventoryPrice } = require('../src/inventory-price');
 const { changedSharedDescriptors } = require('../src/part-import-identity');
 const { warehouseJoin } = require('../src/warehouse-join');
 const { decoratePartRows } = require('../src/model-reviews');
@@ -33,7 +34,7 @@ function fixture({ shared = true, existing = true, duplicate = false } = {}) {
   vm.runInNewContext(source.slice(start, end), {
     router: { post(_url, ...chain) { handler = chain.at(-1); } },
     requireAnyWorkshopEditor() {}, asyncHandler: fn => fn,
-    normalizeWorkshopCode, assertWorkshopWrite, parseNonNegativeQuantity, changedSharedDescriptors, warehouseJoin,
+    normalizeWorkshopCode, assertWorkshopWrite, parseNonNegativeQuantity, parseInventoryPrice, changedSharedDescriptors, warehouseJoin,
     pool: { getConnection: async () => { state.connections++; return connection; } }, ApiError,
     optionalValue: value => value == null || value === '' ? null : value,
     resolveWarehouse: async (_connection, data) => ({ code: 'AREA_A', name: '本车间库', workshopCode: data.workshopCode }),
@@ -71,7 +72,7 @@ test('same shared master may get a local workshop location with independent unit
   assert.match(usage.sql, /COALESCE\(workshop_code,'raw_grain'\)<>\?/);
   const insert = f.state.writes.find(row => row.sql.includes('INSERT INTO inventory'));
   assert.equal(insert.args[2], 'raw_grain');
-  assert.deepEqual(insert.args.slice(10), [2, '套', 3, 9, 12.5]);
+  assert.deepEqual(insert.args.slice(10), [2, '套', 3, 9, 12.5, true]);
   const locationCheck = f.state.queries.find(row => row.sql.startsWith('SELECT i.id'));
   assert.match(locationCheck.sql, /LEFT JOIN warehouses existing_warehouse/);
   assert.doesNotMatch(locationCheck.sql, /SELECT id\s+FROM inventory i/);

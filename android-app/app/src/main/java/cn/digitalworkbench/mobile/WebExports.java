@@ -1,7 +1,7 @@
 package cn.digitalworkbench.mobile;
 
 import android.app.Activity;
-import android.app.ProgressDialog;
+import android.app.AlertDialog;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Handler;
@@ -27,7 +27,7 @@ final class WebExports {
     private String job, name, mime;
     private File file;
     private FileOutputStream output;
-    private ProgressDialog progress;
+    private AlertDialog progress;
     WebExports(Activity activity, WebView web, String origin) { this.activity = activity; this.web = web; this.origin = origin; }
     private boolean trusted() {
         if (closed || web.getUrl() == null) return false;
@@ -44,7 +44,7 @@ final class WebExports {
         if (!blob && (!"https".equals(uri.getScheme()) || !origin.equals(uri.getScheme() + "://" + uri.getEncodedAuthority()) || uri.getUserInfo() != null)) { toast("仅支持当前服务器的文件导出"); return; }
         busy = true; job = UUID.randomUUID().toString(); mime = type == null || type.isEmpty() ? "application/octet-stream" : type;
         final String expected = job;
-        progress = new ProgressDialog(activity); progress.setTitle("准备导出文件"); progress.setMessage("请稍候，文件准备好后可选择保存位置"); progress.setCanceledOnTouchOutside(false); progress.setOnCancelListener(d -> { if (current(expected)) fail(null); }); progress.show();
+        progress = AppDialog.exporting(activity, () -> { if (current(expected)) fail(null); });
         String script = "(()=>{const key=" + JSONObject.quote(expected) + ";window.__wbExports=window.__wbExports||{};const s=window.__wbExports[key]={ready:false};(async()=>{try{const u=" + JSONObject.quote(url)
             + ";const h={};if(!u.startsWith('blob:')&&new URL(u).pathname.startsWith('/api/')){const t=localStorage.getItem('spare_parts_auth_token');if(t)h.Authorization='Bearer '+t}"
             + "let b=u.startsWith('blob:')?window.__workbenchExportBlobs?.get(u):null;if(!(b instanceof Blob)){const r=await fetch(u,{credentials:'same-origin',headers:h,redirect:'error'});if(!r.ok)throw Error();b=await r.blob()}if(b.size>" + MAX + ")throw Error('large');"

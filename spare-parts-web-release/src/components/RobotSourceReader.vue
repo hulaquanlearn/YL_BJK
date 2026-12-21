@@ -12,7 +12,7 @@
 <script setup>
 import {computed,ref,watch,nextTick} from 'vue'
 import {rapidDocument} from '../utils/rapid-reader.mjs'
-import {explanationReview} from '../utils/robot-program.mjs'
+import {annotationsForFile,explanationReview} from '../utils/robot-program.mjs'
 const props=defineProps({file:{type:Object,required:true},notes:{type:Array,default:()=>[]},onlyNotes:Boolean,highlight:Object})
 const toolsOpen=ref(false)
 const wrap=ref(false),showNotes=ref(true),viewport=ref(null)
@@ -20,9 +20,9 @@ function savedTheme(){try{return localStorage.getItem('robot-code-theme')!=='lig
 const dark=ref(savedTheme())
 function toggleTheme(){dark.value=!dark.value;try{localStorage.setItem('robot-code-theme',dark.value?'dark':'light')}catch{}}
 const document=computed(()=>rapidDocument(props.file.text||''))
-const notesAt=computed(()=>{const map=new Map();for(const note of props.notes)if(note.fileId===props.file.id){if(!map.has(note.line))map.set(note.line,[]);map.get(note.line).push(note.text)}return map})
+const notesAt=computed(()=>{const map=new Map();for(const note of annotationsForFile(props.file,props.notes)){if(!map.has(note.line))map.set(note.line,[]);map.get(note.line).push(note.text)}return map})
 const shownNotes=computed(()=>showNotes.value?notesAt.value:new Map())
-const visible=computed(()=>document.value.lines.filter(line=>!props.onlyNotes||notesAt.value.has(line.number)))
+const visible=computed(()=>props.onlyNotes&&notesAt.value.size?document.value.lines.filter(line=>notesAt.value.has(line.number)):document.value.lines)
 async function reveal(range){await nextTick();const element=viewport.value?.querySelector('#robot-line-'+Number(range.startLine));if(element){const scroller=viewport.value,top=scroller.scrollTop+element.getBoundingClientRect().top-scroller.getBoundingClientRect().top-scroller.clientHeight/2;scroller.scrollTo({top:Math.max(0,top),behavior:'smooth'})}}
 function captureScroll(){
  const scroller=viewport.value;if(!scroller)return null

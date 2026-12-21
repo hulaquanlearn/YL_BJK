@@ -15,7 +15,7 @@ function enforceReadOnly(req, _res, next) {
   if ((req.method === 'PATCH' && /^\/knowledge\/[1-9]\d*\/fault-content$/.test(req.path) ||
        req.method === 'POST' && /^\/knowledge\/maintenance-review\/[1-9]\d*$/.test(req.path)) &&
       require('./knowledge-fault-access').isKnowledgeTechnician(req.user)) return next();
-  if (req.method === 'POST' && ['/inventory-orders','/inventory-card-recognitions'].includes(req.path) && req.user?.role === 'viewer'
+  if (req.method === 'POST' && ['/inventory-orders','/inventory-card-recognitions','/inventory-count-photos'].includes(req.path) && req.user?.role === 'viewer'
     && WORKSHOP_CODES.has(req.user.workshopCode)) return next();
   // Questions produce answers and internal usage records, not business changes.
   if (req.method === 'POST' && ['/ai/chat','/ai/inquiry'].includes(req.path)) return next();
@@ -34,7 +34,7 @@ function inventoryOrderScope(user, requestedWorkshopCode = '') {
 }
 
 function inventoryOrderSubmitScope(user, requestedWorkshopCode) {
-  if (require('./raw-staff-access').isRawEmployee(user)) throw new ApiError(403, '原粮车间员工仅可查看备件');
+  if (require('./raw-staff-access').isRawEmployee(user)) throw new ApiError(403, '当前岗位无权提交盘点单');
   const assigned = inventoryOrderScope(user);
   const requested = normalizeWorkshopCode(requestedWorkshopCode);
   if (assigned && requested && assigned !== requested) {

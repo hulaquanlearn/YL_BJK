@@ -13,13 +13,21 @@ function buildQuery(params = {}) {
 function request(path, options = {}) {
   const method = options.method || 'GET';
   const endpoint = path.split('?')[0];
-  if (auth.isRawEmployee() && !endpoint.startsWith('/auth/') && endpoint !== '/health'
-    && !(['GET','HEAD'].includes(method.toUpperCase()) && /^(?:\/parts(?:\/\d+)?|\/filters|\/dashboard|\/warehouse-areas|\/warehouse-layout|\/staging-points|\/part-models|\/part-model-library)$/.test(endpoint))) {
-    return Promise.reject(Object.assign(new Error('原粮车间员工仅可查看备件'), {statusCode:403}));
+  if (/^\/inventory-orders(?:\/|$)/.test(endpoint)) {
+    const read = ['GET','HEAD'].includes(method.toUpperCase());
+    if (!(read ? auth.canReadInventoryOrders() : auth.canSubmitInventory())) {
+      return Promise.reject(Object.assign(new Error(read ? '当前账号无权查看盘点记录' : '当前账号无权提交盘点单'), {statusCode:403}));
+    }
   }
-  if (auth.isViewer() && !['GET','HEAD','OPTIONS'].includes(method.toUpperCase())
+  const personalMessage = method==='GET'&&['/messages','/messages/events'].includes(endpoint)||method==='POST'&&endpoint==='/messages/read';
+  if (!personalMessage && auth.isRawEmployee() && !endpoint.startsWith('/auth/') && endpoint !== '/health'
+    && !(['GET','HEAD'].includes(method.toUpperCase()) && /^(?:\/parts(?:\/\d+)?|\/filters|\/dashboard|\/warehouse-areas|\/warehouse-layout|\/staging-points|\/part-models|\/part-model-library)$/.test(endpoint))) {
+    return Promise.reject(Object.assign(new Error('当前岗位无权在小程序使用此功能'), {statusCode:403}));
+  }
+  if (!personalMessage && auth.isViewer() && !['GET','HEAD','OPTIONS'].includes(method.toUpperCase())
+    && !(method==='POST' && /^\/repair-orders\/(?:mail\/(?:code|bind|unbind)|mini\/subscribe|[1-9]\d{0,15}\/accept)$/.test(endpoint) && auth.canRepair(undefined,true))
     && !['/auth/login','/auth/logout','/auth/change-password','/auth/profile','/ai/inquiry',
-      ...(auth.canSubmitInventory() ? ['/inventory-orders'] : [])].includes(path.split('?')[0])) {
+      '/inventory-orders'].includes(endpoint)) {
     const error=new Error('权限不足：车间人员可提交所属车间盘点单，但不能修改备件');
     error.statusCode=403;
     return Promise.reject(error);
@@ -80,6 +88,17 @@ function readInventory(path, params, fixedWorkshop = false) {
 }
 
 module.exports = {
+  messageSummary: () => request('/messages/events'),
+  messages: params => request('/messages'+buildQuery(params)),
+  readMessages: data => request('/messages/read',{method:'POST',data}),
+  myMail: () => request('/repair-orders/mail'),
+  sendMailCode: email => request('/repair-orders/mail/code',{method:'POST',data:{email},timeout:45000}),
+  bindMyMail: data => request('/repair-orders/mail/bind',{method:'POST',data}),
+  unbindMyMail: () => request('/repair-orders/mail/unbind',{method:'POST',data:{}}),
+  repairInbox: (id,page) => request('/repair-orders/'+buildQuery(id?{id}:{filter:'mine',page})),
+  repairMini: () => request('/repair-orders/mini'),
+  repairSubscribe: data => request('/repair-orders/mini/subscribe',{method:'POST',data}),
+  repairAccept: id => request('/repair-orders/'+encodeURIComponent(id)+'/accept',{method:'POST',data:{}}),
   login: data => request('/auth/login', { method: 'POST', data, public: true }),
   getMe: () => request('/auth/me'),
   logout: () => request('/auth/logout', { method: 'POST' }),

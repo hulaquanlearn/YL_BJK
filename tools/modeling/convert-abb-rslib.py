@@ -32,9 +32,10 @@ class Reader:
 
 def graphics(data, include_uv=False):
     r, materials, faces = Reader(data), [], []
-    assert r.read('I') in (20,21), 'Only graphics stream versions 20 and 21 are supported'
+    version = r.read('I')
+    assert version in (19,20,21), 'Unsupported graphics stream version'
     for _ in range(r.read('I')):
-        material = r.read('36f')
+        material = r.read('35f' if version == 19 else '36f')
         materials.append(material[5:9])  # diffuse RGBA
     assert r.read('i') == -1
     for lod_index in range(r.read('I')):

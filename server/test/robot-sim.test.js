@@ -241,6 +241,52 @@ test('仿真按源码执行、在真实等待行停下，用户信号满足后�
   assert.equal(result.state.signals.do1,1);
 });
 
+test('WaitUntil 只列未满足的信号并保留候选分支，再用模拟值从原行继续',async()=>{
+  const source=`MODULE Logic
+PROC main()
+SetDO doRequest,1;
+WaitUntil diReady=1 AND (giPosition>=3 OR (NOT diOverride));
+SetDO doComplete,1;
+ENDPROC
+ENDMODULE`;
+  const parsed=await parseBackup(await zipFiles({'Backup/RAPID/TASK1/PROGMOD/Logic.mod':source}),'wait-diagnostic.zip');
+  parsed.signals=[{name:'diReady',type:'DI'},{name:'giPosition',type:'GI'},{name:'diOverride',type:'DI'}];
+  const created=createSimulation(parsed,{routine:'main',signals:{diOverride:1}});
+  const first=advanceSimulation(parsed,{state:created.state});
+  assert.equal(first.stop.line,4);
+  assert.deepEqual(first.stop.needs,[
+    {kind:'signal',name:'diReady',type:'DI',current:0,defaulted:true,operator:'=',expected:1},
+    {kind:'signal',name:'giPosition',type:'GI',current:0,defaulted:true,operator:'>=',expected:3},
+    {kind:'signal',name:'diOverride',type:'DI',current:1,defaulted:false,operator:'=',expected:0}
+  ]);
+  const second=advanceSimulation(parsed,{state:first.state,signals:{DIREADY:1,giPosition:2}});
+  assert.equal(second.stop.line,4);
+  assert.deepEqual(second.stop.needs.map(({name,current})=>[name,current]),[['giPosition',2],['diOverride',1]]);
+  const third=advanceSimulation(parsed,{state:second.state,signals:{diOverride:0}});
+  assert.equal(third.stop.type,'end');
+  assert.equal(third.state.signals.diready,1);
+  assert.deepEqual(third.events.filter(event=>event.type==='io').map(event=>event.signal),['doComplete']);
+});
+
+test('诊断不会为探索短路分支再次调用 RAPID 函数',async()=>{
+  const source=`MODULE Logic
+PERS num calls:=0;
+FUNC bool ready()
+calls:=calls+1;
+RETURN FALSE;
+ENDFUNC
+PROC main()
+WaitUntil diReady=1 AND ready();
+ENDPROC
+ENDMODULE`;
+  const parsed=await parseBackup(await zipFiles({'Backup/RAPID/TASK1/PROGMOD/Logic.mod':source}),'wait-pure.zip');
+  parsed.signals=[{name:'diReady',type:'DI'}];
+  const result=advanceSimulation(parsed,{state:createSimulation(parsed,{routine:'main'}).state});
+  assert.deepEqual(result.stop.needs.map(signal=>signal.name),['diReady']);
+  assert.equal(result.stop.diagnosticPartial,true);
+  assert.equal(result.state.globals.calls,0);
+});
+
 test('笛卡尔运动请求查看器IK并逐段返回；求解失败按原行blocked',async()=>{
   const parsed=await report();
   let result=advanceSimulation(parsed,{state:createSimulation(parsed,{routine:'solvePath'}).state});
@@ -421,3 +467,23 @@ test('仿真接口与查看备份同权限、无AI调用、状态不落库',asyn
   assert.equal(stale.status,409);
   assert.equal(aiCalls,0);assert.equal((await library.get(saved.id)).revision,saved.revision);
 });
+
+test('single-step returns the executed line and the next cursor across procedure calls',async()=>{
+ const source=[
+  'MODULE Step','PROC main()','SetDO doFirst,1;','SetDO doSecond,1;','Child;','SetDO doLast,1;','ENDPROC',
+  'PROC Child()','SetDO doChild,1;','ENDPROC','ENDMODULE'
+ ].join('\n')
+ const parsed=await parseBackup(await zipFiles({'Backup/RAPID/TASK1/PROGMOD/Step.mod':source}),'step.zip')
+ for(const executionMode of ['preview','verify']){
+  let {state}=createSimulation(parsed,{routine:'main',executionMode})
+  for(const [line,next,routine] of [[3,4,'main'],[4,5,'main'],[5,9,'main'],[9,6,'Child'],[6,undefined,'main']]){
+   const result=advanceSimulation(parsed,{state,maxSteps:1})
+   state=result.state
+   assert.equal(result.stop.line,line)
+   assert.equal(result.stop.routine,routine)
+   assert.equal(result.stop.next?.line,next)
+   if(line===5)assert.equal(result.stop.next.routine,'Child')
+  }
+  assert.equal(advanceSimulation(parsed,{state,maxSteps:1}).stop.type,'end')
+ }
+})

@@ -10,7 +10,7 @@
     maxlength="2" placeholder="1—57" :disabled="disabled" @update:model-value="updateVehicle"/>
    <span class="mr-family">{{family||'—'}}</span>
   </template>
-  <template v-else>
+  <template v-else-if="showStation">
    <label :for="prefix+'-station'">工作站</label>
    <el-select :id="prefix+'-station'" :model-value="station" aria-label="工作站" placeholder="请选择" :disabled="disabled" @update:model-value="emit('update:station',$event)">
     <el-option v-for="option in context.stations" :key="option.code" :label="option.label" :value="option.code"/>
@@ -22,7 +22,7 @@
 <script setup>
 import { computed } from 'vue'
 
-const props=defineProps({
+const props=defineProps({showStation:{type:Boolean,default:true},
  type:{type:String,required:true},
  context:{type:Object,required:true},
  prefix:{type:String,required:true},

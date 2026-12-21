@@ -34,3 +34,41 @@ test('new previews replace only the same actor and kind, without a global twenty
  const others=[];for(let i=10;i<35;i++)others.push([i,await manager.preview('ai_logs',i)])
  assert.equal(others.length,25);for(const [actor,p]of others)assert.deepEqual(await manager.releasePreview(p.id,actor),{released:true})
 })
+
+test('selected call dates recycle only completed entries in the selected groups',async t=>{
+ const {manager,write}=await setup(t),id='11111111-1111-4111-8111-111111111111';
+ const done={outcome:'success',finishedAt:'2020-01-01'};
+ const chosen=await write(`logs/2020-01-01/${id}.json`,done);
+ const pending=await write('logs/2020-01-01/22222222-2222-4222-8222-222222222222.json',{outcome:'pending'});
+ const other=await write(`logs/2020-01-02/${id}.json`,done);
+ const fresh=await write(`logs/2099-01-01/${id}.json`,done);
+ const groups=await manager.cleanupItems('ai_logs');
+ assert.deepEqual(groups.map(group=>[group.id,group.recordCount,group.eligibleCount]),[
+  ['2099-01-01',1,0],['2020-01-02',1,1],['2020-01-01',2,1]
+ ]);
+ await assert.rejects(manager.preview('ai_logs',2,['2099-01-01','2020-01-01']),e=>e.status===409);
+ const selection=await manager.preview('ai_logs',2,['2020-01-01']);
+ assert.deepEqual(selection.groups,[{id:'2020-01-01',recordCount:2,eligibleCount:1}]);
+ await manager.cleanup(selection.id,2);
+ await assert.rejects(fs.access(chosen),{code:'ENOENT'});
+ for(const kept of [pending,other,fresh])await fs.access(kept);
+})
+
+test('archive selection accepts only exact archive IDs and keeps the other archives and tombstones',async t=>{
+ const {manager,write}=await setup(t);
+ const suffix='11111111-1111-4111-8111-111111111111',a='a'.repeat(64),b='b'.repeat(64);
+ const wanted=a+'-'+suffix,other=b+'-'+suffix;
+ const selected=await write(`robot/.deleted/${wanted}/backup.zip`,{content:'old'});
+ await write(`robot/.deleted/${wanted}/record.json`,{filename:'测试备份.zip'});
+ const retained=await write(`robot/.deleted/${other}/record.json`,{filename:'保留.zip'});
+ const tombstone=await write(`robot/.deleted/${a}.json`,{archiveName:wanted});
+ const groups=await manager.cleanupItems('robot_archives');
+ assert.match(groups.find(group=>group.id===wanted).title,/测试备份/);
+ await assert.rejects(manager.preview('robot_archives',2,['../'+wanted]),e=>e.status===400);
+ const selection=await manager.preview('robot_archives',2,[wanted]);
+ assert.equal(selection.itemCount,2);
+ await manager.cleanup(selection.id,2);
+ await assert.rejects(fs.access(selected),{code:'ENOENT'});
+ await fs.access(retained);
+ await fs.access(tombstone);
+})

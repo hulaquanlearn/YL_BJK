@@ -1,0 +1,15 @@
+<view class="messages">
+  <view class="tools">
+    <text class="{{!onlyNew?'active':''}}" bindtap="select" data-tab="all">全部</text>
+    <text class="{{onlyNew?'active':''}}" bindtap="select" data-tab="new">未读 {{unread}}</text>
+    <text wx:if="{{canMark}}" class="read" bindtap="allRead">全部已读</text>
+  </view>
+  <view class="row {{!item.read_at?'fresh':''}}" wx:for="{{items}}" wx:key="key" data-index="{{index}}" bindtap="visit">
+    <view class="line"><text>{{item.title}}{{item.priority==='urgent'?' · 紧急':''}}</text><text class="time">{{item.stamp}}</text></view>
+    <text wx:if="{{item.source==='repair'}}">#{{item.order_id}}　{{item.equipment}} · {{item.location}}</text>
+    <text wx:else>管理员更新了功能权限或入口。</text>
+  </view>
+  <view wx:if="{{error}}" class="status" bindtap="select">{{error}} · 重试</view>
+  <view wx:elif="{{loading}}" class="status">加载中…</view>
+  <view wx:elif="{{!items.length}}" class="status">{{onlyNew?'没有未读消息':'暂无消息'}}</view>
+</view>

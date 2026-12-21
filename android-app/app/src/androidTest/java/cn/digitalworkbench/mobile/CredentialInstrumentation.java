@@ -28,9 +28,12 @@ public final class CredentialInstrumentation extends Instrumentation {
         try {
             if (!"filing".equals(phase)) {
                 AppInfo.accept(getTargetContext());
-                getTargetContext().getSharedPreferences("MainActivity", Context.MODE_PRIVATE).edit().putString("server", "https://instrumentation-qa.invalid").commit();
             }
-            if ("ux-review".equals(phase)) {
+            if ("dialogs".equals(phase)) {
+                checks+=new DialogChecks(this).run();
+            } else if ("repair-alerts".equals(phase)) {
+                checks+=new RepairAlertChecks(this).run();
+            } else if ("ux-review".equals(phase)) {
                 checks += UxReviewSurface.run(this, "ux-review-finished-20261029");
             } else if ("login-layout".equals(phase)) {
                 checks += new LoginLayoutChecks(this).run();
@@ -87,7 +90,7 @@ public final class CredentialInstrumentation extends Instrumentation {
                 verifySessionHandoff(screen, vault);
             }
             result.putString("stream", "Credential checks passed: " + checks + "; phase=" + phase + "\n"); finish(Activity.RESULT_OK, result);
-        } catch (Throwable ignored) { result.putString("stream", "Credential checks failed after " + checks + "; phase=" + phase + "; fixture=" + diagnostic + "; error=" + ignored.getClass().getSimpleName() + (("navigation".equals(phase) || "fire".equals(phase) || "stability".equals(phase) || "filing".equals(phase) || "favorites".equals(phase) || "updates".equals(phase)) ? "; detail=" + ignored.getMessage() : "") + "\n"); finish(Activity.RESULT_CANCELED, result); }
+        } catch (Throwable ignored) { result.putString("stream", "Credential checks failed after " + checks + "; phase=" + phase + "; fixture=" + diagnostic + "; error=" + ignored.getClass().getSimpleName() + (("startup".equals(phase) || "repair-alerts".equals(phase) || "navigation".equals(phase) || "fire".equals(phase) || "stability".equals(phase) || "filing".equals(phase) || "favorites".equals(phase) || "updates".equals(phase)) ? "; detail=" + ignored.getMessage() : "") + "\n"); finish(Activity.RESULT_CANCELED, result); }
         finally { if (!"write".equals(phase)) try { vault.clear(origin); vault.clear(other); } catch (Exception ignored) {} if (view != null) { NativeLogin current = view; runOnMainSync(current::close); } if (activity != null) { Activity current = activity; runOnMainSync(current::finish); } }
     }
     private JSONObject data() throws Exception { return new JSONObject().put("token", "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx").put("user", new JSONObject().put("id", 1).put("username", username).put("role", "viewer")); }
@@ -104,7 +107,7 @@ public final class CredentialInstrumentation extends Instrumentation {
             android.view.ViewGroup content = (android.view.ViewGroup)field(screen,"content"); content.removeView(original);
             android.webkit.WebView replacement = new android.webkit.WebView(screen) {
                 @Override public void evaluateJavascript(String script, android.webkit.ValueCallback<String> callback) {
-                    if (script.contains("try{const s=window.__WORKBENCH_MOBILE__") && holdInspection.compareAndSet(true,false)) { staleInspection.set(callback); return; }
+                    if (script.contains("window.__WORKBENCH_MOBILE__") && holdInspection.compareAndSet(true,false)) { staleInspection.set(callback); return; }
                     // Reproduce engines that discard the JS result callback when that script navigates the document.
                     super.evaluateJavascript(script, script.contains("location.replace(") ? null : callback);
                 }
@@ -191,7 +194,7 @@ public final class CredentialInstrumentation extends Instrumentation {
         require(((Integer)field(screen,"activeTab"))==0);require(web.getVisibility()==android.view.View.VISIBLE);
         require(((android.view.View)field(screen,"navigation")).getVisibility()==android.view.View.GONE);
         android.view.ViewGroup navigation=(android.view.ViewGroup)field(screen,"navigation");
-        require(navigation.getChildCount()==1 && ((android.view.ViewGroup)navigation.getChildAt(0)).getChildCount()==3);
+        require(navigation.getChildCount()==1 && ((android.view.ViewGroup)navigation.getChildAt(0)).getChildCount()==4);
         require("true".equals(evaluate(web,"localStorage.getItem('spare_parts_auth_token')===null")));
         NativeHome.Session session=(NativeHome.Session)field(screen,"session");require(session.scope.endsWith(":contract-qa-1"));
         diagnostic="navigation-cancel-business";
@@ -228,7 +231,7 @@ public final class CredentialInstrumentation extends Instrumentation {
         require("\"/fire-inspection\"".equals(evaluate(web,"location.pathname")));require(((Integer)field(screen,"activeTab"))==0);
         require(web.getVisibility()==android.view.View.VISIBLE);
         android.view.ViewGroup fireNavigation=(android.view.ViewGroup)navigation.getChildAt(0);
-        require(fireNavigation.getChildCount()==3);require(fireNavigation.getChildAt(0).isSelected());require(!fireNavigation.getChildAt(1).isSelected());
+        require(fireNavigation.getChildCount()==4);require(fireNavigation.getChildAt(1).isSelected());require(!fireNavigation.getChildAt(0).isSelected());
         diagnostic="navigation-fire-return-workspace";
         invoke(screen,"returnToHome",new Class<?>[]{});
         awaitUi(()->!((Boolean)field(screen,"navigating"))&&field(screen,"home")!=null&&!((Boolean)field(screen,"inspecting")));

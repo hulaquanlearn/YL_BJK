@@ -22,6 +22,7 @@ function page(relativePath, { user, api = {}, baseUrl = 'https://czsdsg.cn/api' 
     isViewer: () => user?.role === 'viewer',
     isRawEmployee: () => user?.role === 'viewer' && user.staffWorkshopCode === 'raw_grain',
     canEditAnyWorkshop: () => user?.role !== 'viewer',
+    canReadInventoryOrders: () => user?.role !== 'viewer',
     canSubmitInventory: () => user?.role !== 'viewer'
   };
   let instance;
@@ -99,7 +100,7 @@ test('3D 库位首页入口和内嵌网页都遵循账号及车间范围', () =>
   home.data.workshopCode = 'brewing';
   home.gotoWarehouse3D();
   assert.deepEqual(navigation, ['/pages/webview/webview?feature=warehouse3d&workshopCode=brewing']);
-  assert.match(read('pages/home/home.wxml'), /<view[^>]*class="tool-item"[^>]*bindtap="gotoWarehouse3D"/);
+  assert.match(read('pages/home/home.wxml'), /<view[^>]*class="tool-item(?: [^"]*)?"[^>]*bindtap="gotoWarehouse3D"/);
 
   const { instance: raw } = page('pages/webview/webview.js', {
     user: { role: 'viewer', staffWorkshopCode: 'raw_grain' }

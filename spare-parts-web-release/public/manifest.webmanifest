@@ -1,7 +1,7 @@
 {
   "id": "/digital-workbench",
-  "name": "数字记录工具",
-  "short_name": "数字记录工具",
+  "name": "数字工作台",
+  "short_name": "数字工作台",
   "lang": "zh-CN",
   "start_url": "/portal?source=homescreen",
   "scope": "/",

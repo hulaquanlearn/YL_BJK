@@ -6,27 +6,21 @@ import {maintenanceApi as api} from '../api-maintenance-records'
 import {professionalInspectionApi} from '../api-professional-inspection'
 import {canReadMaintenance,maintenanceDay,maintenanceWeek,shiftMaintenanceWeek,maintenanceDraft,draftPayload,validateMaintenanceForm,draftFromMaintenanceRecord,draftFromInspection,isRepairRecordId,maintenanceTextFields,downloadRecordWorkbook} from './maintenance-records.mjs'
 
-async function prepareCameraPhoto(file) {
- const image = await createImageBitmap(file);
- try {
-  const scale = Math.min(1, 1920 / Math.max(image.width, image.height));
-  const canvas = document.createElement('canvas');
-  canvas.width = Math.max(1, Math.round(image.width * scale));
-  canvas.height = Math.max(1, Math.round(image.height * scale));
-  canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
-  const jpeg = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.88));
-  if (!jpeg) throw Error('无法生成照片');
-  return new File([jpeg], '维修现场-' + Date.now() + '.jpg', {type:'image/jpeg'});
- } finally {
-  image.close();
- }
-}
+import {prepareFieldPhotos} from './field-photos.mjs'
 
-export function useMaintenanceRecords({dailyDefault=false}={}){
+export function useMaintenanceRecords({dailyDefault=false,includeWorkload=false}={}){
  const recordRange=ref(dailyDefault?'today':'week');
- const counts=ref(null);
- const user=getUser(),token=getToken(),router=useRouter(),allowed=canReadMaintenance(user),context=ref(null),contextError=ref(''),loading=ref(false),error=ref(''),rows=ref([]),total=ref(0),mode=ref('write'),formVisible=ref(false),busy=ref(false),formError=ref(''),exporting=ref(false),photos=ref([]),form=reactive(maintenanceDraft()),query=reactive({...(dailyDefault?maintenanceDay():maintenanceWeek()),type:'',result:'',floor:'',station:'',vehicleNo:'',q:'',mine:'true',page:1,pageSize:20});
- const detail=ref(null),detailVisible=ref(false),detailLoading=ref(false),detailError=ref(''),photoUrls=ref({}),deleting=ref(false),dirty=computed(()=>Boolean(form.vehicleNo||form.station||form.equipmentName||form.fault||form.cause||form.action||form.coRepairerIds.length||photos.value.length||form.references.length));
+ const allTypes=ref({})
+ const workload=ref([]),counts=ref(null),listError=ref('');
+ function clearResults(){
+  rows.value=[];total.value=0;counts.value=null;workload.value=[]
+ }
+ function clearSearch(){
+  Object.assign(query,{q:'',floor:'',result:'',type:'',station:'',vehicleNo:''})
+  return load(true)
+ }
+ const user=getUser(),token=getToken(),router=useRouter(),allowed=canReadMaintenance(user),context=ref(null),contextError=ref(''),loading=ref(false),error=ref(''),rows=ref([]),total=ref(0),mode=ref('records'),formVisible=ref(false),busy=ref(false),formError=ref(''),exporting=ref(false),photos=ref([]),form=reactive(maintenanceDraft()),query=reactive({...(dailyDefault?maintenanceDay():maintenanceWeek()),type:'',result:'',floor:'',station:'',vehicleNo:'',q:'',mine:'true',page:1,pageSize:20});
+ const detail=ref(null),detailVisible=ref(false),detailLoading=ref(false),detailError=ref(''),photoUrls=ref({}),deleting=ref(false),dirty=computed(()=>Boolean(form.location||form.vehicleNo||form.station||form.equipmentName||form.fault||form.cause||form.action||form.result||form.coRepairerIds.length||photos.value.length||form.references.length));
  const correction=ref(null),correcting=ref(false),correctionError=ref('');
  const correctionDirty=computed(()=>correction.value&&(correction.value.note.trim()||maintenanceTextFields.some(([key])=>correction.value[key]!==detail.value?.[key])));
  function resetCorrection(){correction.value=null;correctionError.value=''}
@@ -63,6 +57,21 @@ export function useMaintenanceRecords({dailyDefault=false}={}){
   }catch(e){if(active()&&current===detailRequest)correctionError.value=e.message+'；填写内容已保留'}
   finally{correcting.value=false}
  }
+ function resetDraft(){
+  Object.assign(form,maintenanceDraft())
+  const choices=context.value?.workshops
+  if(choices?.length>1)form.workshopCode=query.workshopCode||''
+  if(form.workshopCode&&form.workshopCode!=='qu_making')Object.assign(form,{type:'mechanical',floor:''})
+ }
+ function selectScope(code,refresh=true){
+  const c=context.value
+  const selected=c.workshops?.find(w=>w.code===code)
+  if(code&&!selected)return
+  Object.assign(query,{workshopCode:code,type:'',floor:'',station:'',vehicleNo:'',q:'',page:1})
+  c.types=selected?Object.fromEntries(selected.kinds.map(k=>[k,allTypes.value[k]])):allTypes.value
+  resetDraft()
+  if(refresh)void load(true)
+ }
  async function cloneRecord(fields){
   const source=detail.value;
   if(!source||!context.value?.canWrite||busy.value||preparingPhotos.value||completing.value||correcting.value)return;
@@ -71,7 +80,7 @@ export function useMaintenanceRecords({dailyDefault=false}={}){
    catch{return}
   }
   if(!active()||detail.value!==source||!detailVisible.value)return;
-  releaseInputs();Object.assign(form,draftFromMaintenanceRecord(source,fields));formError.value='';
+  releaseInputs();Object.assign(form,draftFromMaintenanceRecord(source,fields),{workshopCode:source.workshopCode||form.workshopCode});formError.value='';
   detailVisible.value=false;startRecord()
  }
  const completing=ref(false),completionOpen=ref(false),completionNote=ref(''),completionError=ref('');
@@ -108,55 +117,63 @@ export function useMaintenanceRecords({dailyDefault=false}={}){
     else inspection=issue;
    }
    context.value=c;
+   allTypes.value=c.types||{}
+   if(c.workshops?.length>1){
+    const code=c.workshops.some(w=>w.code===launch.workshopCode)?launch.workshopCode:''
+    selectScope(code,false)
+   }else if(!form.workshopCode){form.workshopCode=c.workshops?.[0]?.code||'qu_making';resetDraft()}
    if(!c.canWrite||recordId)mode.value='records';
    if(!launchHandled){
     launchHandled=true;
     if(recordId)void openDetail({id:recordId});
+    else if(!inspection&&c.canWrite&&launch.new==='1'){
+     startRecord()
+     void router.replace({path:'/maintenance-records'})
+    }
     if(inspection&&!dirty.value){
-     Object.assign(form,draftFromInspection(inspection));
+     Object.assign(form,draftFromInspection(inspection),{workshopCode:'qu_making',location:inspection.area?.length<=120?inspection.area:''});
      startRecord();
     }
    }
    await load();
   }catch(e){if(active())contextError.value=e.message}
  }
- async function load(reset=false){if(!active()||!allowed)return;if(reset===true)query.page=1;const request=++listRequest;listController?.abort();listController=new AbortController();loading.value=true;error.value='';try{const data=await api.list({...query},listController.signal);if(!active()||request!==listRequest)return;rows.value=data.items||[];total.value=data.total||0;counts.value=data.counts??null}catch(e){if(active()&&request===listRequest&&!listController.signal.aborted)error.value=e.message}finally{if(request===listRequest)loading.value=false}}
+ async function load(reset=false){if(!active()||!allowed)return;if(reset===true)query.page=1;const request=++listRequest
+  listController?.abort()
+  const controller=new AbortController()
+  listController=controller
+  loading.value=true;error.value='';listError.value=''
+  try{
+   const data=await api.list({...query,...(includeWorkload?{workload:'1'}:{})},controller.signal)
+   if(!active()||request!==listRequest)return
+   rows.value=data.items||[];total.value=data.total||0;counts.value=data.counts??null;workload.value=data.workload||[]
+  }catch(e){
+   if(active()&&request===listRequest&&!controller.signal.aborted){
+    clearResults()
+    listError.value=e.message||'请检查网络连接'
+   }
+  }finally{if(request===listRequest)loading.value=false}
+ }
  function selectToday(){recordRange.value='today';Object.assign(query,maintenanceDay(),{page:1});void load()}
  function showRecords(){mode.value='records';if(recordRange.value==='today'&&query.from!==maintenanceDay().from)selectToday()}
  function selectWeek(value){if(!value)return;recordRange.value='week';Object.assign(query,maintenanceWeek(value),{page:1});void load()}
  function shiftWeek(days){Object.assign(query,shiftMaintenanceWeek(query.from,days),{page:1});void load()}
- async function addPhotos(event, captured=false) {
-  let files = [...(event.target.files || [])];
-  event.target.value = '';
-  if (!files.length || busy.value || preparingPhotos.value || !active()) return;
-  formError.value = '';
-  try {
-   if (photos.value.length + files.length > 4) throw Error('最多添加4张照片');
-   if (captured) {
-    preparingPhotos.value = true;
-    try {
-     files = [await prepareCameraPhoto(files[0])];
-    } catch {
-     throw Error('无法读取拍摄的照片，请重新拍照');
-    }
-    if (!active()) return;
-   }
-   if (files.some(f => !['image/jpeg','image/png','image/webp'].includes(f.type) || f.size > 5 * 1024 * 1024)) {
-    throw Error('请选择5MB以内的JPG、PNG或WebP照片');
-   }
-   const totalBytes = [...photos.value.map(p=>p.file), ...files].reduce((n, f) => n + f.size, 0);
-   if (totalBytes > 12 * 1024 * 1024) throw Error('照片总大小不能超过12MB');
-   photos.value.push(...files.map(file => ({file, url:URL.createObjectURL(file)})));
-  } catch (e) {
-   if (active()) formError.value = e.message;
-  } finally {
-   preparingPhotos.value = false;
-  }
+ async function addPhotos(event) {
+  const files=Array.from(event.target.files||[])
+  event.target.value=''
+  if(!files.length||busy.value||preparingPhotos.value||!active())return
+  preparingPhotos.value=true
+  formError.value=''
+  try{
+   const ready=await prepareFieldPhotos(files,photos.value,'维修现场',active)
+   if(active())photos.value.push(...ready.map(file=>({file,url:URL.createObjectURL(file)})))
+  }catch(e){if(active())formError.value=e.message||'照片处理失败'}
+  finally{preparingPhotos.value=false}
  }
  function removePhoto(index){if(busy.value||preparingPhotos.value)return;const [p]=photos.value.splice(index,1);if(p)URL.revokeObjectURL(p.url)}
- async function save(){if(busy.value||preparingPhotos.value||!active())return;formError.value=validateMaintenanceForm(form);if(formError.value)return;busy.value=true;try{const saved=await api.save(draftPayload(form),photos.value);if(!active())return;releaseInputs();Object.assign(form,maintenanceDraft());formVisible.value=false;mode.value='records';ElMessage.success('维修记录已保存');if(saved.repairDate<query.from||saved.repairDate>query.to)Object.assign(query,recordRange.value==='today'?{from:saved.repairDate,to:saved.repairDate}:maintenanceWeek(saved.repairDate));query.page=1;void load()}catch(e){if(active())formError.value='保存结果尚未确认，填写内容已保留。'+e.message}finally{busy.value=false}}
+ async function save(){if(busy.value||preparingPhotos.value||!active())return;formError.value=validateMaintenanceForm(form);if(formError.value)return;busy.value=true;try{const saved=await api.save(draftPayload(form),photos.value);if(!active())return;releaseInputs();resetDraft();formVisible.value=false;mode.value='records';ElMessage.success('维修记录已保存');if(saved.repairDate<query.from||saved.repairDate>query.to)Object.assign(query,recordRange.value==='today'?{from:saved.repairDate,to:saved.repairDate}:maintenanceWeek(saved.repairDate));query.page=1;void load()}catch(e){if(active())formError.value='保存结果尚未确认，填写内容已保留。'+e.message}finally{busy.value=false}}
  async function confirmLeave(){if(busy.value||preparingPhotos.value||completing.value||deleting.value||!await discardCorrection())return false;if(completionNote.value.trim()){try{await ElMessageBox.confirm('修复说明尚未提交，离开将放弃本次填写。','离开维修详情',{confirmButtonText:'放弃并离开',cancelButtonText:'继续填写',type:'warning',customClass:'mr-overlay-panel'})}catch{return false}}if(!dirty.value)return true;try{await ElMessageBox.confirm('维修记录尚未保存，离开将放弃本次填写和照片。','保留维修填写',{confirmButtonText:'放弃并离开',cancelButtonText:'继续填写',type:'warning',customClass:'mr-overlay-panel'});return active()}catch{return false}}
- async function closeForm(done){if(!await confirmLeave())return;releaseInputs();Object.assign(form,maintenanceDraft());formError.value='';formVisible.value=false;if(typeof done==='function')done()}
+ async function closeForm(done){if(!await confirmLeave())return;releaseInputs();resetDraft();formError.value='';formVisible.value=false;showRecords();if(typeof done==='function')done()}
  function startRecord(){if(!context.value?.canWrite)return;mode.value='write';formVisible.value=true}
  function closeDetail(){resetCorrection();completionOpen.value=false;completionNote.value='';completionError.value='';detailRequest++;detailController?.abort();releasePhotos();detail.value=null;detailLoading.value=false}
  async function removeRecord(){
@@ -186,7 +203,7 @@ export function useMaintenanceRecords({dailyDefault=false}={}){
   try {
    const blob = await api.export(filters);
    if (!active()) return false;
-   downloadRecordWorkbook(blob, `制曲维修记录-${from}-${to}.xlsx`);
+   downloadRecordWorkbook(blob, `维修记录-${from}-${to}.xlsx`);
    return true;
   } catch (e) {
    if (active()) error.value = e.message;
@@ -196,7 +213,7 @@ export function useMaintenanceRecords({dailyDefault=false}={}){
   }
  }
  function beforeUnload(event){if(dirty.value||busy.value||preparingPhotos.value||completing.value||completionNote.value.trim()||correcting.value||correctionDirty.value){event.preventDefault();event.returnValue=''}}
- function sessionChanged(){if(token===getToken()&&JSON.stringify(user)===JSON.stringify(getUser()))return;disposed=true;listRequest++;detailRequest++;listController?.abort();detailController?.abort();releasePhotos();releaseInputs();Object.assign(form,maintenanceDraft());rows.value=[];detail.value=null;resetCorrection();completionNote.value='';completionError.value='';completionOpen.value=false;context.value=null;formVisible.value=false;detailVisible.value=false;router.replace('/portal')}
+ function sessionChanged(){if(token===getToken()&&JSON.stringify(user)===JSON.stringify(getUser()))return;disposed=true;listRequest++;detailRequest++;listController?.abort();detailController?.abort();releasePhotos();releaseInputs();resetDraft();rows.value=[];detail.value=null;resetCorrection();completionNote.value='';completionError.value='';completionOpen.value=false;context.value=null;formVisible.value=false;detailVisible.value=false;router.replace('/portal')}
  onBeforeRouteLeave(confirmLeave);onMounted(()=>{window.addEventListener('beforeunload',beforeUnload);window.addEventListener('auth-changed',sessionChanged);void bootstrap()});onBeforeUnmount(()=>{disposed=true;listRequest++;detailRequest++;listController?.abort();detailController?.abort();releasePhotos();releaseInputs();window.removeEventListener('beforeunload',beforeUnload);window.removeEventListener('auth-changed',sessionChanged)});
- return {deleting,removeRecord,correction,correcting,correctionError,startCorrection,cancelCorrection,submitCorrection,cloneRecord,completing,completionOpen,completionNote,completionError,completeRepair,requestCloseDetail,user,allowed,context,contextError,loading,error,rows,total,counts,mode,recordRange,formVisible,busy,preparingPhotos,formError,exporting,photos,form,query,detail,detailVisible,detailLoading,detailError,photoUrls,dirty,bootstrap,load,showRecords,selectToday,selectWeek,shiftWeek,addPhotos,removePhoto,save,closeForm,startRecord,openDetail,closeDetail,exportRecords,confirmLeave}
+ return {selectScope,workload,listError,clearSearch,deleting,removeRecord,correction,correcting,correctionError,startCorrection,cancelCorrection,submitCorrection,cloneRecord,completing,completionOpen,completionNote,completionError,completeRepair,requestCloseDetail,user,allowed,context,contextError,loading,error,rows,total,counts,mode,recordRange,formVisible,busy,preparingPhotos,formError,exporting,photos,form,query,detail,detailVisible,detailLoading,detailError,photoUrls,dirty,bootstrap,load,showRecords,selectToday,selectWeek,shiftWeek,addPhotos,removePhoto,save,closeForm,startRecord,openDetail,closeDetail,exportRecords,confirmLeave}
 }

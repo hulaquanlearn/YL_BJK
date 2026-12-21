@@ -32,7 +32,7 @@ final class FavoritesChecks {
             filtered.save(List.of("/qa-feature-1"));require(filtered.paths().isEmpty());
             List<String> many=new ArrayList<>();for(int i=0;i<10;i++)many.add(i==0?"/agv-vehicles":"/qa-feature-"+i);store.save(many);require(store.paths().size()==10);store.save(List.of());
             AtomicReference<NativeHome> home=new AtomicReference<>();NativeHome.Session session=new NativeHome.Session();session.bind(scope);AtomicReference<String> destination=new AtomicReference<>();
-            instrumentation.runOnMainSync(()->{try{((Handler)field(screen,"handler")).removeCallbacksAndMessages(null);((android.webkit.WebView)field(screen,"web")).stopLoading();NativeHome h=new NativeHome(screen,data,new NativeHome.Actions(){public void navigate(String p,String t){destination.set(p);}public void logout(){}},session,5);home.set(h);screen.setContentView(h);require(h.selectedTab()==5);require(text(h,"＋ 添加功能")!=null);require(NativeHome.navigation(screen,5,i->{}).getChildCount()==3);}catch(Exception e){throw new RuntimeException(e);}});
+            instrumentation.runOnMainSync(()->{try{((Handler)field(screen,"handler")).removeCallbacksAndMessages(null);((android.webkit.WebView)field(screen,"web")).stopLoading();NativeHome h=new NativeHome(screen,data,new NativeHome.Actions(){public void navigate(String p,String t){destination.set(p);}public void logout(){}},session,5);home.set(h);screen.setContentView(h);require(h.selectedTab()==5);require(text(h,"＋ 添加功能")!=null);require(NativeHome.navigation(screen,5,0,i->{}).getChildCount()==4);}catch(Exception e){throw new RuntimeException(e);}});
             AtomicReference<AlertDialog> dialog=new AtomicReference<>();instrumentation.runOnMainSync(()->{try{java.lang.reflect.Method edit=NativeHome.class.getDeclaredMethod("editShortcuts");edit.setAccessible(true);edit.invoke(home.get());dialog.set((AlertDialog)field(home.get(),"favoriteDialog"));require(dialog.get().isShowing());dialog.get().getWindow().getDecorView().findViewWithTag("favorite-choice:/agv-vehicles").performClick();dialog.get().getButton(AlertDialog.BUTTON_POSITIVE).performClick();}catch(Exception e){throw new RuntimeException(e);}});instrumentation.waitForIdleSync();require(store.paths().equals(List.of("/agv-vehicles")));
             instrumentation.runOnMainSync(()->{TextView agv=text(home.get(),"设备模型展示");require(agv!=null);View click=agv;while(!click.isClickable())click=(View)click.getParent();click.performClick();require("/agv-vehicles".equals(destination.get()));home.get().select(4);require(text(home.get(),"我的")==null);require(text(home.get(),"个人资料")!=null);require(text(home.get(),AppInfo.UPDATE_ENTRY)!=null);require(text(home.get(),"下载 App")==null);});
             store.save(List.of("/agv-vehicles","/qa-feature-1"));
@@ -49,6 +49,59 @@ final class FavoritesChecks {
             });
             instrumentation.waitForIdleSync();
             require(new NativeFavorites(context,scope,data).paths().equals(List.of("/qa-feature-1","/agv-vehicles")));
+            JSONObject suggestedData=new JSONObject(data.toString());
+            JSONArray quickLinks=suggestedData.getJSONArray("modules").getJSONObject(0).getJSONArray("links");
+            quickLinks.getJSONObject(1).put("path","/inventory");
+            quickLinks.getJSONObject(2).put("path","/warehouse-3d");
+            quickLinks.getJSONObject(3).put("path","/knowledge").put("disabled",true);
+            NativeFavorites quickStore=new NativeFavorites(context,scope,suggestedData);
+            quickStore.save(List.of());
+            instrumentation.runOnMainSync(()->{
+                try{
+                    NativeHome h=new NativeHome(screen,suggestedData,new NativeHome.Actions(){
+                        public void navigate(String path,String title){}
+                        public void logout(){}
+                    },session,5);
+                    screen.setContentView(h);
+                    require(text(h,"岗位推荐")==null&&text(h,"一键加入常用")==null);
+                    require(text(h,"＋ 添加功能").performClick());
+                    AlertDialog picker=(AlertDialog)field(h,"favoriteDialog");
+                    View root=picker.getWindow().getDecorView();
+                    require(root.findViewWithTag("favorite-choice:/knowledge")==null);
+                    View first=root.findViewWithTag("favorite-choice:/inventory");
+                    View second=root.findViewWithTag("favorite-choice:/warehouse-3d");
+                    require(first.performClick());
+                    require(text(root,"勾选推荐项（2）").performClick());
+                    require(first.isSelected()&&second.isSelected());
+                    require(quickStore.paths().isEmpty());
+                    picker.getButton(AlertDialog.BUTTON_NEGATIVE).performClick();
+                    home.set(h);
+                }catch(Exception e){throw new RuntimeException(e);}
+            });
+            instrumentation.waitForIdleSync();
+            require(quickStore.paths().isEmpty());
+            AtomicReference<android.graphics.Bitmap> snapshot=new AtomicReference<>();
+            instrumentation.runOnMainSync(()->{
+                NativeHome page=home.get();
+                android.graphics.Bitmap bitmap=android.graphics.Bitmap.createBitmap(page.getWidth(),page.getHeight(),android.graphics.Bitmap.Config.ARGB_8888);
+                page.draw(new android.graphics.Canvas(bitmap));
+                snapshot.set(bitmap);
+            });
+            try(java.io.FileOutputStream out=new java.io.FileOutputStream(new java.io.File(context.getExternalFilesDir(null),"favorites-empty.png"))){
+                snapshot.get().compress(android.graphics.Bitmap.CompressFormat.PNG,100,out);
+            }finally{snapshot.get().recycle();}
+            instrumentation.runOnMainSync(()->{
+                try{
+                    require(text(home.get(),"＋ 添加功能").performClick());
+                    AlertDialog picker=(AlertDialog)field(home.get(),"favoriteDialog");
+                    View root=picker.getWindow().getDecorView();
+                    require(text(root,"勾选推荐项（2）").performClick());
+                    require(root.findViewWithTag("favorite-choice:/inventory").performClick());
+                    picker.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+                }catch(Exception e){throw new RuntimeException(e);}
+            });
+            instrumentation.waitForIdleSync();
+            require(quickStore.paths().equals(List.of("/warehouse-3d")));
             return checks;
         }finally{store.save(List.of());instrumentation.runOnMainSync(screen::finish);}
     }

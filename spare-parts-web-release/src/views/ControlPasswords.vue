@@ -5,11 +5,7 @@
     </div>
     <template v-else-if="ready">
       <div class="control-layout" :class="{'control-layout-app':appSurface}">
-        <section class="control-model-panel" aria-label="控制室电脑三维布局">
-          <header class="panel-head"><strong>控制室平面</strong><span>拖动旋转 · 点编号选电脑</span></header>
-          <ControlRoomModel :selected="selected" @select="select" :desktop="!appSurface"/>
-        </section>
-        <section v-if="appSurface" class="control-picker-panel" aria-label="选择电脑">
+        <section class="control-picker-panel" aria-label="选择电脑">
           <label for="control-computer">选择电脑</label>
           <el-select id="control-computer" class="control-computer-select workbench-picker" :model-value="selected" :disabled="editing" aria-label="选择电脑" popper-class="workbench-picker-menu" fit-input-width :show-arrow="false" :offset="6" @change="select">
             <el-option v-for="row in rows" :key="row.id" :label="`${String(row.id).padStart(2,'0')} · ${row.name}`" :value="row.id">
@@ -39,6 +35,10 @@
           </dl>
           <p v-if="current.updatedAt" class="control-updated">{{current.updatedBy}} · {{formatTime(current.updatedAt)}} 更新</p>
           <el-button v-if="canManage" type="primary" class="control-edit" @click="openEditor">维护此电脑资料</el-button>
+        </section>
+        <section class="control-model-panel" aria-label="控制室电脑三维布局">
+          <header class="panel-head"><strong>控制室平面</strong><span>拖动旋转 · 点编号选电脑</span></header>
+          <ControlRoomModel :selected="selected" @select="select" :desktop="!appSurface"/>
         </section>
       </div>
     </template>
@@ -142,8 +142,7 @@ onBeforeUnmount(()=>{active=false;hideSecret();clearDraft();document.removeEvent
 .control-failed{display:grid;place-items:center;min-height:260px;padding:20px}
 .control-failed-card{width:min(420px,100%);padding:22px;border:1px solid var(--cp-line);border-radius:20px;background:#fff;text-align:center}
 .control-failed-card strong{font-size:17px}.control-failed-card p{margin:8px 0 16px;color:var(--cp-muted);font-size:13px;line-height:1.7}
-.control-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,340px);grid-template-areas:"model details";gap:14px;align-items:start}
-.control-layout-app{grid-template-areas:"model details" "picker details"}
+.control-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,340px);grid-template-areas:"model picker" "model details";grid-template-rows:auto 1fr;gap:14px;align-items:start}
 .control-model-panel,.control-picker-panel,.control-details{border:1px solid var(--cp-line);border-radius:20px;background:#fff;box-shadow:0 10px 28px #1b344010;overflow:hidden;min-width:0}
 .control-model-panel{grid-area:model}
 .control-picker-panel{grid-area:picker;display:flex;align-items:center;gap:10px;padding:8px 12px}
@@ -160,6 +159,7 @@ onBeforeUnmount(()=>{active=false;hideSecret();clearDraft();document.removeEvent
 .control-model-panel :deep(.room-toolbar){padding:6px 12px 10px;background:transparent;font-size:12px;color:#4f6b7d;justify-content:flex-end}
 .control-model-panel :deep(.room-toolbar button){min-height:32px;padding:4px 10px;border-radius:9px;font-size:12px}
 .control-model-panel :deep(.room-canvas){height:clamp(300px,38vh,480px)}
+.control-model-panel :deep(.room-number){display:grid;place-items:center;min-width:0;min-height:0;padding:0;line-height:1}
 .control-detail-head{display:flex;align-items:center;gap:12px}
 .control-device-number{display:grid;place-items:center;flex:none;width:52px;height:52px;border-radius:16px;background:var(--cp-soft);color:var(--cp-accent);font-size:22px;font-weight:760;letter-spacing:-.02em}
 .control-detail-title{min-width:0}
@@ -188,20 +188,24 @@ onBeforeUnmount(()=>{active=false;hideSecret();clearDraft();document.removeEvent
 @media(min-width:1200px){.control-layout{grid-template-columns:minmax(0,1fr) 360px}}
 @media(max-width:1100px){.control-layout{grid-template-columns:minmax(0,1fr) 300px}.control-details{padding:16px}}
 @media(min-width:761px){
-  .control-layout:not(.control-layout-app){grid-template-columns:minmax(0,1fr) clamp(300px,28%,420px)}
-  .control-layout:not(.control-layout-app) .control-model-panel :deep(.room-canvas){height:clamp(320px,52dvh,520px)}
+  :global(#app .app-shell:not(.mobile-workspace,.mini-embedded) .page-content[data-page="/control-passwords"]){max-width:none;padding-inline:clamp(16px,1.6vw,36px)}
+  .control-layout:not(.control-layout-app){grid-template-columns:minmax(0,1fr) clamp(310px,28%,460px);gap:16px}
+  .control-layout:not(.control-layout-app) .control-model-panel :deep(.room-canvas){height:clamp(320px,calc(100dvh - 260px),900px)}
   .control-layout:not(.control-layout-app) .control-model-panel :deep(.room-canvas.unavailable){height:auto;min-height:210px}
+  .control-layout:not(.control-layout-app) .control-details{padding:clamp(18px,1.5vw,28px)}
+  .control-layout:not(.control-layout-app) .control-detail-title h2{font-size:clamp(20px,1.28vw,26px)}
+  .control-layout:not(.control-layout-app) .control-detail-row dt{font-size:13px}
+  .control-layout:not(.control-layout-app) .control-detail-row dd{font-size:16px}
 }
 @media(max-width:760px){
   .control-password-page{gap:10px}
-  .control-layout{grid-template-columns:minmax(0,1fr);grid-template-areas:"model" "details";gap:10px}
-  .control-layout-app{grid-template-areas:"picker" "details" "model"}
+  .control-layout{grid-template-columns:minmax(0,1fr);grid-template-areas:"picker" "details" "model";grid-template-rows:auto;gap:10px}
   .control-model-panel,.control-picker-panel,.control-details{border-radius:18px}
   .control-details{position:static;padding:14px}
   .panel-head{padding:11px 12px 8px}.panel-head strong{font-size:13px}.panel-head span{font-size:10.5px}
   .control-device-number{width:44px;height:44px;border-radius:13px;font-size:19px}
   .control-detail-title h2{font-size:18px}
-  .control-model-panel :deep(.room-canvas){height:230px}
+  .control-model-panel :deep(.room-canvas){height:clamp(285px,42dvh,380px)}
   .control-model-panel :deep(.room-toolbar){padding:4px 10px 8px}
   .control-model-panel :deep(.room-number){width:30px;height:30px;font-size:14px}
   .control-edit{min-height:44px;margin-top:12px}

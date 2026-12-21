@@ -8,6 +8,7 @@ import { parse as parseSfc, compileStyle } from '@vue/compiler-sfc'
 import postcss from 'postcss'
 import { createShowroom, createShowroomBackground, showroomPalette } from '../src/utils/showroom-stage.mjs'
 import { normalizeShowroomModel } from '../src/utils/model-observation.mjs'
+import { createSelectedMeshTint } from '../src/utils/model-part-materials.mjs'
 
 const previewUrl = new URL('../src/components/ModelPreview.vue', import.meta.url)
 const previewSource = fs.readFileSync(previewUrl, 'utf8')
@@ -17,6 +18,36 @@ const mounted = parseJs(script, { sourceType: 'module' }).program.body.find(node
   node.type === 'ExpressionStatement' && node.expression.type === 'CallExpression' && node.expression.callee.name === 'onMounted'
 ).expression.arguments[0]
 const mountedCode = script.slice(mounted.start, mounted.end)
+
+test('selected mesh tint preserves shared source materials and restores the exact originals', () => {
+  const geometry = new THREE.BoxGeometry()
+  const source = new THREE.MeshStandardMaterial({ color: '#999999' })
+  const basic = new THREE.MeshBasicMaterial({ color: '#222222' })
+  const sourceList = [source, basic]
+  const selected = new THREE.Mesh(geometry, sourceList)
+  const neighbour = new THREE.Mesh(geometry, source)
+  const mint = new THREE.Color(showroomPalette.outline)
+  const highlight = createSelectedMeshTint(mint)
+
+  highlight.select([selected])
+  const [selectedMaterial, selectedBasic] = selected.material
+  assert.notEqual(selectedMaterial, source)
+  assert.notEqual(selectedBasic, basic)
+  assert.ok(selectedMaterial.color.g > selectedMaterial.color.r)
+  assert.equal(source.color.getHexString(), '999999')
+  assert.equal(neighbour.material, source)
+
+  highlight.select([neighbour])
+  assert.equal(selected.material, sourceList)
+  assert.equal(neighbour.material, selectedMaterial)
+  let disposed = 0
+  selectedMaterial.addEventListener('dispose', () => disposed++)
+  selectedBasic.addEventListener('dispose', () => disposed++)
+  highlight.dispose()
+  assert.equal(neighbour.material, source)
+  assert.equal(disposed, 2)
+  geometry.dispose();source.dispose();basic.dispose()
+})
 
 function canvasDocument() {
   const stops = [], fills = []

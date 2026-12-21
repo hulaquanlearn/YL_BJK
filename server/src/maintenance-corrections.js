@@ -38,10 +38,10 @@ async function correct(db, user, id, data) {
     const [[actor]] = await connection.query(`SELECT id,username,display_name,role,staff_workshop_code,staff_position,enabled
       FROM app_users WHERE id=? FOR UPDATE`, [user.id]);
     if (!actor || !Number(actor.enabled) || !M.canWrite(M.userView(actor))) M.fail(403, '维修权限已变化，请重新登录核对');
-    const [[row]] = await connection.query('SELECT actor_id,fault,cause,action_text FROM qu_maintenance_records WHERE id=? AND deleted_at IS NULL FOR UPDATE', [id]);
+    const [[row]] = await connection.query('SELECT actor_id,fault,cause,action_text,workshop_code FROM qu_maintenance_records WHERE id=? AND deleted_at IS NULL FOR UPDATE', [id]);
     if (!row) M.fail(404, '维修记录不存在');
     const [people] = await connection.query('SELECT user_id AS id FROM qu_maintenance_people WHERE record_id=?', [id]);
-    if (!M.canEdit(M.userView(actor), { actorId: row.actor_id, people })) M.fail(403, '仅维修参与人或管理员可更正记录');
+    if (!M.canEdit(M.userView(actor), { actorId: row.actor_id, workshopCode:row.workshop_code, people })) M.fail(403, '仅维修参与人或管理员可更正记录');
     const [[latest]] = await connection.query(`SELECT revision,actor_id,note,changes FROM qu_maintenance_corrections
       WHERE record_id=? ORDER BY revision DESC LIMIT 1 FOR UPDATE`, [id]);
     const revision = Number(latest?.revision) || 0;

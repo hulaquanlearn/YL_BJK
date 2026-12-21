@@ -44,6 +44,11 @@ function followSurface(cell,point,frame,sourceOffset,{approach=false}={}){
  return {point:depositWorldPoint([local[0],local[1],next],frame),surfaceHeight:height,clearance:next-height,sourceHeight:local[2],targetHeight:next};
 }
 function readSurfaceFeedback(state){
+ if(state.verification){
+ const c=state.cell,frame=state.globals?.[c.barrel==='right'?'wobjbarrelr':'wobjbarrell'];
+ const probe=c.lastSurfacePoint&&frame?depositPoint(c.lastSurfacePoint,frame):[0,0,0];
+ return {measured:surfaceCoordinates(c,probe[0],probe[1]).height,probe:probe.slice(0,2),simulated:true};
+ }
  const c=state.cell,g=state.globals,frame=g[c.barrel==='right'?'wobjbarrelr':'wobjbarrell'];
  const probe=c.lastSurfacePoint?depositPoint(c.lastSurfacePoint,frame):[0,0,0],measured=surfaceCoordinates(c,probe[0],probe[1]).height;
  // Protected BaseMod substitute: the readable historical implementation in

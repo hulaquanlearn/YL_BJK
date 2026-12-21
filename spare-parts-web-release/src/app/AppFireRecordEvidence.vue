@@ -1,7 +1,7 @@
 <template>
  <article class="app-fire-record">
   <header v-if="showResult || showDevice"><strong v-if="showDevice">{{ recognition?.deviceCode || record.items?.[0]?.assetSnapshot?.code || '器材记录' }}</strong><strong v-if="showResult" :class="record.result==='normal'?'checked-text':'danger'">{{ record.result==='normal'?'检查正常':'发现异常' }}</strong></header>
-  <dl class="app-fire-record-meta"><div><dt>点检人</dt><dd>{{ record.actorName || '—' }}</dd></div><div><dt>{{ recognition?'登记时间':'点检时间' }}</dt><dd>{{ f.time(record.actualCheckedAt || record.submittedAt) }}</dd></div></dl>
+  <dl class="app-fire-record-meta"><div><dt>点检人</dt><dd>{{ record.actorName || '—' }}</dd></div><div><dt>点检时间</dt><dd>{{ record.actualCheckedAt ? f.time(record.actualCheckedAt) : '—' }}</dd></div></dl>
   <p v-if="record.backfillReason" class="app-fire-record-note">补录：{{ record.backfillReason }}</p>
   <p v-if="recordNote" class="app-fire-record-note">{{ recordNote }}</p>
   <div v-if="recognition" class="app-fire-record-checks" aria-label="检查项目结果"><div v-for="(check,index) in recognition.checks || []" :key="index"><span>{{ check.name }}</span><span><strong :class="check.result==='normal'?'checked-text':'danger'">{{ check.mark || f.resultName(check.result) }}</strong><small v-if="check.source==='manual_confirmation'" style="display:block;font-size:11px">人工确认</small></span></div></div>
@@ -32,8 +32,6 @@ const recognitionReviewChecks=computed(()=>{
 const recognitionMeta=computed(()=>{
  const value=recognition.value;if(!value)return []
  const rows=[],confirmation=value.confirmation
- const registeredMonth=String(props.record.actualCheckedAt||props.record.submittedAt||'').replaceAll('/','-').slice(0,7)
- if(value.inspectionMonth&&value.inspectionMonth!==registeredMonth)rows.push({label:'任务月份',value:value.inspectionMonth})
  if(confirmation&&Object.hasOwn(confirmation,'originalDeviceCode')&&confirmation.originalDeviceCode!==value.deviceCode)rows.push({label:'原识别编号',value:confirmation.originalDeviceCode||'未识别'})
  if(confirmation?.ledgerLocation&&value.location&&confirmation.ledgerLocation!==value.location)rows.push({label:'点检位置',value:value.location})
  return rows

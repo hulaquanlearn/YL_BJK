@@ -10,7 +10,13 @@ export function createHydraulicLid({radius=1.2,height=.97,hingeSetback=.8}={}){
  const pivot=new Vector3(0,height+.28,-radius-hingeSetback),hinge=new Group();hinge.name='lid-hinge';hinge.position.copy(pivot);root.add(hinge)
  const centre=new Vector3(0,height+.055-pivot.y,-pivot.z),hub=centre.clone().add(new Vector3(0,.50,0)),rodLocal=new Vector3(0,.05,-.45)
  // Rocker carries the centre of the lid; no floating rim hinge or short side prop.
- box(root,'pot-rocker-bracket',[.38,.36,.38],[0,pivot.y-.03,pivot.z]);box(root,'rocker-pedestal',[.28,pivot.y,.24],[0,pivot.y/2,pivot.z]);box(root,'pot-rocker-wall-bridge',[.38,.22,hingeSetback+.04],[0,height*.7,-radius-hingeSetback/2]);
+ // Two cheek supports carry the axle while leaving the central cylinder path open.
+ for(const side of [-1,1]){
+  const x=side*.205
+  box(root,'pot-rocker-bracket-'+side,[.10,.36,.38],[x,pivot.y-.03,pivot.z])
+  box(root,'rocker-pedestal-'+side,[.10,pivot.y,.24],[x,pivot.y/2,pivot.z])
+  box(root,'pot-rocker-wall-bridge-'+side,[.10,.22,hingeSetback+.04],[x,height*.7,-radius-hingeSetback/2])
+ }
  axle(root,'rocker-base-axle',.09,.48,pivot)
  const beam=box(hinge,'lid-cylinder-arm',[.20,hub.length(),.24],hub.clone().multiplyScalar(.5).toArray(),metal);beam.quaternion.setFromUnitVectors(new Vector3(0,1,0),hub.clone().normalize())
  box(hinge,'lid-drive-crank',[.24,.20,.62],[0,.025,-.215],metal)
@@ -30,7 +36,10 @@ export function createHydraulicLid({radius=1.2,height=.97,hingeSetback=.8}={}){
  const cylinder=new Group();cylinder.name='hydraulic-oil-cylinder';cylinder.position.copy(base);root.add(cylinder)
  const barrelLength=.70,barrel=new Mesh(new CylinderGeometry(.065,.065,barrelLength,24),dark);barrel.name='hydraulic-cylinder-barrel';barrel.position.y=barrelLength/2;cylinder.add(barrel)
  const rod=new Mesh(new CylinderGeometry(.028,.028,1,20),chrome);rod.name='hydraulic-piston-rod';cylinder.add(rod)
- for(const y of [.10,.60]){const port=new Mesh(new CylinderGeometry(.014,.014,.09,12),dark);port.rotation.z=Math.PI/2;port.position.set(.07,y,0);cylinder.add(port)}
+ // Leave the lower service port above the heel bracket throughout the swing.
+ for(const [name,y] of [['lower',.23],['upper',.60]]){
+  const port=new Mesh(new CylinderGeometry(.014,.014,.09,12),dark);port.name='hydraulic-port-'+name;port.rotation.z=Math.PI/2;port.position.set(.07,y,0);cylinder.add(port)
+ }
  const eye=name=>{const m=new Mesh(new TorusGeometry(.044,.014,12,24),chrome);m.name=name;m.rotation.y=Math.PI/2;cylinder.add(m);return m}
  eye('hydraulic-base-eye');const rodEye=eye('hydraulic-rod-eye');let amount=1,target=1,stroke=0
  function set(value){amount=Math.max(0,Math.min(1,Number(value)||0));hinge.rotation.x=-amount*100*Math.PI/180;hinge.updateMatrix();const end=rodLocal.clone().applyMatrix4(hinge.matrix),direction=end.clone().sub(base),length=direction.length();cylinder.quaternion.setFromUnitVectors(new Vector3(0,1,0),direction.normalize());stroke=length-barrelLength;rod.scale.y=stroke;rod.position.y=barrelLength+stroke/2;rodEye.position.y=length;root.userData.amount=amount;root.userData.rodEnd=end.toArray()}

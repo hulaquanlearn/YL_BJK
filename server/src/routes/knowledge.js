@@ -21,6 +21,11 @@ const ownFaultWhere = "workshop_code='raw_grain' AND entry_type='fault' AND (cat
 
 const router = express.Router();
 const feedback = createFeedbackStore(pool, snapshotEntry);
+let navigation;
+function navigationStore() {
+  if (!navigation) navigation = require('../knowledge-navigation').createNavigationStore(pool);
+  return navigation;
+}
 const uploadDir = config.knowledge.uploadDir;
 fs.mkdirSync(uploadDir, { recursive: true });
 
@@ -224,13 +229,19 @@ async function sendDocumentPreview(res, fullPath, originalFilename) {
     res.setHeader('Content-Security-Policy', "sandbox; default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; font-src data:");
   }
   if (preview.filePath) {
-    const stream = fs.createReadStream(preview.filePath);
-    stream.on('error', error => {
+    // Express/send supplies Content-Length, Accept-Ranges, 206/416 and closes
+    // the file stream when the reader cancels a request. Authorization stays
+    // in the calling route and is rechecked for every requested byte range.
+    res.sendFile(path.resolve(preview.filePath), { cacheControl: false, lastModified: false }, error => {
+      if (!error || error.code === 'ECONNABORTED' || res.destroyed) return;
+      if (error.status === 416 && !res.headersSent) {
+        if (error.headers) res.set(error.headers);
+        return res.status(416).end();
+      }
       console.error('Preview stream failed:', error.message);
-      if (!res.headersSent) res.status(500).json({ success: false, msg: '预览文件读取失败' });
+      if (!res.headersSent) res.status(error.status === 404 ? 404 : 500).json({ success: false, msg: '预览文件读取失败' });
       else res.destroy(error);
     });
-    stream.pipe(res);
     return;
   }
   res.send(preview.body ?? '');
@@ -246,6 +257,16 @@ function libraryWhere(query) {
   if (library === 'maintenance') return engineering + " AND entry_type='fault'";
   return engineering;
 }
+
+// Register before /knowledge/:id: navigation is global presentation configuration only.
+router.get('/knowledge/navigation', asyncHandler(async (req, res) => {
+  if (!req.user) throw new ApiError(401, '请先登录');
+  res.set('Cache-Control', 'private, no-store').json({ success: true, data: await navigationStore().get() });
+}));
+
+router.put('/knowledge/navigation', requireRole('admin'), asyncHandler(async (req, res) => {
+  res.set('Cache-Control', 'private, no-store').json({ success: true, data: await navigationStore().put(req.body, req.user) });
+}));
 
 router.get('/knowledge/stats', asyncHandler(async (req, res) => {
   const workshopCode = req.query.workshopCode ? normalizeWorkshopCode(req.query.workshopCode) : '';
@@ -481,7 +502,7 @@ router.get('/knowledge', asyncHandler(async (req, res) => {
     conditions.push(filter.condition);
     params.push(...filter.params);
   } else if (search) {
-    conditions.push('('+['title','summary','equipment_name','fault_symptom','fault_cause','solution','content_text','tags','CAST(k.reference_metadata AS CHAR)'].map(field=>`REPLACE(REPLACE(${field},'背负式AGV','潜伏式AGV'),'背负式 AGV','潜伏式AGV') LIKE ?`).join(' OR ')+')');
+    conditions.push('('+['title','summary','equipment_name','fault_symptom','fault_cause','solution','content_text','tags','CONVERT(CAST(k.reference_metadata AS CHAR) USING utf8mb4) COLLATE utf8mb4_general_ci'].map(field=>`REPLACE(REPLACE(${field},'背负式AGV','潜伏式AGV'),'背负式 AGV','潜伏式AGV') LIKE ?`).join(' OR ')+')');
     const keyword = `%${search}%`;
     params.push(keyword, keyword, keyword, keyword, keyword, keyword, keyword, keyword, keyword);
   }
@@ -490,7 +511,7 @@ router.get('/knowledge', asyncHandler(async (req, res) => {
     'LEFT(fault_symptom,350) AS faultSymptom,k.fault_symptom AS searchFault,k.fault_cause AS searchCause,k.solution AS searchSolution,') : ENTRY_LIST_SELECT;
   const [countResult, listResult] = await Promise.all([
     pool.query(`SELECT COUNT(*) AS total FROM fermentation_knowledge_entries k ${where}`, params),
-    pool.query(`${select} ${where} ORDER BY k.created_at DESC, k.id DESC LIMIT ? OFFSET ?`,
+    pool.query(`${select} ${where} ORDER BY COALESCE(k.view_count, 0) DESC, CONVERT(k.title USING gbk) ASC, k.title ASC, k.id ASC LIMIT ? OFFSET ?`,
       [...params, pageSize, (page - 1) * pageSize])
   ]);
   const countRow = countResult[0][0] || {};

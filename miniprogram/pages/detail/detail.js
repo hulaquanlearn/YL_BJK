@@ -41,7 +41,7 @@ Page({
           usesTextLocation: usesTextPartLocation(data.workshopCode),
           locationDisplay: locationDisplay(data),
           remark: String(data.remark || '').trim(),
-          priceText: data.price != null && (!usesTextPartLocation(data.workshopCode) || Number(data.price) > 0) ? data.price + ' 元' : '',
+          priceText: data.price != null && (Number(data.priceIsExplicit) === 1 || !usesTextPartLocation(data.workshopCode) || Number(data.price) > 0) ? data.price + ' 元' : '',
           maxStockText: stockText(data.maxStock, unit),
           reorderPointText: stockText(data.reorderPoint, unit)
         }

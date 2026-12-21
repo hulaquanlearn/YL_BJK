@@ -1,0 +1,112 @@
+/* App work orders use the repair report's full-screen dialog and action bar. */
+body.workbench-mobile .app-task-page:has(.working-desk)>.mobile-app-header {display:none}
+body.workbench-mobile #app .app-task-page .page-content[data-page="/repair-orders"]:has(.working-desk) {
+  background:white;padding:0 12px 16px;
+}
+.working-desk.order-desk {background:white;border:0;border-radius:0;overflow:visible}
+.order-desk.report-desk {
+  --brand:#aa263d;--line:#e6e8ed;--el-color-primary:var(--brand);
+  display:flex;flex-direction:column;min-height:calc(100dvh - 16px);
+}
+.order-desk.working-desk.report-desk .repair-hub {padding-bottom:0}
+.report-desk .report-fields {min-height:auto;width:calc(100% + 24px);margin-inline:-12px;flex:1 0 auto}
+.report-desk .report-types button {border:1px solid #dee1e7}
+.report-desk .report-fault textarea {
+  border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin-top:10px;
+}
+.report-desk .report-fields .report-camera {border-top:0}
+.report-desk .report-submit {
+  position:sticky;bottom:0;z-index:5;background:white;padding:12px 4px max(12px,env(safe-area-inset-bottom,0px));
+}
+.report-desk .report-submit .el-button.el-button--primary {
+  width:100%;height:46px;font-size:17px;font-weight:600;border-radius:8px;background:var(--brand);border-color:var(--brand);
+}
+.working-nav {
+  position:sticky;top:0;z-index:20;display:grid;align-items:center;grid-template-columns:48px 1fr 48px;
+  background:#aa263d;color:white;margin:0 -12px;padding-top:env(safe-area-inset-top,0px);
+}
+.working-nav h1 {font:700 18px/48px system-ui,sans-serif;text-align:center;margin:0;color:white}
+.working-desk .working-nav :is(a,button) {
+  display:grid;place-items:center;width:48px;height:48px;padding:0;color:white;font-size:21px;
+}
+.working-desk .repair-hub {--hub-accent:#aa263d;padding:0 0 12px}
+@media(max-width:760px) {
+  .working-desk.order-desk .repair-hub {display:flex;flex-wrap:nowrap;gap:6px}
+  .working-desk .repair-hub nav {flex:1;min-width:0}
+  .working-desk .repair-hub nav a {padding-inline:2px;flex:auto}
+  .working-desk .repair-hub .hub-scope {flex:none;max-width:94px}
+}
+.order-desk.working-desk .order-tools {display:flex;flex-wrap:nowrap;padding:0 0 12px;gap:10px}
+.order-desk.working-desk .order-tools form {flex:1;min-width:0;max-width:none}
+.order-desk.working-desk .order-tools .hub-scope {font-size:14px;min-width:100px;padding:0 25px 0 10px}
+.working-desk .order-tools .el-input__inner {font-size:14px}
+.working-desk .order-list {border-top:1px solid #e4e7ec}
+.working-desk button.working-ticket {
+  display:flex;flex-direction:column;align-items:stretch;gap:6px;position:relative;
+  text-align:left;width:100%;padding:13px 8px 13px 14px;border-bottom:1px solid #e4e7ec;
+  font-size:15px;line-height:1.45;color:#222833;background:white;
+}
+.working-desk button.working-ticket:active {background:#faf5f6}
+.working-ticket.urgent::before {
+  content:"";position:absolute;top:0;bottom:0;left:0;width:3px;background:#b52440;border-radius:3px;
+}
+.working-title,.working-location,.working-meta,.working-person,.working-content h3 {
+  display:flex;align-items:center;gap:9px;min-width:0;
+}
+.working-title strong {font-size:17px;line-height:1.45;color:#191f2b;font-weight:650}
+.working-urgent {background:#fce8e8;color:#b21f32;font-size:13px;font-weight:600;border-radius:5px;padding:2px 7px}
+.working-title .el-icon {margin-left:auto;color:#687182;font-size:16px}
+.working-title :is(.el-icon,span),.working-meta time,.working-person>span:last-child {flex:none}
+.working-location {gap:6px;color:#414b5e}
+.working-location .el-icon,.working-content h3>.el-icon {color:#b02440;font-size:18px;flex:none}
+.working-meta,.working-person {justify-content:space-between}
+.working-meta,.working-meta time {color:#606a7a;font-size:14px}
+.working-ticket :is(.working-title strong,.working-location span,.working-meta span) {
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;
+}
+.working-ticket .working-description {
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;
+}
+.working-await {color:#a05509;font-size:14px}
+.working-taken {color:#187344;font-size:14px}
+.working-id {
+  position:absolute;right:12px;color:white;font-size:14px;font-weight:400;
+  max-width:calc(50% - 66px);overflow:hidden;white-space:nowrap;text-overflow:ellipsis;
+}
+.working-content {
+  width:100%;align-self:flex-start;min-width:0;color:#212733;overflow-wrap:anywhere;font:16px/1.5 system-ui,"Microsoft YaHei",sans-serif;
+}
+.working-content section {padding:0 16px}
+.working-content section+section {border-top:10px solid #eff0f3}
+.working-content p {margin:0}
+.working-content .working-title {justify-content:space-between;padding-top:16px}
+.working-content .working-title strong {font-size:20px}
+.working-content .working-location {padding:6px 0 13px;border-bottom:1px solid var(--line);font-size:15px}
+.working-content .working-description {padding:14px 0 10px;white-space:pre-wrap}
+.working-content .working-meta {padding-bottom:16px}
+.working-images {display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.working-images .el-image {width:min(19vw,80px);height:68px;border-radius:7px}
+.working-content h3 {margin:0;min-height:54px;font-size:17px;font-weight:650}
+.working-content h3>.el-icon {font-size:20px}
+.working-content h3 button {
+  display:inline-flex;align-items:center;gap:4px;margin-left:auto;min-height:44px;
+  padding:0;background:transparent;border:none;color:var(--brand);font-size:14px;
+}
+.working-person {min-height:46px;border-top:1px solid var(--line);padding:6px 0}
+.working-receipts {background:#f7f8fa;padding:8px 10px;font-size:14px;color:#526078}
+.working-resolution label {display:block;font-weight:500;font-size:15px;padding-bottom:13px}
+.working-resolution label span {font-weight:400;color:#697488;font-size:14px}
+.working-resolution textarea {
+  display:block;width:100%;resize:vertical;box-sizing:border-box;line-height:1.55;
+  padding:10px 12px;color:#242b37;font-weight:400;margin-top:6px;
+  background:#f7f8fa;border:1px solid #dce1e9;border-radius:7px;
+}
+.working-resolution textarea:focus {outline:1px solid var(--brand)}
+.working-detail .working-content:has(.working-images) .working-person {min-height:42px}
+.working-detail .working-content:has(.working-images) h3 {min-height:46px}
+.working-detail .working-content:has(.working-images) .working-resolution label {padding-bottom:7px}
+@media(max-width:350px) {
+  .working-title {gap:5px}
+  .working-desk button.working-ticket {padding-left:9px}
+  .working-meta,.working-meta time {font-size:13px}
+}

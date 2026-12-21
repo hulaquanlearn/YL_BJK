@@ -1,6 +1,6 @@
 <template>
   <section class="app-download">
-    <h1>数字记录工具</h1><p>选择你的设备，使用同一套账号和业务数据。</p>
+    <h1>数字工作台</h1>
     <img v-if="qr" :src="qr" alt="安卓与苹果系统下载页二维码" />
     <div class="download-platforms" role="tablist" aria-label="选择手机系统">
       <button id="android-tab" type="button" role="tab" :aria-selected="platform==='android'" aria-controls="android-download" :tabindex="platform==='android'?0:-1" @click="platform='android'" @keydown.right.prevent="choose('ios')" @keydown.left.prevent="choose('ios')">安卓 Android<small>下载正式安装包</small></button>
@@ -16,10 +16,9 @@
       <p v-if="inWeChat" class="download-browser-tip">请点微信右上角「…」，选择在 Safari 浏览器中打开。</p>
       <a class="download-primary" href="/portal">打开苹果系统</a>
       <button class="download-copy" type="button" @click="copyApple">复制苹果入口</button><p v-if="copyStatus" role="status">{{ copyStatus }}</p>
-      <ol class="ios-install-steps"><li>用 Safari 打开苹果系统，使用现有账号登录。</li><li>点 Safari 的分享按钮，选择「添加到主屏幕」。</li><li>如果看到「作为网页 App 打开」，保持开启，再点「添加」。</li><li>以后从主屏幕的「数字记录工具」图标进入。</li></ol>
+      <ol class="ios-install-steps"><li>用 Safari 打开并登录。</li><li>点「分享 → 添加到主屏幕」。</li><li>若有「作为网页 App 打开」，保持开启。</li></ol>
       <small>当前为网页 App，无需安装 IPA。原生 iOS 安装版待开发者签名后提供。</small>
     </div>
-    <p class="download-footnote">此二维码长期有效，始终提供安卓和苹果入口，无需登录即可查看。</p>
   </section>
 </template>
 <script setup>

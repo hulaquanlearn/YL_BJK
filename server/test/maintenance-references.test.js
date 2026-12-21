@@ -22,8 +22,8 @@ test('reference and correction inputs validate the observed versions and keep wr
 test('maintenance reference lookup and correction keep the existing read and write boundaries', async t => {
  const users = {
   tech:{id:'10',role:'viewer',staffWorkshopCode:'qu_making',staffPosition:'maintenance'},
-  readonly:{id:'11',role:'viewer',staffWorkshopCode:'qu_making',staffPosition:'employee'},
-  foreign:{id:'12',role:'viewer',staffWorkshopCode:'brewing',staffPosition:'maintenance'}
+  readonly:{id:'11',featurePermissions:{'maintenance-records':'read'},role:'viewer',staffWorkshopCode:'qu_making',staffPosition:'employee'},
+  foreign:{id:'12',featurePermissions:{'maintenance-records':'deny'},role:'viewer',staffWorkshopCode:'brewing',staffPosition:'maintenance'}
  };
  const calls=[];
  const store={
@@ -49,7 +49,7 @@ test('maintenance reference lookup and correction keep the existing read and wri
  const results=await search('tech');
  assert.equal(results.status,200);
  assert.match(results.headers.get('cache-control'),/no-store/);
- assert.deepEqual(calls[0],{kind:'history',type:'agv',vehicleNo:51,station:'',equipmentName:'',q:'E103',page:1,scope:'related'});
+ assert.deepEqual(calls[0],{workshopCode:'qu_making',kind:'history',type:'agv',vehicleNo:51,station:'',equipmentName:'',q:'E103',page:1,scope:'related'});
  const edited=await edit('tech');
  assert.equal(edited.status,200);
  assert.equal((await edited.json()).data.canCorrect,true);
@@ -78,7 +78,7 @@ test('reference categories stay separate and selecting an AGV enforces the famil
  await findReferences(db,searchInput({kind:'knowledge',type:'agv',scope:'all'}));
  assert.match(statements[0].sql,/AND \(CASE\s+WHEN k.entry_type='fault' AND k.category IN \('AGV','工作站','AGV维修','电气维修'\) THEN k.category IN \('AGV','AGV维修'\)/);
  assert.match(statements[0].sql,/HAVING deviceRank>=2/);
- assert.match(statements[1].sql,/WHERE r.repair_type=\? AND r.deleted_at IS NULL HAVING deviceRank>=2/);
+ assert.match(statements[1].sql,/WHERE r.repair_type=\? AND r.deleted_at IS NULL AND r.workshop_code=\? HAVING deviceRank>=2/);
  assert.deepEqual(statements[1].args[1],[15,16,17,36,37,38,51,52]);
  assert.match(statements[2].sql,/AND NOT \(CASE\s+WHEN k.entry_type='fault'/);
  assert.doesNotMatch(statements[3].sql,/AND NOT \(CASE|HAVING/);

@@ -2,49 +2,25 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { setTimeout: pause } = require('node:timers/promises');
 const {
-  archiveCutoff, archiveExpiredFireRecords, initializeFireRecordArchiveSchema, startFireRecordArchive
+  retentionWindow, purgeExpiredFireMonths, initializeFireRecordArchiveSchema, startFireRecordArchive
 } = require('../src/fire-record-archive');
 const Q = require('../src/fire-query');
 const S = require('../src/fire-store');
 
-test('fire retention rolls three Beijing calendar months and clamps shorter months', () => {
-  const cutoff = value => archiveCutoff(new Date(value));
-  assert.equal(cutoff('2026-11-28T15:59:59Z'), '2026-08-27 16:00:00');
-  assert.equal(cutoff('2026-11-28T16:00:00Z'), '2026-08-28 16:00:00');
-  assert.equal(cutoff('2026-05-31T05:00:00Z'), '2026-02-27 16:00:00');
-  assert.equal(cutoff('2028-05-31T05:00:00Z'), '2028-02-28 16:00:00');
-  assert.equal(cutoff('2026-01-01T05:00:00Z'), '2025-09-30 16:00:00');
+test('month expiry uses Beijing Jan 8, leap year and the entire seventh day',()=>{
+ const first=t=>retentionWindow(new Date(t)).keepFrom;
+ assert.equal(first('2027-01-07T15:59:59.999Z'),'2026-12');
+ assert.equal(first('2027-01-07T16:00:00Z'),'2027-01');
+ assert.equal(first('2028-03-01T00:00:00Z'),'2028-02');
+ assert.deepEqual(retentionWindow(new Date('2026-12-20T03:00:00Z')),{keepFrom:'2026-12',draftCutoff:'2026-11-30 16:00:00'});
 });
-
-test('fire retention marks only older records in bounded batches without touching evidence', async () => {
-  const at = new Date('2026-11-28T00:01:00Z');
-  const expired = Array.from({ length: 1002 }, (_, index) => ({
-    id: index + 1, actual_checked_at: '2026-08-27 15:59:59', archived_at: null, remark: '原记录'
-  }));
-  const exactlyAtCutoff = { id: 1003, actual_checked_at: '2026-08-27 16:00:00', archived_at: null };
-  const alreadyArchived = { id: 1004, actual_checked_at: '2026-01-01 00:00:00', archived_at: '2026-10-10 00:00:00' };
-  const photos = [{ id: 12, record_id: 1, image: Buffer.from([1, 2, 3]) }];
-  const issues = [{ id: 14, record_id: 1, status: 'resolved' }];
-  const evidence = structuredClone({ photos, issues });
-  const records = [...expired, exactlyAtCutoff, alreadyArchived];
-  let queries = 0;
-  const db = { query: async (sql, [cutoff]) => {
-    queries++;
-    assert.match(sql, /^\s*UPDATE fire_records SET archived_at=UTC_TIMESTAMP\(\)\s+WHERE archived_at IS NULL AND actual_checked_at<\?\s+ORDER BY actual_checked_at,id LIMIT 1000\s*$/);
-    const batch = records.filter(row => !row.archived_at && row.actual_checked_at < cutoff).slice(0, 1000);
-    for (const row of batch) row.archived_at = '2026-11-28 00:01:00';
-    return [{ affectedRows: batch.length }];
-  } };
-  assert.deepEqual(await archiveExpiredFireRecords(db, at), { archived: 1002, cutoff: '2026-08-27 16:00:00' });
-  assert.equal(queries, 2);
-  assert.equal(records.length, 1004);
-  assert.ok(expired.every(record => record.archived_at && record.remark === '原记录'));
-  assert.equal(exactlyAtCutoff.archived_at, null);
-  assert.equal(alreadyArchived.archived_at, '2026-10-10 00:00:00');
-  assert.equal((await archiveExpiredFireRecords(db, at)).archived, 0);
-  assert.deepEqual(structuredClone({ photos, issues }), evidence);
+test('unlinked old photos only, no mutation of protected cycles',async()=>{
+ const seen=[];
+ const db={query:async(sql,args)=>{seen.push([sql,args]);return sql.startsWith('SELECT')?[[{m:'2026-12'}]]:[{affectedRows:2}]}};
+ const result=await purgeExpiredFireMonths(db,new Date('2026-12-20T00:00:00Z'));
+ assert.deepEqual(result,{keepFrom:'2026-12',months:[],drafts:2});
+ assert.match(seen[1][0],/record_id IS NULL AND issue_id IS NULL AND issue_event_id IS NULL AND created_at</);
 });
-
 test('fire listing and export exclude archives while authorized issue evidence and completion remain accessible', async () => {
   const access = { canManage: false, canRead: true, areaIds: [2] };
   const active = { id: 9, area_id: 2, cycle_id: 3, cycle_name: '当前', point_snapshot: {}, items_json: [] };
@@ -54,7 +30,7 @@ test('fire listing and export exclude archives while authorized issue evidence a
     if (sql.includes('FROM fire_issues i JOIN fire_records r')) {
       assert.match(sql, /i\.area_id IN \(\?\)/);
       assert.doesNotMatch(sql, /archived_at/);
-      assert.match(sql, /i\.status<>'closed'/);
+      assert.doesNotMatch(sql, /i\.status<>'closed'/);
       return [sql.startsWith('SELECT COUNT') ? [{ total: 1 }] : [{ ...archive, id: 6, record_id: archive.id, status: 'resolved' }]];
     }
     if (sql.includes('FROM fire_issue_events') || sql.startsWith('SELECT id,issue_id')) return [[]];
@@ -93,10 +69,10 @@ test('fire archive boot runs and hourly scheduling retries without overlapping',
   const release = Promise.withResolvers();
   const logged = [];
   let calls = 0;
-  const job = startFireRecordArchive({ query: async () => {
+  const job = startFireRecordArchive({}, { purge: async () => {
     if (++calls === 1) await release.promise;
-    return [{ affectedRows: 0 }];
-  } }, { intervalMs: 8, log: { error: error => logged.push(error) } });
+    return {months:[],drafts:0};
+  }, intervalMs: 8, log: { error: error => logged.push(error) } });
   try {
     await pause(24);
     assert.equal(calls, 1);
@@ -122,4 +98,46 @@ test('fire archive schema uses repeatable column and index checks before any arc
   assert.match(capture[0], /FROM information_schema\.COLUMNS/);
   assert.match(capture[4], /ADD INDEX idx_fire_record_archive \(archived_at,actual_checked_at,id\)/);
   assert.match(capture[4], /FROM information_schema\.STATISTICS/);
+});
+
+test('expired recycle batches are removed atomically, count mismatch rolls back',async()=>{
+ for(const drift of [false,true]){
+  const actions=[];
+  const month='2024-11';
+  const c={
+   beginTransaction:async()=>actions.push('begin'), commit:async()=>actions.push('commit'),
+   rollback:async()=>actions.push('rollback'),release:()=>actions.push('release'),
+   query:async(sql,args)=>{
+    if(sql.includes('GET_LOCK'))return [[{acquired:1}]];
+    if(sql.includes('RELEASE_LOCK'))return [[]];
+    if(sql.includes('FROM fire_cycles'))return [[]];
+    if(sql.startsWith('SELECT * FROM fire_month_recycle_batches'))return [[{
+      id:'expired',manifest_json:JSON.stringify({month,selection:{photos:[31],records:[7]},counts:{photos:1,records:1}})
+    }]];
+    assert.match(sql,/^DELETE FROM /);
+    actions.push(sql.split(' ')[2]);
+    if(sql.includes('recycle_fire_photos'))assert.deepEqual(args,[[31]]);
+    return [{affectedRows:drift?0:1}];
+   }
+  };
+  const db={getConnection:async()=>c,query:async sql=>sql.startsWith('SELECT')?[[{m:month}]]:[{affectedRows:0}]};
+  const run=purgeExpiredFireMonths(db,new Date('2024-12-08T00:00:00Z'));
+  if(drift){
+   await assert.rejects(run,/scope changed/);
+   assert.deepEqual(actions,['begin','recycle_fire_photos','rollback','release']);
+  }else{
+   assert.equal((await run).months[0].counts.records,1);
+   assert.deepEqual(actions,['begin','recycle_fire_photos','recycle_fire_records','fire_month_recycle_batches','commit','release']);
+  }
+ }
+});
+
+test('pending workbook lists actual assets with no invented inspector or time',async()=>{
+ const {pendingWorkbook}=require('../src/fire-records-export');
+ const Excel=require('exceljs');
+ const book=new Excel.Workbook();
+ await book.xlsx.load(await pendingWorkbook([{cycleName:'2026年12月',pointSnapshot:{sectionName:'工段',areaName:'区域',location:'门旁'},items:[{assetSnapshot:{code:'005',name:'灭火器'}}]}]));
+ const sheet=book.getWorksheet('消防未点检清单');
+ assert.deepEqual(sheet.getRow(3).values.slice(1),['未点检','005','灭火器','工段','区域','门旁']);
+ assert.doesNotMatch(sheet.getRow(2).values.join(' '),/点检人|时间|整改|复核/);
 });

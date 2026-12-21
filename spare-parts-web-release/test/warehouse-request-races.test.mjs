@@ -5,6 +5,7 @@ import vm from 'node:vm'
 import { collectParts } from '../src/utils/collect-parts.mjs'
 import { usesTextPartLocation } from '../src/utils/inventory-presentation.mjs'
 import {createShelfPartsCache} from '../src/utils/shelf-parts-cache.mjs'
+import { hasFixedShelfLocation, partBelongsToShelf } from '../src/utils/warehouse-location.mjs'
 
 const source = fs.readFileSync(new URL('../src/views/Warehouse3D.vue', import.meta.url), 'utf8')
 const ref = value => ({ value })
@@ -104,13 +105,14 @@ test('part details open immediately without waiting for a shelf request, and can
     partLocationRequestToken: 0, stockDetailToken: 0, stockDetailVisible: ref(false), stockDetailLoading: ref(false),
     selectedPart: ref(null), allLocatedParts: ref([]), selectedPartId: ref(''), partOptions: ref([]),
     workshopCode: ref('raw_grain'), shelves: ref([{ shelfNo: 1 }]), activeGroup: ref(''), panelMode: ref(''),
+    hasFixedShelfLocation, partBelongsToShelf,
     resolvePartLocation: () => ({ shelf: 1, layer: 1 }), selectShelf: () => shelfResponse.promise,
     selectedLayers:ref([1]),stockDetailCandidates:ref([]),sidePanelCollapsed:ref(false),
     drawShelves() { draws++ },drawPartModels(){},drawPartMarker(){},focusPart(){},loadStockDetail:async()=>{},nextTick:async()=>{},resizeScene(){}
   }
   vm.createContext(state)
   vm.runInContext(functionSource('locatePart', 'async function locatePartById'), state)
-  const pending = state.locatePart({ _id: 'old' })
+  const pending = state.locatePart({ _id: 'old', locationCode: '011101' })
   assert.equal(draws,1)
   assert.equal(state.stockDetailVisible.value,true)
   state.partLocationRequestToken++
@@ -119,6 +121,18 @@ test('part details open immediately without waiting for a shelf request, and can
   await pending
   assert.equal(draws, 1)
   assert.equal(state.stockDetailVisible.value, false)
+})
+test('文字位置的备件打开台账，跳过场景定位', async () => {
+  const calls = []
+  const state = {
+    usesTextPartLocation, hasFixedShelfLocation, canSwitchStockWorkshop: true, partLocationRequestToken: 0,
+    clearPart: () => calls.push('clear'), ElMessage: { info: () => {} },
+    openTextInventory: (workshop, id) => calls.push([workshop, id])
+  }
+  vm.createContext(state)
+  vm.runInContext(functionSource('locatePart', 'async function locatePartById'), state)
+  await state.locatePart({ _id: '344', workshopCode: 'raw_grain', locationType: 'free_text', locationNote: '破曲楼一楼' })
+  assert.deepEqual(calls, ['clear', ['raw_grain', '344']])
 })
 test('warehouse rejects repeated pagination instead of duplicating models as a complete list', async () => {
   let draws = 0, calls = 0
@@ -138,7 +152,7 @@ test('warehouse rejects repeated pagination instead of duplicating models as a c
 
 function modelVisibilityHarness({getParts}={}) {
   const loads=[],disposed=[],requests=[]
-  const state={partModelMode:ref('all'),lastVisiblePartModelMode:ref('all'),partModelsRequestToken:0,partModelDrawToken:0,partsLoading:ref(false),modelsPreparing:ref(false),loadError:ref(''),loadProgress:ref({}),allLocatedParts:ref([{_id:'cached'}]),markerRoot:null,partModelsRoot:{kind:'model-root'},workshopCode:ref('raw_grain'),collectParts,
+  const state={partModelMode:ref('all'),lastVisiblePartModelMode:ref('all'),partModelsRequestToken:0,partModelDrawToken:0,partsLoading:ref(false),modelsPreparing:ref(false),loadError:ref(''),loadProgress:ref({}),allLocatedParts:ref([{_id:'cached'}]),markerRoot:null,partModelsRoot:{kind:'model-root'},workshopCode:ref('raw_grain'),collectParts,hasFixedShelfLocation,
     nativeAndroid:false,computed:fn=>({get value(){return fn()}}),
     disposeChildren:root=>disposed.push(root.kind),
     loadPartModels:async()=>{loads.push(state.partModelMode.value)},

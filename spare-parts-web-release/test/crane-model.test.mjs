@@ -30,6 +30,24 @@ function dispose(root){
  materials.forEach(material=>material.dispose&&material.dispose())
 }
 
+test('the grab shares one hinge and the two cutting edges meet without overlap',()=>{
+ const model=buildCraneModel(),{jaws,jawA,jawB}=model.rig
+ try{
+  const hinge=jaws.getObjectByName('grab-jaw-hinge')
+  assert.equal(hinge.parent,jaws)
+  assert.equal([jawA,jawB].flatMap(jaw=>jaw.children).filter(mesh=>mesh.geometry.type==='CylinderGeometry').length,0)
+  const edges=[jawA,jawB].map(jaw=>jaw.getObjectByName('jaw-cutting-edge'))
+  assert.ok(nearZero(boxOf(edges[0]).min.z-boxOf(edges[1]).max.z))
+  for(const grip of [.05,.25,.5,.75,1]){
+   applyCranePose(model,{...home(),grip})
+   assert.ok(!overlapsVolume(boxOf(edges[0]),boxOf(edges[1])))
+  }
+  const solids=[]
+  model.root.traverse(object=>{if(object.isMesh)solids.push(object.geometry)})
+  assert.ok(new Set(solids).size<solids.length/2)
+ }finally{dispose(model.root)}
+})
+
 test('model exposes root/parts/materials that match the shared system list exactly',()=>{
  const model=buildCraneModel()
  try{
@@ -115,6 +133,48 @@ test('大车行走 moves every bridge part along X and 伸缩小车横移 moves 
   assert.equal(byName(model,'trolley-frame').position.z,(end.trolley-.5)*craneModelDimensions.trolleyDisplay)
   assert.equal(byName(model,'trolley-frame').position.x,craneModelDimensions.travelDisplay/2)
   assert.equal(byName(model,'grab').position.z,(end.trolley-.5)*craneModelDimensions.trolleyDisplay)
+ }finally{dispose(model.root)}
+})
+
+test('platform camera stays mounted to the walkway while both trolleys travel',()=>{
+ const model=buildCraneModel()
+ try{
+  const camera=byName(model,'camera'),walkway=byName(model,'bridge-walkway')
+  const deck=walkway.getObjectByName('walkway-deck-1')
+  const base=camera.getObjectByName('camera-mount-base')
+  const post=camera.getObjectByName('camera-mount-post')
+  const housing=camera.getObjectByName('camera-housing')
+  for(const [travel,trolley,transfer] of [[0,0,1],[.5,.5,.5],[1,1,0]]){
+   applyCranePose(model,{...home(),travel,trolley,transfer})
+   const floor=boxOf(deck),foot=boxOf(base),shaft=boxOf(post),body=boxOf(housing)
+   assert.ok(Math.abs(floor.max.y-foot.min.y)<1e-6,'camera base sits on the deck')
+   assert.ok(foot.min.x>=floor.min.x&&foot.max.x<=floor.max.x)
+   assert.ok(foot.min.z>=floor.min.z&&foot.max.z<=floor.max.z)
+   assert.ok(Math.abs(foot.max.y-shaft.min.y)<1e-6&&Math.abs(shaft.max.y-body.min.y)<1e-6,'post connects the base to the camera')
+   for(const trolleyPart of [...model.rig.trolley,...model.rig.transfer]){
+    assert.ok(!solidBoxes(trolleyPart).some(bounds=>[foot,shaft,body].some(fixture=>overlapsVolume(bounds,fixture))))
+   }
+  }
+ }finally{dispose(model.root)}
+})
+
+test('both work lights mount to the walkway and their lenses meet the front faces',()=>{
+ const model=buildCraneModel()
+ try{
+  const deck=byName(model,'bridge-walkway').getObjectByName('walkway-deck-1')
+  const lights=byName(model,'platform-lights')
+  const deckBounds=boxOf(deck)
+  for(const end of [-1,1]){
+   const fixture=name=>lights.children.find(mesh=>mesh.name==='platform-light-'+name&&Math.sign(mesh.position.z)===end)
+   const [foot,post,housing,lens]=['foot','post','housing','lens'].map(name=>boxOf(fixture(name)))
+   assert.ok(Math.abs(foot.min.y-deckBounds.max.y)<1e-6)
+   assert.ok(foot.min.x>=deckBounds.min.x&&foot.max.x<=deckBounds.max.x)
+   assert.ok(foot.min.z>=deckBounds.min.z&&foot.max.z<=deckBounds.max.z)
+   assert.ok(Math.abs(foot.max.y-post.min.y)<1e-6&&Math.abs(post.max.y-housing.min.y)<1e-6)
+   assert.ok(Math.abs(lens.max.x-housing.min.x)<1e-6)
+   assert.ok(!overlapsVolume(lens,housing))
+   assert.equal(fixture('lens').material,model.materials.white)
+  }
  }finally{dispose(model.root)}
 })
 

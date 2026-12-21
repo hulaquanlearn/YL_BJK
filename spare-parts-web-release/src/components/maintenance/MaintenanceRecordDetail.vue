@@ -11,10 +11,16 @@
    <template v-if="r">
     <header class="mr-detail-hero">
      <p class="mr-detail-meta">{{types[r.type]}}<i>·</i>{{location(r)}}<i>·</i>{{r.repairDate}}</p>
+     <p v-if="r.sourceOrderId" class="mr-detail-meta">
+      <router-link v-if="r.canOpenOrder" :to="{path:'/repair-orders',query:{order:r.sourceOrderId}}">查看来源工单 #{{r.sourceOrderId}}</router-link>
+      <span v-else>来源工单 #{{r.sourceOrderId}}</span>
+     </p>
      <p class="mr-detail-people"><span>维修人员</span>{{r.people.map(p=>p.name).join('、')}}</p>
+     <el-button v-if="f.context?.canWrite" link type="primary" @click="$emit('standard',r)">编写作业标准</el-button>
      <el-button v-if="r.inspectionId" link type="primary"
       @click="$router.push({path:'/professional-inspection',query:{issueId:r.inspectionId}})">查看来源点检</el-button>
     </header>
+    <p v-if="!r.sourceOrderId&&!r.hasInspectionSource" class="mr-detail-meta">手动补录</p>
     <section v-if="cloneOpen" class="mr-followup is-editing">
      <h3 ref="cloneHeading" tabindex="-1">照此新建</h3>
      <p>选中要带入的内容。请重新选择本次位置、结果和共同维修人。</p>
@@ -23,7 +29,7 @@
      </div>
      <div class="mr-record-actions">
       <el-button @click="cloneOpen=false">取消</el-button>
-      <el-button type="primary" @click="f.cloneRecord(cloneFields)">新建维修上报</el-button>
+      <el-button type="primary" @click="f.cloneRecord(cloneFields)">补录维修</el-button>
      </div>
     </section>
     <form v-if="f.correction" class="mr-followup is-editing" aria-label="更正本条" @submit.prevent="f.submitCorrection">
@@ -43,7 +49,7 @@
      </div>
     </form>
     <section v-else class="mr-detail-process" aria-label="维修经过">
-     <article v-for="[key,label] in fields" :key="key"><h3>{{label}}</h3><p>{{r[key]||'未填写'}}</p></article>
+     <template v-for="[key,label] in fields" :key="key"><article v-if="r[key]"><h3>{{label}}</h3><p>{{r[key]}}</p></article></template>
     </section>
     <section v-if="r.completion" class="mr-completion-receipt"><h3>修复确认</h3><p>{{r.completion.note}}</p><small>{{r.completion.actorName}} · {{formatTime(r.completion.completedAt)}}</small></section>
     <section v-if="r.photos.length" class="mr-detail-evidence"><h3>现场照片 <span>{{r.photos.length}} 张</span></h3><div class="mr-evidence-grid"><el-image v-for="(p,index) in r.photos" :key="p.id" :src="f.photoUrls[p.id]" :preview-src-list="r.photos.map(p=>f.photoUrls[p.id]||'')" :initial-index="index" fit="cover" preview-teleported :alt="'维修现场照片'+(index+1)"><template #error><span>照片加载中或加载失败</span></template></el-image></div></section>
@@ -77,7 +83,7 @@
   <template v-if="showActions" #footer>
    <div class="mr-detail-actions">
     <el-button v-if="f.context?.canDelete" type="danger" plain :loading="f.deleting" @click="f.removeRecord">删除记录</el-button>
-    <el-button v-if="f.context?.canWrite" :disabled="f.deleting" @click="openClone">照此新建</el-button>
+    <el-button v-if="f.context?.canWrite&&!(r.workshopCode==='qu_making'&&r.type==='other')" :disabled="f.deleting" @click="openClone">照此新建</el-button>
     <el-button v-if="r.canCorrect" :disabled="f.deleting" @click="openCorrection">更正本条</el-button>
     <el-button v-if="canComplete" type="primary" :disabled="f.deleting" @click="openCompletion">确认已修复</el-button>
    </div>
@@ -88,6 +94,7 @@
 import {computed,nextTick,ref,watch} from 'vue'
 import MaintenanceReferenceText from './MaintenanceReferenceText.vue'
 import {maintenanceTypes as types,maintenanceResults as results,maintenanceLocation as location,maintenanceTextFields as fields,maintenanceSourceMeta as sourceMeta} from '../../utils/maintenance-records.mjs'
+defineEmits(['standard'])
 const props=defineProps({f:{type:Object,required:true}})
 const r=computed(()=>props.f.detail)
 async function openCompletion(){props.f.completionOpen=true;await nextTick();document.getElementById('mr-completion-note')?.focus()}

@@ -67,6 +67,7 @@ export function buildCraneModel(){
   family:'intelligent-crane'
  }
  const parts=[]
+ const boxGeometries=new Map(),cylinderGeometries=new Map()
  const materials={
   steel:new THREE.MeshStandardMaterial({color:0x9aa4ab,metalness:.82,roughness:.32}),
   steelDark:new THREE.MeshStandardMaterial({color:0x5d666c,metalness:.7,roughness:.42}),
@@ -104,10 +105,14 @@ export function buildCraneModel(){
   return object
  }
  function box(parent,size,at,materialValue='steel'){
-  return mesh(parent,new THREE.BoxGeometry(size[0],size[1],size[2]),materialValue,at[0],at[1],at[2])
+  const key=size.join(',')
+  if(!boxGeometries.has(key))boxGeometries.set(key,new THREE.BoxGeometry(...size))
+  return mesh(parent,boxGeometries.get(key),materialValue,...at)
  }
  function cylinder(parent,radius,height,at,materialValue='steel',axis='y',segments=20){
-  const object=mesh(parent,new THREE.CylinderGeometry(radius,radius,height,segments),materialValue,at[0],at[1],at[2])
+  const key=`${radius},${height},${segments}`
+  if(!cylinderGeometries.has(key))cylinderGeometries.set(key,new THREE.CylinderGeometry(radius,radius,height,segments))
+  const object=mesh(parent,cylinderGeometries.get(key),materialValue,...at)
   if(axis==='x')object.rotation.z=Math.PI/2
   if(axis==='z')object.rotation.x=Math.PI/2
   return object
@@ -140,7 +145,7 @@ export function buildCraneModel(){
   return group
  }
  function rope(parent,from,to){
-  const object=mesh(parent,new THREE.CylinderGeometry(.014,.014,1,8),'black',0,0,0)
+  const object=cylinder(parent,.014,1,[0,0,0],'black','y',8)
   positionRope(object,from,to)
   return object
  }
@@ -192,7 +197,7 @@ export function buildCraneModel(){
  const walkway=part('bridge-walkway','双侧走台与护栏','bridge',[94,95,96,97,109,110,111],'两根长主梁外侧各设红色走台和踢脚板、浅灰护栏，端部连接检修通道；涂装按古井车间实拍复核，布局按总装视图，尺寸仍为比例示意。',[-2.6,1.8,0]);
  for(const side of [-1,1]){
   const x=side*2.6;
-  box(walkway,[1.05,.06,DIM.span+.6],[x,5.96,0],'paint');
+  box(walkway,[1.05,.06,DIM.span+.6],[x,5.96,0],'paint').name='walkway-deck-'+side;
   box(walkway,[.06,.18,DIM.span+.6],[side*3.1,6.08,0],'paint');
   for(let z=-10;z<=10;z+=1.5)box(walkway,[.045,1.08,.045],[side*3.1,6.53,z],'panel');
   for(const y of [6.55,7.06])box(walkway,[.045,.045,DIM.span+.6],[side*3.1,y,0],'panel');
@@ -444,6 +449,7 @@ export function buildCraneModel(){
  function jawSetup(){
   rig.jawA=new THREE.Group();rig.jawA.position.set(0,-.56,0);jaws.add(rig.jawA)
   rig.jawB=new THREE.Group();rig.jawB.position.set(0,-.56,0);jaws.add(rig.jawB)
+  cylinder(jaws,.055,1.04,[0,-.56,0],'steel','x',16).name='grab-jaw-hinge'
   buildJaw(rig.jawA,1)
   buildJaw(rig.jawB,-1)
  }
@@ -452,7 +458,7 @@ export function buildCraneModel(){
   // Local profile coordinates are z/y; the hinge axis runs across bucket width.
   const outline=new THREE.Shape();outline.moveTo(0,0);outline.lineTo(side*.64,-.3);
   outline.quadraticCurveTo(side*.76,-.82,0,-.9);outline.closePath();
-  for(const x of [-.48,.45]){
+  for(const x of [-.45,.48]){
    const plate=new THREE.ExtrudeGeometry(outline,{depth:.03,bevelEnabled:false,curveSegments:18});
    plate.rotateY(-Math.PI/2);plate.translate(x,0,0);
    mesh(group,plate,'jaw');
@@ -465,8 +471,7 @@ export function buildCraneModel(){
   }
   const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));geometry.setIndex(indices);geometry.computeVertexNormals();
   const shell=mesh(group,geometry,'jaw');shell.name=side>0?'jaw-shell-north':'jaw-shell-south';
-  box(group,[.98,.05,.06],[0,-.89,0],'steelDark');
-  cylinder(group,.055,1.04,[0,0,0],'steel','x',16);
+  box(group,[.98,.05,.03],[0,-.89,side*.015],'steelDark').name='jaw-cutting-edge';
  }
 
  // ---------------- 梁内悬挂式周转小车 ---------------------------------
@@ -636,8 +641,10 @@ export function buildCraneModel(){
  // ---------------- 行车平台大灯 -----------------------------------------
  const platformLights=part('platform-lights','行车平台大灯','bridge',[94],'行车平台两端各一盏大灯，供夜间检修照明；模型仅按外形示意。',[0,1.6,0])
  for(const z of [-8.6,8.6]){
-  box(platformLights,[.3,.18,.22],[2.2,6.9,z],'steelDark')
-  mesh(platformLights,new THREE.SphereGeometry(.14,16,12),'lamp',2.2,6.98,z)
+  box(platformLights,[.20,.04,.24],[2.95,6.01,z],'steelDark').name='platform-light-foot'
+  box(platformLights,[.08,.24,.10],[2.95,6.15,z],'steelDark').name='platform-light-post'
+  box(platformLights,[.19,.22,.24],[2.95,6.38,z],'steelDark').name='platform-light-housing'
+  cylinder(platformLights,.09,.02,[2.845,6.38,z],'white','x',24).name='platform-light-lens'
  }
  // ---------------- 安全门开关 -------------------------------------------
  const doorSwitches=part('safety-door-switches','安全门开关','bridge',[94,99],'南北检修门各一只安全门开关，常闭触点接入安全回路；模型只示意外形与安装位置。',[0,1.4,2.6])
@@ -646,10 +653,12 @@ export function buildCraneModel(){
   box(doorSwitches,[.05,.14,.05],[2.42,3.95,z],'steelDark')
  }
  // ---------------- 监控摄像头 -------------------------------------------
- const camera=part('camera','监控摄像头','bridge',[94],'行车平台摄像头，监视吊具与作业区域；模型只按外形示意，不包含网络参数。',[0,1.2,2])
- box(camera,[.14,.14,.2],[0,6.7,4.6],'white')
- box(camera,[.06,.1,.12],[0,6.62,4.72],'steelDark')
- cylinder(camera,.04,.3,[0,6.56,4.6],'steelDark','y',16)
+ const camera=part('camera','监控摄像头','bridge',[94],'监控摄像头通过立柱固定在大车走台上，监视吊具与作业区域。',[0,1.2,2])
+ const cameraX=2.95,cameraZ=4.6
+ box(camera,[.14,.14,.2],[cameraX,6.7,cameraZ],'white').name='camera-housing'
+ box(camera,[.06,.1,.12],[cameraX,6.62,cameraZ+.12],'steelDark')
+ const mountBase=box(camera,[.20,.04,.24],[cameraX,6.01,cameraZ],'steelDark');mountBase.name='camera-mount-base'
+ cylinder(camera,.04,.60,[cameraX,6.33,cameraZ],'steelDark','y',16).name='camera-mount-post'
 
  // ---------------- pose rig: which parts follow which demonstration axis --
  rig.grab=grab

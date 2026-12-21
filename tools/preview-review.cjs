@@ -30,6 +30,20 @@ async function start(){
     app.use('/api/professional-inspection',require('../server/src/routes/professional-inspection').createRouter(require('../server/test/fixtures/professional-inspection-memory.cjs').createMemoryStore()));
     for(const [id,username,workshop] of [[35,'raw_maintenance','raw_grain'],[36,'brew_maintenance','brewing']]){users.push({id,name:'【本地合成】其他车间维修',role:'viewer',staffWorkshopCode:workshop,workshopCode:workshop,staffPosition:'maintenance',enabled:true});accounts[username]=id;}
    }
+  let isolated, business=[];
+  const fullReview=process.env.PREVIEW_FULL_REVIEW==='1';
+  if(fullReview){
+   accounts.qu_read=37;
+   users.push({id:37,name:'【本地合成】盘点只读',role:'qu_making',workshopCode:'qu_making',featurePermissions:{'inventory-count':'read'},enabled:true});
+   app.use('/api',require('../server/src/feature-permissions').enforceFeaturePermissions);
+  }
+  if(fullReview||process.env.PREVIEW_REPAIR_ORDERS==='1'){
+   isolated=await require('../server/test/fixtures/repair-sql.cjs').fixture({preview:true});
+   if(fullReview)business=await require('../server/test/fixtures/full-review.cjs').mountFullReview(app,isolated);
+   await require('../server/src/messages').ensureSchema(isolated);
+   app.use('/api/messages',require('../server/src/routes/messages').createRouter(isolated));
+   app.use('/api/repair-orders',require('../server/src/routes/repair-orders').createRouter(isolated,()=>({})));
+  }
   app.use('/api',require('../server/src/ai-channels').router());
   if(!users.some(u=>u.id===34)){users.push({id:34,name:'【本地合成】厂家维修人员',role:'viewer',staffWorkshopCode:'qu_making',workshopCode:'qu_making',staffPosition:'manufacturer_maintenance',enabled:true});accounts.qu_manufacturer=34;}
   if(!users.some(u=>u.id===33)){users.push({id:33,name:'【本地合成】制曲维修人员',role:'viewer',staffWorkshopCode:'qu_making',workshopCode:'qu_making',staffPosition:'maintenance',enabled:true});accounts.qu_maintenance=33;}
@@ -37,7 +51,7 @@ async function start(){
   if(process.env.PREVIEW_MAINTENANCE==='1'){
    const M=require('../server/src/maintenance-records');
    const candidates=users.map(u=>({...u,enabled:1,username:Object.keys(accounts).find(k=>accounts[k]===u.id)||'fixture_'+u.id,display_name:u.name,staff_workshop_code:u.staffWorkshopCode,staff_position:u.staffPosition}));
-   const store=require('../server/test/fixtures/maintenance-records-memory.cjs').createMemoryStore(candidates),actor=M.userView(candidates.find(u=>u.id===33));
+   const store=isolated?require('../server/src/maintenance-records-store').createStore(isolated):require('../server/test/fixtures/maintenance-records-memory.cjs').createMemoryStore(candidates),actor=M.userView(candidates.find(u=>u.id===33));
    const base={requestId:'preview_maintenance_0001',type:'agv',floor:1,vehicleNo:'51',result:'restored',fault:'【本地合成】行走报警',cause:'接头松动',action:'重新紧固后试运行',coRepairerIds:['1']};
    await store.save(actor,M.input(base,actor),[],'synthetic-1');
    await store.save(actor,M.input({...base,requestId:'preview_maintenance_0002',type:'electrical',floor:2,vehicleNo:null,station:'S02',equipmentName:'输送机变频器',fault:'【本地合成】变频器报警',coRepairerIds:['1','34']},actor),[],'synthetic-2');
@@ -55,7 +69,7 @@ async function start(){
    await require('../server/test/fixtures/fire-review.cjs').mountFireReview(app,{users,accounts});
    require('../server/test/fixtures/model-review-preview.cjs').mountModelReviewPreview(app);
    app.get('/__fire-2d-review',(_req,res)=>res.redirect('/fire-inspection'));
-   app.get('/api/data-management',(_req,res)=>res.json({success:true,data:{categories:[{id:'robot',title:'机器人备份',description:'本地合成资料，仅用于界面核验',count:1,bytes:8192,items:[{id:'qa-robot',title:'【本地合成】长代码阅读与调用树.zip',bytes:8192,annotationCount:6,updatedAt:new Date().toISOString(),revision:1}]},{id:'knowledge',title:'工程知识',count:0,bytes:0,items:[]},{id:'models',title:'模型资源',count:0,bytes:0,items:[]},{id:'images',title:'实物照片',count:0,bytes:0,items:[]},{id:'ai_logs',title:'调用记录',count:1,bytes:1024,items:[{id:'qa-logs',title:'【本地合成】调用记录',fileCount:2,eligibleCount:0,bytes:1024}]},{id:'robot_archives',title:'删除归档',count:0,bytes:0,items:[]}],database:{bytes:4096,tables:[]},protected:['业务数据库','私有配置','有效上传'],storageNote:'本地合成示例，不接生产数据库'}}));
+   app.get('/api/data-management',require('../server/src/auth').requireRole('admin'),(_req,res)=>res.json({success:true,data:{categories:[...business,{id:'robot',title:'机器人备份',description:'本地合成资料，仅用于界面核验',count:1,bytes:8192,items:[{id:'qa-robot',title:'【本地合成】长代码阅读与调用树.zip',bytes:8192,annotationCount:6,updatedAt:new Date().toISOString(),revision:1}]},{id:'knowledge',title:'工程知识',count:0,bytes:0,items:[]},{id:'models',title:'模型资源',count:0,bytes:0,items:[]},{id:'images',title:'实物照片',count:0,bytes:0,items:[]},{id:'ai_logs',title:'调用记录',count:1,bytes:1024,items:[{id:'qa-logs',title:'【本地合成】调用记录',fileCount:2,eligibleCount:0,bytes:1024}]},{id:'robot_archives',title:'删除归档',count:0,bytes:0,items:[]}],database:{bytes:4096,tables:[]},protected:['业务数据库','私有配置','有效上传'],storageNote:'本地合成示例，不接生产数据库'}}));
   }
   const usagePreview={read:async()=>({checkedAt:new Date().toISOString(),cacheSeconds:30,deepseek:{status:'unconfigured',message:'本地预览不读取平台余额'},glm:{status:'unconfigured',message:'本地预览不读取平台余额'},codex:{status:'unavailable',message:'本地预览不读取个人账户'}})};
   app.use('/api/personal-usage',require('../server/src/routes/personal-usage').createRouter(usagePreview,{read:async()=>({status:'unconfigured',message:'本地预览不读取平台费用'})}));
@@ -72,6 +86,9 @@ async function start(){
   app.use('/api',require('../server/src/routes/ai').createRouter({usage:require('../server/src/knowledge-usage').createUsage(auditStore.root)}));
   app.get('/api/knowledge/:id/preview',(req,res,next)=>{const id=String(req.params.id),file=['12','17','19','20','26'].includes(id)?path.join(root,'spare-parts-web-release/public/documents/abb/irb6700-product.pdf'):null;if(!file||!require('fs').existsSync(file))return next();res.type('application/pdf').sendFile(file);});
   app.use('/api',(req,res,next)=>/^(?:\/knowledge|\/parts|\/part-models?|\/part-category-models|\/filters|\/stats|\/dashboard|\/replenishment|\/stock-movements|\/movement-reasons|\/warehouse|\/data-quality|\/inventory-orders|\/staging-points)(?:\/|$|-)/.test(req.path)?handler(req,res).catch(next):next());
+  if(fullReview&&process.env.PREVIEW_ROLE_MATRIX==='1'){
+    require('../server/test/fixtures/full-review.cjs').seedRoleMatrix({users,accounts});
+  }
  }});
  // Optional isolated build review on the same loopback port. Serve only the
  // verified index/assets; never expose the private .local directory itself.
@@ -92,7 +109,7 @@ async function start(){
  app.use(vite.middlewares);
  await new Promise((resolve,reject)=>{backend.once('error',reject);backend.listen(port,'127.0.0.1',resolve)});
  console.log(`Local review: http://127.0.0.1:${port}/portal`);
- console.log('Accounts: admin / raw_grain / worker / worker2 / reviewer; password: preview. Synthetic records, no production MySQL. AI uses the existing server-side DeepSeek key.');
+ console.log('本地合成账号与隔离存储已启用，外部模型请求已禁用。');
  for(const signal of ['SIGINT','SIGTERM'])process.once(signal,async()=>{await vite.close();backend.close(()=>process.exit(0))});
 }
 start().catch(error=>{console.error(error.message);process.exit(1)});

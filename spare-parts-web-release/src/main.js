@@ -1,3 +1,5 @@
+import './message-live.js'
+import './app/overlay-viewport.mjs'
 import { createApp, h } from 'vue'
 import ElementPlus, { ElMessage, ElNotification } from 'element-plus'
 import 'element-plus/dist/index.css'
@@ -11,10 +13,19 @@ import './sites-refinement.css'
 import './ledger-entry.css'
 import './summary-cards.css'
 import './web-tables.css'
-import { isViewer, showControl } from './auth'
+import './desktop-dialogs.css'
+import { getUser, isViewer, showControl } from './auth'
+import { featurePermissionLevel } from './utils/feature-access.mjs'
 import { createWritePermissionDirective } from './utils/write-permission.mjs'
-import { isPageAssetError } from './utils/page-load-error.mjs'
+import { isPageAssetError, watchSlowNavigation } from './utils/page-load-error.mjs'
 
+watchSlowNavigation(router, () => ElNotification({
+  title: '页面仍在加载', type: 'warning', duration: 0,
+  message: h('div', [
+    h('p', '可继续等待。若要重试，请先保存当前内容。'),
+    h('button', { type: 'button', onClick: () => window.location.reload() }, '重新加载')
+  ])
+}))
 let pageLoadNotice
 function showPageLoadError(error) {
   if (!isPageAssetError(error) || pageLoadNotice) return
@@ -28,8 +39,9 @@ router.onError(showPageLoadError)
 window.addEventListener('vite:preloadError', event => showPageLoadError(event.payload))
 
 const app = createApp(App)
-app.config.globalProperties.$showControl = showControl
-app.directive('write', createWritePermissionDirective(isViewer, message => ElMessage.error({message, grouping:true})))
+const pageReadOnly = () => featurePermissionLevel(getUser(), router.currentRoute.value.path) === 'read'
+app.config.globalProperties.$showControl = allowed => !pageReadOnly() && showControl(allowed)
+app.directive('write', createWritePermissionDirective(() => isViewer() || pageReadOnly(), message => ElMessage.error({message, grouping:true})))
 
 for (const [name, component] of Object.entries(ElementPlusIconsVue)) {
   app.component(name, component)

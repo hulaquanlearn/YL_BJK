@@ -2,7 +2,7 @@
   "name": "spare-parts-api",
   "version": "1.9.10",
   "private": true,
-  "description": "备件管理小程序的 MySQL REST API",
+  "description": "数字工作台网页、App 和小程序的 REST API",
   "main": "src/app.js",
   "scripts": {
     "start": "node src/app.js",
@@ -26,6 +26,7 @@
     "iconv-lite": "^0.7.3",
     "multer": "^2.4.0",
     "mysql2": "^3.11.5",
+    "nodemailer": "^10.6.7",
     "officeparser": "^7.8.0",
     "read-excel-file": "^9.3.10",
     "sanitize-html": "^2.17.7",

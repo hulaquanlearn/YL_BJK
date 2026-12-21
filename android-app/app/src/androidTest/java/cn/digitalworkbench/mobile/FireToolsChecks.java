@@ -85,6 +85,11 @@ final class FireToolsChecks {
                 fieldPhotoRoundTrip(web, tools, path);
             }
             require(!NativeFireTools.fieldCameraRequest("/knowledge", new String[]{"image/jpeg"}, 0, true));
+            String[] inventoryImages = {"image/jpeg", "image/png", "image/webp"};
+            require(NativeFireTools.fieldCameraRequest("/inventory-count", inventoryImages, 0, true));
+            require(!NativeFireTools.fieldCameraRequest("/inventory-count", inventoryImages, 1, false));
+            require(!NativeFireTools.fieldCameraRequest("/inventory-count", new String[]{".xlsx"}, 0, true));
+            fieldPhotoRoundTrip(web, tools, "/inventory-count");
         } finally { instrumentation.runOnMainSync(() -> { if (holder.get() != null) holder.get().close(); screen.finish(); }); }
         return checks;
     }
@@ -105,8 +110,10 @@ final class FireToolsChecks {
         require(loaded.await(8, TimeUnit.SECONDS));
         WebChromeClient.FileChooserParams input = new WebChromeClient.FileChooserParams() {
             @Override public int getMode() { return MODE_OPEN; }
-            @Override public String[] getAcceptTypes() { return new String[]{"image/jpeg"}; }
-            @Override public boolean isCaptureEnabled() { return false; }
+            @Override public String[] getAcceptTypes() {
+                return isCaptureEnabled() ? new String[]{"image/jpeg", "image/png", "image/webp"} : new String[]{"image/jpeg"};
+            }
+            @Override public boolean isCaptureEnabled() { return "/inventory-count".equals(path); }
             @Override public CharSequence getTitle() { return null; }
             @Override public String getFilenameHint() { return null; }
             @Override public Intent createIntent() { throw new AssertionError("Capture must dispatch the system camera directly"); }

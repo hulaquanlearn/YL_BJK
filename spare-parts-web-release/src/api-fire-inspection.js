@@ -90,10 +90,14 @@ export const fireApi = {
   recognize: (photo, data, options = {}) => { const body=new FormData(); for(const view of Array.isArray(photo)?photo:[photo])body.append('photo',view); for(const [key,value] of Object.entries(data||{}))if(value!==undefined&&value!==null&&value!=='')body.append(key,String(value)); return client.post('/photo-recognitions',body,{timeout:180000,signal:options.signal}) },
   area: data => client.post('/areas', data),
   savePoint: (id, data) => id ? client.put(`/points/${encodeURIComponent(id)}`, data) : client.post('/points', data),
-  issue: (id, data) => client.put(`/issues/${encodeURIComponent(id)}`, data),
   export: (params, options) => exportWorkbook('/records/export', params, options),
   exportIssues: (params, options) => exportWorkbook('/issues/export', params, options),
   preview: file => { const body = new FormData(); body.append('file', file); return client.post('/import/preview', body, { timeout: 180000 }) },
+  corrections: async id => {
+    const file = await client.get('/import/'+encodeURIComponent(id)+'/corrections',{responseType:'blob',timeout:90000})
+    if (!file?.size || file.type !== recordSheetType) throw new Error('未收到有效的修正表，请重试')
+    return file
+  },
   importPreview: id => client.get(`/import/${encodeURIComponent(id)}`),
   commit: data => client.post('/import/commit', data, { timeout: 180000 }),
   photo: (pointId, file, assetId) => { const body = new FormData(); body.append('pointId', pointId); if(assetId)body.append('assetId',assetId); body.append('file', file); return client.post('/photos', body, { timeout: 120000 }) },

@@ -19,28 +19,29 @@
       <div class="filter-actions"><el-button v-if="query.workshopCode || query.searchKeyword || query.warehouseAreaName || query.partType || query.stockStatus || query.lowStock || query.activeOnly || query.type || query.reasonCode || dateRange?.length" text @click="reset">重置</el-button><el-button :loading="loading" @click="search">查询</el-button></div>
     </section>
 
-    <p v-if="query.warehouseAreaName||query.partType||query.stockStatus||query.lowStock||query.activeOnly" class="inherited-scope">沿用库存范围：{{[query.warehouseAreaName,query.partType,query.stockStatus,query.lowStock?'低库存':'',query.activeOnly?'仅当前有效备件':''].filter(Boolean).join(' · ')}}<el-button text size="small" @click="clearInheritedScope">清除范围</el-button></p>
+    <p v-if="query.warehouseAreaName||query.partType||query.stockStatus||query.lowStock||query.activeOnly||query.effectiveOnly||query.orderNo" class="inherited-scope">{{[query.orderNo && `盘点单 ${query.orderNo}`,query.warehouseAreaName,query.partType,query.stockStatus,query.lowStock?'低库存':'',query.activeOnly?'仅当前有效备件':'',query.effectiveOnly?'仅有效流水':''].filter(Boolean).join(' · ')}}<el-button text size="small" @click="clearInheritedScope">清除范围</el-button></p>
     <section class="panel movement-table">
       <div class="table-toolbar"><div><strong>流水明细</strong><span class="result-count">共 {{ total }} 条</span></div></div>
       <el-alert v-if="loadError" :title="loadError" type="error" :closable="false" show-icon><el-button size="small" @click="load">重试</el-button></el-alert>
       <el-alert v-if="reasonsError" title="原因分类加载失败，仍可查询流水" type="warning" :closable="false"><el-button size="small" @click="loadReasons">重试原因分类</el-button></el-alert>
       <div class="phone-records movement-records" v-loading="loading" aria-label="库存流水列表">
         <article v-for="row in list" :key="row.id" class="phone-record">
-          <header><el-tag :type="movementTag(row.type)" effect="light">{{ movementLabel(row.type) }}</el-tag><time>{{ formatDate(row.createdAt) }}</time></header>
+          <header><el-tag :type="movementTag(row)" effect="light">{{ movementLabel(row) }}</el-tag><time>{{ formatDate(row.createdAt) }}</time></header>
           <div class="phone-record-title"><strong>{{ row.materialDesc || '未命名备件' }}</strong><b :class="`movement-${row.type}`">{{ signedQuantity(row) }} {{ row.unit || '' }}</b></div>
           <p>{{ [row.materialCode, row.spec].filter(Boolean).join(' · ') }}</p>
           <dl><div><dt>库存变化</dt><dd>{{ row.beforeQuantity }} → {{ row.afterQuantity }} {{ row.unit }}</dd></div><div><dt>操作人</dt><dd>{{ row.operatorName || '系统' }}</dd></div></dl>
-          <p v-if="row.reason">{{ row.reason }}</p><p v-if="associationText(row)">{{ associationText(row) }}</p>
+          <p v-if="row.reason">{{ row.reason }}</p><p v-if="row.voidReason">删除原因：{{ row.voidReason }}</p><p v-if="associationText(row)">{{ associationText(row) }}</p>
+          <router-link v-if="canOpenOrder(row)" :to="orderLink(row)">盘点单 {{ row.relatedOrderNo }}</router-link>
           <footer v-if="locationText(row) || movementHasLocationLink(row)"><button v-if="movementHasLocationLink(row)" class="phone-location" type="button" @click="locateMovement(row)"><el-icon><Location /></el-icon>{{ locationText(row) || '库存详情' }}<el-icon><ArrowRight /></el-icon></button><span v-else>{{ locationText(row) }}</span></footer>
         </article><el-empty v-if="!loading&&!loadError&&!list.length" description="暂无符合条件的库存流水" />
       </div>
       <el-table v-if="!nativeAndroid" class="phone-replaced-table web-data-table" :data="list" v-loading="loading" row-key="id" :empty-text="loadError ? '流水读取失败，请重试' : '暂无符合条件的库存流水'">
         <el-table-column label="时间" width="162" class-name="table-date"><template #default="{ row }"><span class="time-cell">{{ formatDate(row.createdAt) }}</span></template></el-table-column>
-        <el-table-column label="类型" align="center" width="86"><template #default="{ row }"><el-tag :type="movementTag(row.type)" effect="light" round>{{ movementLabel(row.type) }}</el-tag></template></el-table-column>
+        <el-table-column label="类型" align="center" width="128"><template #default="{ row }"><el-tag :type="movementTag(row)" effect="light" round>{{ movementLabel(row) }}</el-tag></template></el-table-column>
         <el-table-column label="物料" min-width="220"><template #default="{ row }"><div class="material-cell"><strong>{{ row.materialDesc || '未命名备件' }}</strong><span>{{ [row.materialCode, row.spec].filter(Boolean).join(' · ') }}</span></div></template></el-table-column>
         <el-table-column label="变动" align="right" width="111"><template #default="{ row }"><div class="quantity-change" :class="`is-${row.type}`"><strong>{{ signedQuantity(row) }} {{ row.unit || '' }}</strong><small>{{ row.beforeQuantity }} → {{ row.afterQuantity }}</small></div></template></el-table-column>
         <el-table-column v-if="!usesTextPartLocation(query.workshopCode) || list.some(textPartLocation) || list.some(movementHasLocationLink)" :label="usesTextPartLocation(query.workshopCode) ? '存放位置 / 详情' : '货区 / 位置'" min-width="138"><template #default="{ row }"><button v-if="movementHasLocationLink(row)" class="location-link" type="button" @click="locateMovement(row)"><el-icon><Location /></el-icon>{{ locationText(row) || '库存详情' }}</button><span v-else-if="locationText(row)" class="location-cell">{{ locationText(row) }}</span></template></el-table-column>
-        <el-table-column prop="reason" label="原因 / 关联对象" show-overflow-tooltip min-width="185"><template #default="{ row }"><div class="reason-cell"><span>{{ row.reason || '-' }}</span><small v-if="associationText(row)">{{ associationText(row) }}</small></div></template></el-table-column>
+        <el-table-column prop="reason" label="原因 / 关联对象" min-width="185"><template #default="{ row }"><div class="reason-cell"><span>{{ row.reason || '-' }}</span><small v-if="row.voidReason">删除原因：{{ row.voidReason }}</small><small v-if="associationText(row)">{{ associationText(row) }}</small><router-link v-if="canOpenOrder(row)" :to="orderLink(row)">盘点单 {{ row.relatedOrderNo }}</router-link></div></template></el-table-column>
         <el-table-column label="操作人" min-width="104"><template #default="{ row }">{{ row.operatorName || '系统' }}</template></el-table-column>
       </el-table>
       <div class="pagination-bar" :class="{'is-single-page':total<=query.pageSize}"><el-pagination v-model:current-page="query.page" v-model:page-size="query.pageSize" :total="total" :page-sizes="[20,50,100]" layout="sizes, prev, pager, next" @current-change="load" @size-change="search" /></div>
@@ -58,7 +59,7 @@ import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import { getMovementReasons, getStockMovements } from '../api'
 import { canReadAllStockWorkshops, defaultInventoryWorkshop, inventoryRouteQuery, inventoryScope, stockReadScope } from '../utils/inventory-scope.mjs'
 import { textPartLocation, usesTextPartLocation } from '../utils/inventory-presentation.mjs'
-import { getUser } from '../auth'
+import { getUser, userWorkshopCode } from '../auth'
 import { boundedPage, createListViewState } from '../utils/list-view-state.mjs'
 
 const route = useRoute()
@@ -73,7 +74,15 @@ const workshops = [{ code: 'raw_grain', name: '原粮车间' }, { code: 'qu_maki
 const stockUser = getUser()
 const canSwitchStockWorkshop = canReadAllStockWorkshops(stockUser)
 const initialScope = stockReadScope(stockUser, { ...inventoryScope(route.query), workshopCode:route.query.scope || 'workshopCode' in route.query ? inventoryScope(route.query).workshopCode : defaultInventoryWorkshop(stockUser) })
-const query = reactive({ page: 1, pageSize: 20, ...initialScope, searchKeyword: String(route.query.searchKeyword || route.query.search || ''), activeOnly:route.query.activeOnly==='1'?'1':'', type: '', reasonCode: '' })
+const query = reactive({
+  page: 1, pageSize: 20, ...initialScope,
+  searchKeyword: String(route.query.searchKeyword || route.query.search || ''),
+  activeOnly: route.query.activeOnly === '1' ? '1' : '',
+  effectiveOnly: route.query.effectiveOnly === '1' ? '1' : '',
+  orderNo: typeof route.query.orderNo === 'string' ? route.query.orderNo.slice(0,100) : '',
+  type: ['in','out','inventory_adjustment','initial'].includes(route.query.type) ? route.query.type : '',
+  reasonCode: ''
+})
 const viewState = createListViewState({ view: 'movements', user: stockUser, scope: { ...route.query }, queryKeys: [...Object.keys(query), 'dateFrom', 'dateTo'] })
 const restoredState = viewState.read()
 if (restoredState) {
@@ -85,13 +94,27 @@ if (usesTextPartLocation(query.workshopCode)) query.warehouseAreaName = ''
 let restoreScroll = restoredState?.scrollTop ?? null
 let requestToken=0
 
-function movementLabel(type) { return ({ in: '入库', out: '出库', inventory_adjustment: '盘点调整', initial: '初始建账' })[type] || '其他' }
+function movementLabel(row) {
+  const label = ({ in: '入库', out: '出库', inventory_adjustment: '盘点调整', initial: '初始建账' })[row.type] || '其他'
+  if (row.voidState === 'voided') return `${label} · 已删除`
+  if (row.voidState === 'reversal') return `${label} · 冲销`
+  return label
+}
 function workshopName(code) { return workshops.find(item => item.code === code)?.name || '未分配车间' }
-function movementTag(type) { return type === 'in' ? 'success' : type === 'out' ? 'danger' : type === 'inventory_adjustment' ? 'warning' : 'info' }
+function movementTag(row) {
+  if (row.voidState === 'voided') return 'info'
+  if (row.voidState === 'reversal' || row.type === 'inventory_adjustment') return 'warning'
+  return row.type === 'in' ? 'success' : row.type === 'out' ? 'danger' : 'info'
+}
 function signedQuantity(row) { return row.type === 'out' ? `-${row.quantity}` : row.type === 'in' || row.type === 'initial' ? `+${row.quantity}` : `${row.afterQuantity - row.beforeQuantity >= 0 ? '+' : ''}${row.afterQuantity - row.beforeQuantity}` }
 function formatDate(value) { return value ? String(value).replace('T', ' ').slice(0, 19) : '-' }
 function locationText(row) { if (usesTextPartLocation(row.workshopCode || query.workshopCode)) return textPartLocation(row); return row.locationCode || [row.warehouseAreaName, row.shelf == null ? '' : `${row.shelf}号架`, row.layer == null ? '' : `${row.layer}层`].filter(Boolean).join(' · ') || '未设置库位' }
-function associationText(row) { return [row.relatedOrderNo, row.batchNo && `批次 ${row.batchNo}`, row.department, row.recipient, row.equipmentName, row.maintenanceOrderNo].filter(Boolean).join(' · ') }
+function canOpenOrder(row) {
+  return row.hasInventoryOrder && row.type === 'inventory_adjustment' && Boolean(row.relatedOrderNo && row.workshopCode) &&
+    (stockUser?.role === 'admin' || userWorkshopCode() === row.workshopCode)
+}
+function orderLink(row) { return { path:'/check', query:{ orderNo:row.relatedOrderNo, workshopCode:row.workshopCode } } }
+function associationText(row) { return [row.reversalId && `冲销流水 #${row.reversalId}`, !canOpenOrder(row) && row.relatedOrderNo, row.batchNo && `批次 ${row.batchNo}`, row.department, row.recipient, row.equipmentName, row.maintenanceOrderNo].filter(Boolean).join(' · ') }
 function movementHasLocationLink(row) {
   return Boolean(row.inventoryId && (row.locationCode || usesTextPartLocation(row.workshopCode || query.workshopCode)))
 }
@@ -121,8 +144,8 @@ async function load() {
 }
 function search() { dateRange.value = Array.isArray(dateRange.value) ? dateRange.value : []; query.page = 1; restoreScroll = null; return load() }
 function workshopChanged(){query.warehouseAreaName='';search()}
-function clearInheritedScope(){Object.assign(query,{warehouseAreaName:'',partType:'',stockStatus:'',lowStock:'',activeOnly:''});search()}
-function reset() { Object.assign(query, { page: 1, ...inventoryScope({workshopCode:query.workshopCode}), activeOnly:'', type: '', reasonCode: '' }); dateRange.value = []; restoreScroll = null; return load() }
+function clearInheritedScope(){Object.assign(query,{warehouseAreaName:'',partType:'',stockStatus:'',lowStock:'',activeOnly:'',effectiveOnly:'',orderNo:''});search()}
+function reset() { Object.assign(query, { page: 1, ...inventoryScope({workshopCode:query.workshopCode}), activeOnly:'', effectiveOnly:'', orderNo:'', type: '', reasonCode: '' }); dateRange.value = []; restoreScroll = null; return load() }
 async function loadReasons() { try { const result = await getMovementReasons(); reasonOptions.value = result.data || reasonOptions.value; reasonsError.value = false } catch { reasonsError.value = true } }
 function rememberView() { viewState.save({ query: { ...query, dateFrom: dateRange.value?.[0] || '', dateTo: dateRange.value?.[1] || '' }, scrollTop: window.scrollY }) }
 onBeforeRouteLeave(rememberView)

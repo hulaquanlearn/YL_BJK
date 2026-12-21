@@ -7,6 +7,7 @@ function fixture(native=false,role='admin'){
  async function acquire(c){if(c.locked)return;if(owner){writerBlocked.resolve();await new Promise(resolve=>queue.push(resolve))}owner=c;c.locked=true;c.before={user:{...user},sessions:sessions.map(s=>({...s}))}}
  function release(c){if(!c.locked)return;c.locked=false;owner=null;queue.shift()?.()}
  async function query(sql,args=[],c){
+  if(sql.includes('FROM app_feature_permissions'))return [[]];
   if(sql.includes('FROM app_sessions s')){const s=sessions.find(s=>s.token_hash===args[0]);return [s?[{...user,session_id:s.id}]:[]]}
   if(sql.includes('FROM app_users')){if(sql.includes('FOR UPDATE'))await acquire(c);return [[{...user}]]}
   if(sql.startsWith('UPDATE app_users')){await acquire(c);if(sql.includes('password_hash')){user.password_hash=args[0];user.token_version++}else if(sql.includes('enabled = ?')){user.enabled=args[0];if(!user.enabled)user.token_version++}else if(sql.includes('inquiry_unlimited = ?')){user.inquiry_unlimited=args[0]}return[{affectedRows:1}]}
@@ -19,7 +20,7 @@ function fixture(native=false,role='admin'){
  const pool={async query(sql,args){const c=connection();try{return await query(sql,args,c)}finally{c.release()}},async getConnection(){return connection()}};
  const password={async verifyPassword(p,h){const valid=h==='hash:'+p;await pause('verify');return valid},async hashPassword(p){await pause('hash');return 'hash:'+p}};
  function load(file,mocks){const module={exports:{}};vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../src/',file),'utf8'),{module,exports:module.exports,require:n=>{assert.ok(n in mocks,n);return mocks[n]},console,Buffer},{filename:file});return module.exports}
- const auth=load('auth.js',{crypto,'./config':{env:'development',auth:{sessionHours:8}},'./db':{pool},'./utils':utils,'./workshop-scope':require('../src/workshop-scope')});
+ const auth=load('auth.js',{crypto,'./config':{env:'development',auth:{sessionHours:8}},'./db':{pool},'./utils':utils,'./feature-permissions':require('../src/feature-permissions'),'./workshop-scope':require('../src/workshop-scope')});
  function router(prefix){const r={use(){}};for(const m of ['get','post','patch','delete'])r[m]=(url,...chain)=>routes.set(prefix+m+' '+url,chain.at(-1));return r}
  load('routes/auth.js',{express:{Router:()=>router('auth:')},'express-rate-limit':()=>()=>{},'../db':{pool},'../utils':utils,'../auth':auth,'../password-policy':{validatePassword:v=>v},'../password':password,'../fire-access':{loadFireAccess:async()=>({canRead:true})}});
  load('routes/users.js',{express:{Router:()=>router('users:')},'../db':{pool},'../utils':utils,'../auth':auth,'../password-policy':{validatePassword:v=>v},'../password':password,'../workshop-scope':require('../src/workshop-scope'),'../staff-identity':require('../src/staff-identity')});

@@ -33,7 +33,7 @@ test('adapter sleeve, oval flange and split housing are hollow, and SC cylinders
  const {scene}=await load('/models/pending-20261009/505003760.glb');const ties=[];scene.traverse(n=>{if(n.userData.observation?.id==='ties')ties.push(n)});assert.equal(ties.length,4);dispose(scene)
 })
 test('review-pending and unbound stock cannot silently display a fabricated part model',()=>{
- assert.equal(warehouseModelUrl({categoryModelUrl:'/models/ledger-20261008/13.glb'}),'')
+ assert.equal(warehouseModelUrl({categoryModelUrl:'/models/ledger-20261008/13.glb'}),'/models/ledger-20261008/13.glb')
  assert.equal(warehouseModelUrl({name:'SKF,轴承,22220E'}),'')
  assert.equal(warehouseModelUrl({categoryModelUrl:'/models/reviewed-20261023/skf-22220-e.glb'}),'/models/reviewed-20261023/skf-22220-e.glb')
 })

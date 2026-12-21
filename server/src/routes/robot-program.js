@@ -26,11 +26,11 @@ function createRouter({config,analyzeImpl=analyze,checkConnectionImpl=checkConne
   if(routine.length>200)throw new ApiError(400,'例程参数过长');
   const saved=await library.get(req.params.id);
   if(!body.state){
-   const created=createSimulation(saved.report,{routine,signals:body.signals,parameters:body.parameters,joints:body.joints,variables:body.variables,automation:body.automation,toolType:body.toolType,operatingMode:body.operatingMode});
+   const created=createSimulation(saved.report,{routine,signals:body.signals,parameters:body.parameters,joints:body.joints,variables:body.variables,executionMode:body.executionMode,diagnosticFeed:body.diagnosticFeed,automation:body.automation,toolType:body.toolType,operatingMode:body.operatingMode});
    if(created.error)throw new ApiError(created.error.code==='joints-invalid'||created.error.code==='variables-invalid'||created.error.code==='parameters-required'?400:400,created.error.message);
    return res.set('Cache-Control','no-store').json({success:true,data:{state:created.state,events:[],stop:created.stop}});
   }
-  try{const result=advanceSimulation(saved.report,{state:body.state,signals:body.signals,solveResult:body.solve,maxSteps:body.maxSteps,stopOnMotion:body.stopOnMotion,elapsed:body.elapsed});res.set('Cache-Control','no-store').json({success:true,data:result})}
+  try{const result=advanceSimulation(saved.report,{state:body.state,signals:body.signals,solveResult:body.solve,maxSteps:body.maxSteps,stopOnMotion:body.stopOnMotion,elapsed:body.elapsed,manualFeedback:body.manualFeedback,operatorKey:body.operatorKey});res.set('Cache-Control','no-store').json({success:true,data:result})}
   catch(error){if(error instanceof Blocked)throw new ApiError(error.code==='state-stale'?409:400,error.message);throw error}
  }));
  router.use((req,_res,next)=>canAnalyze(req.user)?next():next(new ApiError(403,'仅系统管理员和车间管理员可以调用AI；当前账号可查看已有程序和注释')));

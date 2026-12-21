@@ -84,7 +84,6 @@ button, input, textarea, select { font: inherit; }
 .material-cell strong, .material-cell span { display: block; }
 .material-cell strong { color: var(--ink); font-size: 13px; }
 .material-cell span { margin-top: 3px; color: var(--muted); font-size: 11px; }
-.spec-cell { color: #4b5563; font-size: 12px; font-weight: 600; }
 .location-cell { display: inline-flex; align-items: center; gap: 6px; color: #374151; }
 .stock-number { font-size: 15px; font-weight: 800; }
 .stock-number.is-low { color: var(--danger); }

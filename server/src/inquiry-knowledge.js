@@ -100,8 +100,12 @@ function documentExcerpt(row, subject, topics) {
   const fields = [row.summary, row.contentText].filter(Boolean);
   const subjectMatch = value => subjectTerms(subject).every(term => includesTerm(value, term));
   const paragraphs = fields.flatMap(value => String(value).split(/\r?\n\s*\r?\n/)).map(normalizeQuestion).filter(Boolean);
-  const direct = paragraphs.map(value=> makeExcerpt([value], [subject], 480))
-    .filter(value => subjectMatch(value) && (!topics.length || topics.some(term => includesTerm(value, term))));
+  // A manual explicitly assigned to this equipment need not repeat its name in
+  // every paragraph. Keep topic matching mandatory for diagnosis; otherwise a
+  // generic manual paragraph could masquerade as evidence for this symptom.
+  const assigned = normalizeQuestion(row.equipmentName).toLowerCase() === subject.toLowerCase();
+  const direct = paragraphs.map(value=> makeExcerpt([value], topics.length ? topics : [subject], 480))
+    .filter(value => (assigned || subjectMatch(value)) && (!topics.length || topics.some(term => includesTerm(value, term))));
   const summary = normalizeQuestion(row.summary);
   const safeSummary = subjectMatch(summary) || normalizeQuestion(row.equipmentName).toLowerCase() === subject.toLowerCase()
     ? summary : '';
@@ -117,19 +121,21 @@ function sourceItem(row, subject, topics) {
   const id = String(row.id);
   const library = row.category === '备件资料' ? 'parts' : row.entryType === 'fault' ? 'maintenance' : 'equipment';
   const excerpt = row.entryType === 'fault'
-    ? (topics.length ? faultExcerpt(row, topics) : makeExcerpt([row.fault, row.summary].map(normalizeQuestion), [subject], 360))
+    ? (topics.length ? faultExcerpt(row, topics) : makeExcerpt([row.fault, row.summary, row.cause, row.action].map(normalizeQuestion), [subject], 900))
     : documentExcerpt(row, subject, topics);
   return { id, title, excerpt, entryType: row.entryType, workshopCode: row.workshopCode,
     url: evidenceLink('knowledge', id) + '&library=' + library };
 }
 
-async function readKnowledge(db, user, { workshopCode, subject, topics, kind }) {
+async function readKnowledge(db, user, { workshopCode, subject, topics, kind, symptomsOnly = false }) {
   const where = ["k.status='active'"];
   const args = [];
   if (isOwnWorkshopFaultReader(user)) {
     where.push("k.workshop_code='raw_grain'", "k.entry_type='fault'", "(k.category IS NULL OR k.category<>'备件资料')");
   } else {
-    if (kind === 'maintenance') where.push("k.entry_type='fault'", "(k.category IS NULL OR k.category<>'备件资料')");
+    // Fault diagnosis can be supported by a fault case OR the matching device's
+    // manual. Own-workshop fault-only readers remain restricted by the branch above.
+    if (kind === 'maintenance') where.push("(k.entry_type='fault' OR k.entry_type='document')", "(k.category IS NULL OR k.category<>'备件资料')");
     if (workshopCode) {
       where.push(kind === 'maintenance'
         ? 'k.workshop_code=?'
@@ -150,6 +156,7 @@ async function readKnowledge(db, user, { workshopCode, subject, topics, kind }) 
       (topics.includes('型号') ? ` OR JSON_LENGTH(JSON_EXTRACT(k.reference_metadata,'$.models'))>0` : '') + ')');
     args.push(...pairs.map(([, arg]) => arg));
   }
+  if (symptomsOnly) where.push("k.entry_type='fault'");
   const [rows] = await db.query(`SELECT k.id,k.workshop_code AS workshopCode,k.title,k.equipment_name AS equipmentName,
     k.entry_type AS entryType,k.category,k.tags,k.original_filename AS originalFilename,
     LEFT(k.summary,3000) AS summary,LEFT(k.fault_symptom,4000) AS fault,
@@ -157,6 +164,12 @@ async function readKnowledge(db, user, { workshopCode, subject, topics, kind }) 
     LEFT(k.content_text,32000) AS contentText,k.reference_metadata AS referenceMetadata
     FROM fermentation_knowledge_entries k WHERE ${where.join(' AND ')}
     ORDER BY (k.equipment_name=?) DESC,k.updated_at DESC,k.id DESC LIMIT 24`, [...args, subject]);
+  if (symptomsOnly) {
+    // Use exactly the identity and access checks applied to the full record.
+    return rows.filter(row => row.entryType === 'fault' && sourceItem(row,subject,[]))
+      .map(row => [String(row.fault || ''), ...knownCases(row).flatMap(c => c.fault)]
+        .flatMap(line => line.split(/\r?\n/)).filter(Boolean));
+  }
   return rows.map(row => sourceItem(row, subject, topics)).filter(Boolean).slice(0, 8);
 }
 

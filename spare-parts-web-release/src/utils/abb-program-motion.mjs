@@ -14,9 +14,40 @@ function frameData(ref,list){
  if(!value)throw Error('缺少 '+ref.ref+' 的坐标数据')
  return value
 }
+const supportedInstructions=new Set(['MoveAbsJ','MoveJ','MoveL','TriggJ','TriggL'])
+const motionNames={MoveAbsJ:'关节角度运动',MoveJ:'关节运动',MoveL:'直线运动',MoveC:'圆弧运动',TriggJ:'带触发的关节运动',TriggL:'带触发的直线运动',SearchL:'直线搜索',SearchC:'圆弧搜索'}
+const workObjectNames={wobjbarrell:'左甑坐标',wobjbarrelr:'右甑坐标',wobjbase:'基座工件坐标'}
+function staticPoint(action,frames,limits){
+ const target=action.target
+ if(target?.resolution!=='static')throw Error(target?.reason||'目标点尚未确定')
+ if(target.externalAxes||(target.extax||target.pose?.extax||[]).some(v=>Math.abs(v)<1e9))throw Error('当前预演不支持外部轴')
+ const tool=frameData(action.tool,frames.tools)
+ if(action.instruction==='MoveAbsJ')return {tool,joints:checkedJoints(target.joints,limits)}
+ if(!target.pose)throw Error('缺少目标位姿')
+ return {tool,wobj:frameData(action.wobj,frames.wobjs),pose:target.pose}
+}
+export function describeProgramPoint(action,frames={}){
+ const target=action.target
+ const workObject=action.wobj?.ref||''
+ const coordinateFrame=workObjectNames[workObject.toLowerCase()]||workObject
+ const position=target?.pose?.pos
+ const display=value=>Number(value.toFixed(2))
+ const coordinates=Array.isArray(position)&&position.length===3&&position.every(Number.isFinite)
+  ? ['X','Y','Z'].map((axis,i)=>axis+' '+display(position[i])).join(' · ')+' mm'
+  : Array.isArray(target?.joints)&&target.joints.every(Number.isFinite)
+   ? target.joints.map((value,i)=>'J'+(i+1)+' '+display(value)+'°').join(' · ')
+   : target?.ref||''
+ let issue=''
+ if(!supportedInstructions.has(action.instruction))issue='当前预演未支持此指令'
+ else{
+  try{staticPoint(action,frames,action.jointLimits||frames.jointLimits||robotJointLimits)}
+  catch(error){issue=action.wobj?.resolution==='runtime'&&error.message.startsWith(workObject)?coordinateFrame+'由程序运行时确定':error.message}
+ }
+ return {name:motionNames[action.instruction]||action.instruction,coordinateFrame,coordinates,issue}
+}
 export function prepareProgramMotion(action,joints,frames={},{automatic=false}={}){
  const limits=action.jointLimits||frames.jointLimits||robotJointLimits
- if(!['MoveAbsJ','MoveJ','MoveL','TriggJ','TriggL'].includes(action.instruction))throw Error('尚不支持运动指令 '+action.instruction)
+ if(!supportedInstructions.has(action.instruction))throw Error('尚不支持运动指令 '+action.instruction)
  if(action.type==='motion'){
   const target=checkedJoints(action.joints||action.to,limits)
   let path={frames:[target]}
@@ -34,18 +65,16 @@ export function prepareProgramMotion(action,joints,frames={},{automatic=false}={
   }
   return timedMotion(path,joints,action.instruction,action.speed,action.toolPose,automatic,action.zone,limits)
  }
- const target=action.target
- if(target?.resolution!=='static')throw Error(target?.reason||'点位尚未确定，请补值后继续')
- if(target.externalAxes||(target.extax||target.pose?.extax||[]).some(v=>Math.abs(v)<1e9))throw Error('当前预演不支持外部轴')
+ const point=staticPoint(action,frames,limits)
  let path
- if(action.instruction==='MoveAbsJ')path={frames:[checkedJoints(target.joints,limits)]}
+ if(action.instruction==='MoveAbsJ')path={frames:[point.joints]}
  else{
-  const tool=frameData(action.tool,frames.tools),wobj=frameData(action.wobj,frames.wobjs),matrix=flangeTarget(target.pose,tool,wobj)
-  const result=/L$/.test(action.instruction)?linearRobotPath(matrix,joints,{tool,limits}):inverseRobotJoints(matrix,joints,{limits})
+  const matrix=flangeTarget(point.pose,point.tool,point.wobj)
+  const result=/L$/.test(action.instruction)?linearRobotPath(matrix,joints,{tool:point.tool,limits}):inverseRobotJoints(matrix,joints,{limits})
   if(!result.ok)throw Error(result.reason)
   path={frames:result.frames||[result.joints]}
  }
- return timedMotion(path,joints,action.instruction,action.speed,frameData(action.tool,frames.tools),automatic,action.zone,limits)
+ return timedMotion(path,joints,action.instruction,action.speed,point.tool,automatic,action.zone,limits)
 }
 function timedMotion(path,joints,instruction,speed,tool,automatic=false,zone='fine',limits=robotJointLimits){
  // ABB 3HAC044265-001 (IRC5), IRB 6700-150/3.20 maximum axis speed.

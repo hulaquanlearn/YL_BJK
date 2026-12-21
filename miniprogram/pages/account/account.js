@@ -13,14 +13,25 @@ function accountRoleLabel(user) {
 Page({
   data: { canManageAccounts:false,user: null, userInitial: '用', isAdmin: false, oldPassword: '', newPassword: '', confirmPassword: '', submitting: false },
 
+  openMessages() { wx.navigateTo({url:'/pages/messages/messages'}); },
   onShow() {
     if (!auth.requireLogin()) return;
+    this.setData({unread:0});
+    api.messageSummary?.().then(({data})=>this.setData({unread:data.unread})).catch(()=>{});
     const user = auth.getUser();
-    this.setData({ canManageAccounts:auth.canEditAnyWorkshop(),user, roleLabel:accountRoleLabel(user), userInitial: user?.displayName?.slice(0, 1) || '用', isAdmin: user?.role === 'admin' });
+    this.setData({ canBindMail:auth.canRepair?.(user,true)||false,canRepair:auth.canRepair?.(user)&&user?.featureVisibility?.['repair-orders']!=='hide',canManageAccounts:auth.canEditAnyWorkshop(),user, roleLabel:accountRoleLabel(user), userInitial: user?.displayName?.slice(0, 1) || '用', isAdmin: user?.role === 'admin' });
   },
 
   onInput(e) { this.setData({ [e.currentTarget.dataset.field]: e.detail.value }); },
-  gotoUsers() { if (!auth.requireWrite(auth.canEditAnyWorkshop())) return; wx.navigateTo({ url: '/pages/users/users' }); },
+  gotoMail() { if(auth.canRepair(undefined,true))wx.navigateTo({url:'/pages/mail/mail'}); },
+  gotoRepair() { if(auth.canRepair())wx.navigateTo({url:'/pages/repair/repair'}); },
+  gotoUsers() {
+    if (!auth.canEditAnyWorkshop()) {
+      wx.showModal({ title: '权限不足', content: '当前账号无权管理账号。', showCancel: false });
+      return;
+    }
+    wx.navigateTo({ url: '/pages/users/users' });
+  },
 
   async changePassword() {
     const { oldPassword, newPassword, confirmPassword } = this.data;

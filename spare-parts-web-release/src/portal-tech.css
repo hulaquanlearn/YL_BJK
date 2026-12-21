@@ -152,7 +152,7 @@
   box-shadow: 0 1px 2px #29261a08;
 }
 
-#app .tech-workbench .module-card.knowledge-card:hover { border-color: var(--portal-line); border-top-color: var(--portal-center-line); }
+#app .tech-workbench:not(.park-home) .module-card.knowledge-card:hover { border-color: var(--portal-line); border-top-color: var(--portal-center-line); }
 
 #app .tech-workbench .module-icon {
   display: grid;
@@ -190,7 +190,7 @@
   border-top: 1px solid var(--portal-line);
 }
 
-#app .tech-workbench .workspace-links > :is(a, .password-entry-locked) {
+#app .tech-workbench .workspace-links > a {
   --workspace-icon-size: 34px;
   display: grid;
   grid-template-columns: var(--workspace-icon-size) minmax(0, 1fr) 14px;
@@ -226,9 +226,6 @@
 }
 #app .tech-workbench .workspace-links > a > .el-icon:last-child { justify-self: end; color: var(--portal-muted); font-size: 12px; }
 #app .tech-workbench .workspace-links > a:is(:hover, :focus-visible) > .el-icon:last-child { color: var(--portal-center); }
-#app .tech-workbench .workspace-links > .password-entry-locked,
-#app .tech-workbench .workspace-links > .password-entry-locked > .workspace-icon { color: var(--portal-muted); }
-#app .tech-workbench .workspace-links > .password-entry-locked > .workspace-icon { background: var(--portal-paper); }
 
 #app .tech-workbench :is(a, button):focus-visible {
   outline: 2px solid var(--portal-center, var(--portal-brand));
@@ -243,7 +240,7 @@
 }
 
 @media (max-width: 980px) {
-  #app .tech-workbench .workspace-links > :is(a, .password-entry-locked) {
+  #app .tech-workbench .workspace-links > a {
     --workspace-icon-size: 32px;
     gap: 8px;
     min-height: 50px;

@@ -1,4 +1,10 @@
 plugins { id 'com.android.application' }
+def clientFile = file('agconnect-services.json')
+if (clientFile.exists()) { apply plugin: 'com.huawei.agconnect' }
+def hmsClientId = clientFile.exists() ? new groovy.json.JsonSlurper().parse(clientFile).client.app_id.toString() : '0'
+if (clientFile.exists() && new groovy.json.JsonSlurper().parse(clientFile).client.package_name != 'cn.digitalworkbench.mobile') {
+    throw new GradleException('Huawei app package does not match this project')
+}
 android {
     namespace 'cn.digitalworkbench.mobile'
     compileSdk 35
@@ -6,8 +12,9 @@ android {
         applicationId 'cn.digitalworkbench.mobile'
         minSdk 26
         targetSdk 35
-        versionCode providers.gradleProperty('appVersionCode').getOrElse('31').toInteger()
-        versionName providers.gradleProperty('appVersionName').getOrElse('1.9.10-android.31')
+        manifestPlaceholders = [hmsAppId: providers.environmentVariable('WORKBENCH_HMS_APP_ID').getOrElse(hmsClientId)]
+        versionCode providers.gradleProperty('appVersionCode').getOrElse('42').toInteger()
+        versionName providers.gradleProperty('appVersionName').getOrElse('1.9.10-android.42')
         testInstrumentationRunner 'cn.digitalworkbench.mobile.CredentialInstrumentation'
     }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
@@ -32,6 +39,7 @@ android {
     testBuildType 'release'
 }
 dependencies {
+    implementation 'com.huawei.hms:push:6.13.0.302'
     implementation 'androidx.core:core:1.15.0'
     implementation 'com.google.zxing:core:3.5.3'
 }

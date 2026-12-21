@@ -12,7 +12,7 @@ export function modelDisplayStatus(model) {
     if (decision.status === 'pending') return { key:'pending', label:'待核对', description:'资料不足或尚未完成核对，请补齐对照依据后继续核对。' }
   }
   const review = modelReview(url)
-  if (review?.requiresReview) return { key: 'pending', label: '外形待核对', description: review.note || '当前资料不足以确认模型外形与接口，请核对或补齐厂家资料；仍可显式预览现有外形。' }
-  if (review?.status === 'reference') return { key: 'pending', label: '外形待核对', description: '保存后会保留绑定，详情显示待核对提示，3D 库位使用定位标记；核对或替换模型后再展示外观。' }
-  return { key: 'ready', label: '可观察', description: '保存绑定后可在备件详情和 3D 库位查看模型；示意外观与安装尺寸仍以厂家资料为准。' }
+  if (review?.requiresReview) return { key: 'pending', label: '外形待核对', description: review.note || '当前外形可供查看，外形与接口尚待厂家资料核实。' }
+  if (review?.status === 'reference') return { key: 'pending', label: '外形待核对', description: '备件详情和 3D 库位会展示已绑定的模型。外形与安装尺寸以厂家资料为准。' }
+  return { key: 'ready', label: '可观察', description: '绑定后可在备件详情和 3D 库位查看。外观和安装尺寸以厂家资料为准。' }
 }

@@ -29,20 +29,22 @@ function mount(template,state){
 for(const [file,model,settings] of [
  ['Inventory.vue','importVisible',{file:'importFile',plan:'importPreview',checking:'importPreviewing',saving:'importSubmitting',validate:'previewImport',apply:'submitImport',scope:'importWorkshopCode'}],
  ['ModelLibrary.vue','bindingImport.visible',{file:'file',plan:'plan',checking:'loading',saving:'saving',validate:'checkBindingImport',apply:'applyBindingImport',nested:true}]
-])test(file+' requires successful validation before exposing the single import action',async()=>{
+])test(file+' requires a valid row before enabling the single import action',async()=>{
  let validations=0,writes=0
  const value=reactive({[settings.file]:null,[settings.plan]:null,[settings.checking]:false,[settings.saving]:false,visible:true})
  const state=settings.nested?reactive({bindingImport:value}):value
- if(!settings.nested){state.importVisible=true;state.nativeAndroid=false;state[settings.scope]='raw_grain'}
- state[settings.validate]=()=>{validations++;value[settings.plan]=settings.nested?{errors:[{reason:'invalid'}]}:{errorCount:1}}
+ if(!settings.nested){state.importVisible=true;state.nativeAndroid=false;state.errorReportDownloading=false;state[settings.scope]='raw_grain'}
+ state[settings.validate]=()=>{validations++;value[settings.plan]=settings.nested?{errors:[{reason:'invalid'}]}:{errorCount:1,validCount:0}}
  state[settings.apply]=()=>{writes++}
  const view=mount(footer(file,model),state)
  try{
   assert.deepEqual(view.buttons().map(b=>b.label),['取消','校验文件'])
   assert.equal(view.buttons()[1].disabled,true)
   value[settings.file]={name:'test.xlsx'};await nextTick();view.buttons()[1].click();await nextTick()
-  assert.equal(validations,1);assert.equal(writes,0);assert.equal(view.buttons()[1].label,'校验文件')
-  value[settings.plan]=settings.nested?{errors:[]}:{errorCount:0};await nextTick()
+  assert.equal(validations,1);assert.equal(writes,0)
+  if(settings.nested)assert.equal(view.buttons()[1].label,'校验文件')
+  else {assert.equal(view.buttons()[1].disabled,true);view.buttons()[1].click();assert.equal(writes,0)}
+  value[settings.plan]=settings.nested?{errors:[]}:{errorCount:1,validCount:1};await nextTick()
   assert.deepEqual(view.buttons().map(b=>b.label),['取消','确认导入'])
   view.buttons()[1].click();assert.equal(writes,1)
   value[settings.saving]=true;await nextTick();assert.ok(view.buttons().every(b=>b.disabled))
@@ -55,7 +57,7 @@ function inventoryImport(role, browsingWorkshop) {
  const source=readFileSync(new URL('../src/views/Inventory.vue',import.meta.url),'utf8')
  const settings=source.slice(source.indexOf('const importBusy'),source.indexOf('const templateDownloading'))
  const actions=source.slice(source.indexOf('function canImportInCurrentSession'),source.indexOf('function openStock'))
- const targetWatcher=source.split('\n').find(line=>line.startsWith('watch(importWorkshopCode,'))
+ const targetWatcher=source.split('\n').find(line=>line.startsWith('watch([importWorkshopCode,importMode],'))
  const workshopRoles={raw_grain:'raw_grain',qu_making:'qu_making',brewing:'brewing'}
  const uploads=[]
  let token='active-session'
@@ -65,15 +67,15 @@ function inventoryImport(role, browsingWorkshop) {
   canEditWorkshop:code=>role==='admin'||workshopRoles[role]===code,
   computed, watch, FormData,
   importVisible:ref(false), importSubmitting:ref(false), importPreviewing:ref(false),
-  importWorkshopCode:ref(''), importFile:ref(null), importPreview:ref(null), importUploadRef:ref(null),
+  importMode:ref('add'),importWorkshopCode:ref(''), importFile:ref(null), importPreview:ref(null), importUploadRef:ref(null),
   query:{workshopCode:browsingWorkshop}, refreshAll:()=>{}, workshopChanged:()=>{}, workshopName:code=>code,
   ElMessage:{warning:()=>{},success:()=>{},error:()=>{}},
   previewPartsImport:async form=>{
    const workshopCode=form.get('workshopCode')
    uploads.push(['preview',workshopCode,form.get('file').name])
-   return {data:{workshopCode,total:1,errorCount:0}}
+   return {data:{workshopCode,mode:form.get('mode'),total:1,validCount:1,validRows:[2],updateRows:[],errorCount:0}}
   },
-  importParts:async form=>{uploads.push(['submit',form.get('workshopCode'),form.get('file').name]);return {}}
+  importParts:async form=>{assert.equal(form.get('mode'),'add');assert.equal(form.get('approvedRows'),'[2]');uploads.push(['submit',form.get('workshopCode'),form.get('file').name]);return {data:{skipped:0}}}
  }
  const context=createContext(state)
  runInContext([settings,actions,targetWatcher].join('\n'),context)
@@ -107,9 +109,14 @@ test('stock ledger imports follow the account workshop while administrators expl
  assert.equal(admin.state.importPreview.value,null)
  await admin.state.submitImport()
  await admin.state.previewImport()
+ admin.state.importMode.value='overwrite'
+ assert.equal(admin.state.importPreview.value,null)
+ await admin.state.submitImport()
+ await admin.state.previewImport()
+ assert.equal(admin.state.importPreview.value.mode,'overwrite')
  admin.changeSession()
  await admin.state.submitImport()
- assert.deepEqual(admin.uploads,[['preview','brewing',filename],['preview','qu_making',filename]])
+ assert.deepEqual(admin.uploads,[['preview','brewing',filename],['preview','qu_making',filename],['preview','qu_making',filename]])
 
  const viewer=inventoryImport('viewer','qu_making')
  viewer.state.openImport()

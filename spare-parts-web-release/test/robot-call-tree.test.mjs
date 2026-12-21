@@ -52,9 +52,22 @@ test('self recursion and mutual cycles are marked once without building a recurs
 test('external, system-like and dynamic calls retain their call-site evidence without invented targets',()=>{
   const graph=buildRobotCallTree([file('main','Main',[routine('main',2,[call('MoveJ',3),call('ExternalProcedure',4),call('CallByVar',5)])],{text:'MODULE Main\nPROC main()\nMoveJ p1,v100,z10,t1;\nExternalProcedure;\nCallByVar name,1;\n%procName%;\nENDPROC\nENDMODULE',routines:[routine('main',2,[call('MoveJ',3),call('ExternalProcedure',4),call('CallByVar',5)],{endLine:7})]})])
   const calls=graph.byId.get('main:2').calls
-  assert.deepEqual(calls.map(c=>c.status),['unresolved','unresolved','dynamic','dynamic'])
-  assert.deepEqual(calls.map(c=>c.targetId),[null,null,null,null])
+  assert.deepEqual(calls.map(c=>c.status),['unresolved','dynamic','dynamic'])
+  assert.deepEqual(calls.map(c=>c.targetId),[null,null,null])
+  assert.equal(graph.byId.get('main:2').operations[0].category,'motion')
   assert.deepEqual(calls.at(-1).ref,{fileId:'main',startLine:6,endLine:6})
+})
+
+test('routine facts retain exact waits, pauses, built-in calculations and nested user function calls',()=>{
+  const files=[file('main','Main',[
+    routine('main',2,[call('MoveL',6),call('lable',3),call('Stop',7)],{endLine:10}),
+    routine('adjust',11,[],{kind:'FUNC',endLine:13})
+  ],{text:['MODULE Main','PROC main()','lable:','WaitUntil diReady=1;','p:=Offs(adjust(),0,0,0);',
+    'MoveL p,v100,fine,tool0\\WObj:=wobj0;','STOP;','! MoveL p,v100,fine,tool0;',
+    'TPWrite "adjust()";','ENDPROC','FUNC robtarget adjust()','RETURN p;','ENDFUNC','ENDMODULE'].join('\n')})]
+  const main=buildRobotCallTree(files).nodes[0]
+  assert.deepEqual(main.operations.map(({category,ref})=>[category,ref.startLine]),[['wait',4],['calculation',5],['motion',6],['stop',7],['display',9]])
+  assert.deepEqual(main.calls.map(({name,line,targetId})=>[name,line,targetId]),[['adjust',5,'main:11']])
 })
 
 test('purpose comes from saved single-routine evidence, and broad overview text cannot be assigned by name',()=>{

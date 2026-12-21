@@ -45,7 +45,7 @@
    </form>
    <div class="mr-reference-tabs" role="group" aria-label="参考来源">
     <button v-for="[key,label] in kinds" :key="key" type="button" :aria-pressed="kind===key" @click="switchKind(key)">{{label}}</button>
-    <button type="button" class="mr-reference-link mr-assistant-entry" @click="openAssist()">AI 辅助判断</button>
+    <button type="button" v-if="allowKnowledge" class="mr-reference-link mr-assistant-entry" @click="openAssist()">AI 辅助判断</button>
    </div>
    <div v-if="scopeLabel||broaden||(faultKeyword&&!keyword)" class="mr-reference-scope">
     <span>{{scopeLabel}}</span>
@@ -92,7 +92,7 @@
     <div v-else class="mr-reference-footer-actions">
      <div class="mr-reference-fields" aria-label="带入字段">
       <label v-for="key in availableFields" :key="key"><input v-model="fields" type="checkbox" :value="key">{{fieldLabels[key]}}</label>
-      <el-button link type="primary" @click="openAssist()">AI 辅助判断</el-button>
+      <el-button v-if="allowKnowledge" link type="primary" @click="openAssist()">AI 辅助判断</el-button>
      </div>
      <el-button type="primary" @click="apply">{{fields.length?'关联并带入':'仅关联'}}</el-button>
     </div>
@@ -112,10 +112,10 @@ import {equipmentSummary,faultKnowledgeContent} from '../../utils/fault-knowledg
 import MaintenanceReferenceText from './MaintenanceReferenceText.vue'
 import MaintenanceAiAnswer from './MaintenanceAiAnswer.vue'
 
-const props=defineProps({model:{type:Object,required:true},modelValue:Boolean,mobile:Boolean})
+const props=defineProps({allowKnowledge:{type:Boolean,default:true},model:{type:Object,required:true},modelValue:Boolean,mobile:Boolean})
 const emit=defineEmits(['update:modelValue'])
 const visible=computed({get:()=>props.modelValue,set:value=>emit('update:modelValue',value)})
-const kinds=[['knowledge','故障知识'],['history','历史维修']]
+const kinds=computed(()=>[...(props.allowKnowledge?[['knowledge','故障知识']]:[]),['history','历史维修']])
 const fieldLabels={fault:'故障现象',cause:'故障原因',action:'维修处理'}
 const kind=ref('knowledge'), scope=ref('current'), keyword=ref(''), submittedKeyword=ref('')
 const items=ref([]), selected=ref(null), fields=ref([]), pending=ref(null), applyError=ref('')
@@ -238,7 +238,7 @@ watch(visible,open=>{
  if(!open){stopViewport();resetDetail();return}
  session=getToken()
  applied=false
- kind.value='knowledge'
+ kind.value=props.allowKnowledge?'knowledge':'history'
  scope.value=initialScope()
  keyword.value=''
  submittedKeyword.value=''
@@ -326,7 +326,7 @@ async function search(nextPage,automatic=false){
   for(const [index,current] of scopes.entries()){
    scope.value=current
    const result=await maintenanceApi.references({
-    ...equipment.value,kind:kind.value,scope:current,q:submittedKeyword.value,page:nextPage
+    ...equipment.value,workshopCode:props.model.workshopCode,kind:kind.value,scope:current,q:submittedKeyword.value,page:nextPage
    },request.signal)
    if(!active()||controller!==request||request.signal.aborted||key!==contextKey.value) return
    if(!result.items.length && index<scopes.length-1) continue

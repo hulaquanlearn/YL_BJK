@@ -1,3 +1,510 @@
+## 2026-12-21 App 维修管理与消息中心
+
+14:00:32 +08:00 在 workbar-20261221-e9a820b724b7 上发布 inboxnav-20261221-071260133f8c。核对 104 个原文件，保留原脚本及入口备份，安装 56 个新脚本后原子切换入口。含维修管理、消息中心、共享工单模块和依赖引用。未修改 API、业务数据或安装包，未重启服务。回滚前核对后续版本并按 /opt/spare-parts/rollback/inboxnav-20261221-071260133f8c/RESTORE.txt 加锁恢复和复验。
+
+## 2026-12-21 App 维修中操作栏
+
+13:48:26 +08:00 基于 working-20261221-204f5c9a18f7 发布 workbar-20261221-e9a820b724b7。核验 104 个原文件，备份后切换操作栏、样式和关联脚本引用，共 56 个网页文件。仅 App 维修中去掉两项新建操作。无服务重启、接口或数据库变动。回滚前核对后续版本并按 /opt/spare-parts/rollback/workbar-20261221-e9a820b724b7/RESTORE.txt 恢复入口。
+
+## 2026-12-21 App 维修中
+
+13:43:32 +08:00 在 report-20261221-cd2efb11c78a 上同步 working-20261221-204f5c9a18f7。核对原入口及 103 份脚本，备份入口后安装新工单模块及关联脚本，核验后原子切换入口，共 56 个文件。保留原静态资源与故障报修样式。未改线上接口、数据或安装包，服务未重启。回滚前核对后续版本，按 /opt/spare-parts/rollback/working-20261221-204f5c9a18f7/RESTORE.txt 加锁恢复原入口并复验。
+
+## 2026-12-21 App 故障报修
+
+13:35:45 +08:00 在 login-20261220-78bd459e9611 上同步 report-20261221-cd2efb11c78a。已比对入口和 103 份脚本，核实原工单模块与本地修改前的构建一致。沿用线上模块依赖，仅替换工单模块、内联表单样式并更新关联资源引用，共 56 个文件。先校验新增静态资源再原子切换入口，旧资源保留。无 API、数据库和安装包变更，未重启服务。
+
+回滚前检查后续版本。按 /opt/spare-parts/rollback/report-20261221-cd2efb11c78a/RESTORE.txt 锁内核对现版和旧资源摘要，原子恢复 before.html，并复核本机、公网入口与权限。
+
+## 2026-12-20 首次登录与 Android .42
+
+23:05:09 +08:00 在 review-20261220-2af653d04e5e 基础上应用 login-20261220-78bd459e9611。先验服务路径、入口、权限依赖及登录文件摘要，备份后仅替换 server/src/routes/auth.js 并重启 spare-parts-api。网页文件未变，未做表结构或业务数据迁移。API 健康检查、数据库连接、匿名拦截、管理员原会话和权限面板均正常。回滚前核对后续变更和 /opt/spare-parts/rollback/login-20261220-78bd459e9611/RESTORE.txt，恢复该文件后只重启 API。
+
+23:10:11 +08:00 将同签名 Android .42 发布至项目自有更新目录。先核对 .41 和线上清单，保留 .41 安装包，备份更新说明与校验文件，先上传并校验 APK，再切换 SHA256SUMS.txt 和 latest.json。旧校验清单仍指向 .34，现已与 .42 同步。公网安装包和 latest.json 摘要一致，下载页复验通过。未提交应用商店或微信平台。
+
+回滚目录 /opt/spare-parts/rollback/android-20261220-42-31ed72a91f78。按 RESTORE.txt 核对后续版本及 .41 包后恢复原 latest.json，并重新生成匹配 .41 的校验文件。保留已下载清单所引用的安装包。已安装 .42 的客户端不会自动降级。
+
+## 2026-12-20 登录后权限与跨端联动
+
+22:36:26 +08:00 已发布 review-20261220-2af653d04e5e。基线 audit-20261220-cf496034732b。核对 103 个脚本、4 份样式、原入口和服务端 5 份文件后，先备份再替换。网页沿用现网依赖，新增 55 个带版本的脚本，切换入口。API 同步 4 个源码文件和 package.json 的说明，仅重启 spare-parts-api。未同步并行开发的机器人模拟功能，未改数据库、上传、私有配置和客户端安装包。
+
+回滚目录 /opt/spare-parts/rollback/review-20261220-2af653d04e5e。先核对后续发布、RESTORE.txt、check/after.txt 和 before/ 对应 check/old.txt 的哈希。按原路径恢复本次覆盖的文件，重启 API，复查健康、身份校验及网页入口。为已缓存页面保留版本化资源。此版本不需要恢复数据库。
+
+## 2026-12-20 消防权限与数据管理联动
+
+21:56:49 +08:00 部署 audit-20261220-cf496034732b。以 ledger-20261220-ad3736292871 为基线，核对线上入口、103 项 JS 依赖和 7 份服务端文件，先备份再切换。保留线上其他增量，只替换入口并新增 57 个版本化资源，同步 5 份 API 源码和 2 份初始化 SQL，仅重启 spare-parts-api。未执行历史整套 SQL。线上 migration_existing.sql 保留原有账号字段差异，只移除旧会话列定义。
+
+回滚目录 /opt/spare-parts/rollback/audit-20261220-cf496034732b。先核对后续发布、check/after.txt、db.sha256、steps.log 和当前库结构。若仍为本次清理后结构，按 RESTORE.txt 先用 restore-db.sql 恢复空表、时间列和注释，再从 before/ 按 check/old.txt 恢复原服务端文件和网页入口并重启 API。旧版按月回收依赖原时间列。schema-before.sql 只供核对，不向在用库批量导入。保留新资源供缓存页面使用。
+
+## 2026-12-20 备件与消防台账分行导入
+
+21:27:03 +08:00 发布 ledger-20261220-ad3736292871，以 mobile-dialogs-20261220-c41a84d204e4 为基线，核对入口、56 个被引用资源及四个接口文件，备份后同步。只重启 spare-parts-api。复用消防导入预览和既有库存事务，不迁移数据库，不改 APK。回滚目录 /opt/spare-parts/rollback/ledger-20261220-ad3736292871，按 RESTORE.txt 核对 check/after.sha256 及后续发布，恢复原接口文件和网页入口，保留新资源与业务数据。
+
+## 2026-12-20 App 弹窗与文字
+
+21:25:56 +08:00 增量同步 mobile-dialogs-20261220-c41a84d204e4。在 qqmail-20261220-4ff194e8fadf 基线上核对 104 个文件，新增 55 个带版本的资源并切换网页入口。21:26:30 +08:00 发布 android41-dialogs-20261220，核对原 .40 清单与安装包、.41 签名及公网字节后切换 latest.json。未改 API 和数据库，未重启服务，未发布应用商店或 IPA。
+
+回滚先核对后续改动及 /opt/spare-parts/rollback/ 下对应发布目录的校验清单，按各目录 RESTORE.txt 分别恢复网页入口或安卓更新清单。保留历史资源和安装包，已安装的 .41 不自动降级。
+
+## 2026-12-20 消防器材台账简化
+
+21:16 +08:00 同步消防页面及 server/src/fire-equipment-ledger.js，网页入口 SHA256 为 335665b53c204a69e59dab129b634f2519b93f5fecba3cb23a4b6ad210240b8c。回滚文件与校验清单位于 /opt/spare-parts/rollback/fire-ledger-20261220-2116，恢复前请核对后续差异。未修改业务数据或 APK。
+
+## 2026-12-20 网页弹窗与文案
+
+21:14:22 +08:00 增量同步 desktop-dialogs-20261220-08f117bce36e，基线 qqmail-20261220-3cd23ae1e311。核对网页入口与 56 个原资源，保留原文件，新增 56 个带版本资源并原子切换入口。回滚前按 /opt/spare-parts/rollback/desktop-dialogs-20261220-08f117bce36e/RESTORE.txt 检查后续变更。没有重启服务。
+
+## 2026-12-20 消防与 Android .40
+
+网页、API 和安卓更新源已同步。消防模块 FireInspection-90d90be2371a.js 基于线上网页增量上线。服务启动完成数据库检查后后台执行到期清理，每小时重查。首次清理历史照片导致服务短暂不可用，已取消启动等待并验证服务。只备份代码和发布入口，不备份已到期的消防数据。
+
+回滚资料位于 /opt/spare-parts/rollback/fire-avatar-20261220-40。恢复前比对当前文件和发布后清单，已有后续更新时仅合并本次差异。API 对应 src 下备份文件，按运行中的 PM2 路径单独重启 spare-parts-api。网页恢复入口时保留哈希资源，Android 更新入口恢复 latest.json 不会自动降级已安装设备。程序回滚不能恢复已清除数据。
+
+Android 发布目录 android-app/releases/1.9.10-android.40，APK SHA256 为 bf8cf27dd89a9155bc844bba04b113bee24314227d829337368516ea42766bc4。未发布应用商店或小程序。
+
+## 2026-12-20 QQ 邮箱输入
+
+21:13:12 +08:00 同步 qqmail-20261220-3cd23ae1e311。基于公网入口 e90b238fa899 校验 105 个文件，增量替换邮箱组件和对应样式，上传 55 个版本化资源后原子切换网页入口。未重启服务，未改接口、权限或数据库。恢复前核对 /opt/spare-parts/rollback/qqmail-20261220-3cd23ae1e311/RESTORE.txt 和 check/after.sha256。
+
+## 2026-12-20 网页账号权限
+
+21:12:17 +08:00 精简权限弹窗说明，基于 fire-avatar-20261220-40 核对 105 个文件，增量同步 56 个带版本的资源和网页入口。未改接口。回滚前核对 /opt/spare-parts/rollback/permissions-20261220-ef65ca3adb8d/after.sha256 和后续变更，按同目录 RESTORE.txt 恢复入口。
+
+21:07:19 +08:00 同步 permissions-20261220-23efdf82a6b9。以 profile-20261220-02253f9caa06 为基线核对入口和依赖共 105 个文件，新增 57 个带版本的资源后原子切换 index.html。仅更新网页，不重启服务。回滚前按 /opt/spare-parts/rollback/permissions-20261220-23efdf82a6b9/RESTORE.txt 核对 after.sha256 和后续变更，仅恢复入口，保留带版本资源。
+
+## 2026-12-20 个人资料
+
+21:05:29 +08:00 同步 profile-20261220-02253f9caa06。网页沿用线上 stock-map 基线，在核对 105 个入口和依赖文件后增量替换入口，新增 57 个带版本的资源。API 增量同步 src/app.js、src/avatar.js，仅重启 spare-parts-api。启动时幂等创建 app_user_avatars，按当前登录账号存一张头像。未变更权限、账号字段及历史数据。本次未发布 APK 或小程序。
+
+恢复目录为 /opt/spare-parts/rollback/profile-20261220-02253f9caa06。按 RESTORE.txt 和 check/after.sha256 复核后恢复目录内原入口及对应的 server/src/app.js，若有后续发布先合并差异。保留头像表和图片。增量组装与验证在 .local/profile-review。
+
+## 2026-12-20 维修作业标准与 App 弹窗
+
+2026-12-20T20:48:24+08:00 发布 maintenance-word-20261220-word779aac88dbf0。从 repair-dual-20261220-android38 的网页及接口基线上增量同步入口和 57 个带版本的资源、7 个接口文件。仅重启 spare-parts-api。增量建表 maintenance_standards，原记录和附件不变。本次未更改安卓安装包与更新清单，复核独立发布的 .39 仍有效。
+
+回滚前核对 /opt/spare-parts/rollback/maintenance-word-20261220-word779aac88dbf0/after.sha256 和最新变更。按同目录 RESTORE.txt 及 before.sha256 只恢复原 5 个文件，保留新表和数据、新模块及版本资源，重启接口并复核。暂存已移入 /opt/spare-parts/recycle-bin/maintenance-word-20261220-word779aac88dbf0，以解压目录和 after.sha256 为准，初始压缩文件未包含最后的样式修正。
+
+## 2026-12-20 Android .39「我的」
+
+2026-12-20T20:43:11+08:00 发布 android39-profile-20261220。现场核对 PM2 归属、接口监听与 .38 清单后，在 /opt/spare-parts/app-updates/android 增加 digital-workbench-1.9.10-android.39.apk，并原子替换 latest.json。包 SHA-256 为 51b7bd1fe1dc1d6cd9000c150946f283ce885ae3d95e8bcfa71f0b8945c36880。网页、接口和数据库无改动，无重启。未提交应用商店。
+
+回退前核对 /opt/spare-parts/rollback/android39-profile-20261220/after.sha256 与现行文件。根据同目录 RESTORE.txt 和 before.sha256 校验后恢复备份的 latest.json。保留历史安装包，已安装设备不会自动降级。发布暂存已归入 /opt/spare-parts/recycle-bin/android39-profile-20261220。
+
+## 2026-12-20 工单通知与 Android .38
+
+2026-12-20T20:14:06+08:00 发布 repair-dual-20261220-android38。从维修管理按车间适配版本及 .37 升级，替换 4 个服务端文件，新增 repair-alerts.js，发布 .38 APK 和 latest.json。只重启 spare-parts-api，网页、数据库结构及业务数据不变。安装包 SHA256 为 1c737d9ec9d70697f7f3ac7ddaf8dbd5b48bee577258ca46346720795b90715a。
+
+恢复前按 /opt/spare-parts/rollback/repair-dual-20261220-android38/RESTORE.txt 核对现场与历史清单，只还原 before.sha256 对应文件并重启接口。保留新增资源和旧安装包，恢复更新清单不会给已安装的手机自动降级。暂存位于 /opt/spare-parts/recycle-bin/repair-dual-20261220-android38。
+
+## 2026-12-20 维修管理按车间适配
+
+北京时间 19:50:09 发布 repair-fields-20261220-sitede5d9b7985d5，基线 repair-management-20261220-hub6f3bd698c167。比对并备份 7 个 API 文件、网页入口并核对 57 个静态资源。幂等增加 repair_orders.site_json JSON NULL，不回填旧单。仅重启 spare-parts-api，保留旧资源与安卓更新清单。
+
+回滚前核对 /opt/spare-parts/rollback/repair-fields-20261220-sitede5d9b7985d5/RESTORE.txt、before.sha256 和 after.sha256，确认无后续修改，再恢复原代码和入口、重启 API，保留新增列及全部业务数据。暂存已移至 /opt/spare-parts/recycle-bin/repair-fields-20261220-sitede5d9b7985d5。
+
+## 2026-12-20 维修管理
+
+北京时间 19:32:42 发布 repair-management-20261220-hub6f3bd698c167。基线 repair-history-20261217-rr80fb36688b74。按现场网页保留其他并行改动，替换 3 个 API 文件、网页入口并增加 57 个带版本脚本，仅重启 spare-parts-api。无数据库迁移，原路由继续支持消息和点检。保留旧静态资源供已打开页面使用。
+
+发布校验和恢复说明见 /opt/spare-parts/rollback/repair-management-20261220-hub6f3bd698c167/RESTORE.txt，核对后按 before.sha256 恢复被替换的文件，重启 API 并复核服务。暂存已回收至 /opt/spare-parts/recycle-bin/repair-management-20261220-hub6f3bd698c167。旧包和安卓更新清单不变。
+
+## 2026-12-17 工单完工自动生成维修记录
+
+北京时间 14:29:34 发布 repair-records-20261217-rr80fb36688b74，以 repair-scope-20261217-wsb3831d68e866 为基线，核对并保留原站其他模块，更新网页入口、56 个关联脚本及 10 个 API 文件。14:31:45 通过 repair-history-20261217-rr80fb36688b74 调整其中 3 个 API 文件，兼容原粮和酿酒旧表单。仅重启 spare-parts-api。安卓安装包和清单未变。
+
+qu_maintenance_records 幂等增加 source_order_id、唯一索引 uk_maintenance_source_order 和 location_text，不改写原记录。自由位置没有结构化楼层时库内 floor 为 0，接口返回 null。两个批次的上线清单和恢复说明在 /opt/spare-parts/rollback/ 对应发布编号目录，暂存已移至 /opt/spare-parts/recycle-bin/ 同编号目录。恢复时先检查是否已有新工单、新分类或关联记录，保留字段、索引和业务数据。核对后按发布逆序参考 RESTORE.txt 操作，有新数据时须保持读取兼容。
+
+## 2026-12-17 安卓消息入口和分车间维修
+
+北京时间 14:14:35 发布 repair-scope-20261217-wsb3831d68e866。基于 messages-20261216-a0efb40abd70 核对线上差异，保留未涉及的网页逻辑。更新 API 15 个文件、网页入口及 56 个关联脚本、安卓 .37 和更新清单，共 74 个文件。仅重启 spare-parts-api，两个网页进程保持在线。
+
+repair_orders、qu_maintenance_records 各幂等新增 workshop_code，原有记录默认 qu_making。现场副本及校验见 /opt/spare-parts/rollback/repair-scope-20261217-wsb3831d68e866/RESTORE.txt。暂存已回收至 /opt/spare-parts/recycle-bin/repair-scope-20261217-wsb3831d68e866。回滚前必须核查新增的其他车间数据，有跨车间数据时须保留隔离逻辑，禁止让旧版无车间条件的接口读取。保留业务数据、旧包和静态资源。
+
+## 2026-12-16 消息中心和维修工单
+
+北京时间 14:04:25 验证发布 messages-20261216-a0efb40abd70。以 robotux-20261215-796be1e16fb1 的线上入口和 100 个引用脚本为基准，只合入公共入口、工单和消息相关改动，保留既有线上模型、目录及其他功能。入口 SHA256 为 34fc951e1438a9239435736b11278045cee702c37ea8b9d648696c06a43410f2。已核对上线清单 67 个文件，包含 API 6 个、网页入口及脚本 59 个、Android .36 项目更新清单及安装包 2 个。
+
+API 仍由 spare-parts-api 监听 127.0.0.1:3000，仅重启该实例。spare-parts-web 两个实例保持原进程，端口 8503。新增 platform_messages 表用于本人账号或角色的权限更新，既有 repair_messages 保持独立，未回填历史。保留旧更新包和私有配置。未上传小程序或应用商店。
+
+备份与恢复说明位于 /opt/spare-parts/rollback/messages-20261216-a0efb40abd70/RESTORE.txt。核对 before.sha256、after.sha256、live.sha256 和后续差异再按说明恢复。暂存目录已转入 /opt/spare-parts/recycle-bin/messages-20261216-a0efb40abd70，含原路径、时间和清单。回滚保留业务表、历史与旧静态文件。旧整站包未重做。
+
+## 2026-12-15 ABB 模型观察与程序运行
+
+发布 robotux-20261215-796be1e16fb1，基于 repair-inbox-20261215-01 校验并保留并行改动。更新 ABB 模型与程序面板、样式及静态引用。入口 SHA256 为 2723a75ff5bdc01d08e42848fdbb989facd4f70760fb0925071f9045388f0034。未重启服务，未变更模拟执行引擎、API、数据库及模型资产。回滚见 /opt/spare-parts/rollback/robotux-20261215-796be1e16fb1/RESTORE.txt。
+
+## 2026-12-15 IRC5 控制柜加载提示
+
+发布 cabload-20261215-e79ec71299da，前版 cabmenu-20261215-2c0c41c0bb19。仅更新模型页的加载状态及其引用，网页入口 SHA256 为 d128619f744624da49638359f9b1792f1e1caa92593f0a284f0d274d82d4d8e2。未重启服务，未改 API、业务数据或模型文件。回滚见 /opt/spare-parts/rollback/cabload-20261215-e79ec71299da/RESTORE.txt。
+
+## 2026-12-15 IRC5 控制柜部件标签
+
+发布 cabmenu-20261215-2c0c41c0bb19，前版 step-20261215-9fb34dbdfcea。仅更新网页，移除场景设置中重复的柜内入口，新增柜体点击后的部件标注。网页入口 SHA256 为 31477f5d2a284942ce1faf8e5db5ac603051619ea9e5ccda96f2cdff4363eaf2。未重启服务，未修改 API、数据库或模型文件。恢复见 /opt/spare-parts/rollback/cabmenu-20261215-2c0c41c0bb19/RESTORE.txt。
+
+## 2026-12-15 上甑程序单步定位、阻塞提示与运行结果
+
+发布 step-20261215-9fb34dbdfcea，前版 repair-mail-20261215-3。网页入口 SHA256 为 17366f88c82dcd6540c9c0002d2eee7610a39e77993435b2720b6daa31f7112b。更新程序运行面板、仿真工作线程和 server/src/robot-sim.js，仅重启 spare-parts-api。保留业务数据、备份库和现场配置。恢复见 /opt/spare-parts/rollback/step-20261215-9fb34dbdfcea/RESTORE.txt。
+
+## 2026-12-15 信号排查手动输入与独立接料开关
+
+发布 inputs-20261215-29ee2235c2d5，前版 irc5-interior-1215-c456ac5602c2。更新网页信号排查面板、I/O 表、仿真工作线程及服务端 robot-sim.js、routes/robot-program.js。网页入口 SHA256 为 79e8223e10a6a38a8dcd59016f2d903736ade7d33b346c1dfa0eb392591492ec。仅重启 spare-parts-api，未改数据库或备份库。恢复见 /opt/spare-parts/rollback/inputs-20261215-29ee2235c2d5/RESTORE.txt。
+
+## 2026-12-15 上甑机器人三种运行模式
+
+发布 run-20261215-c3b973c57f91，前版 workorders-20261215-1。网页入口 SHA256 为 85d71b6168c3597571fd22a610002499a5200a9bdc88777040c80f51410322f8。基于维修工单发布后的网页合并机器人组件，更新机器人仿真和路由六份服务端文件，仅重启 spare-parts-api。未更改业务数据库或备份库。恢复说明见 /opt/spare-parts/rollback/run-20261215-c3b973c57f91/RESTORE.txt。未发布 APK 或小程序。
+
+## 2026-12-15 智能问询多轮对话
+
+发布 dialog-20261215-62df1f31df64，前版 brief-20261215-fa969229c899。网页入口 SHA256 为 0f563f3dde94a64d71c8ee667b67a6be82410aaaccc9462467a9626db4e215e8。更新两个网页入口及问询路由、知识检索和调用审计，新增 server/src/inquiry-dialogue.js，仅重启 spare-parts-api。无数据库变更。恢复步骤见 /opt/spare-parts/rollback/dialog-20261215-62df1f31df64/RESTORE.txt。未发布 APK 或小程序。
+
+## 2026-12-15 智能问询简答与追问
+
+发布 brief-20261215-fa969229c899，前版 pair-20261215-420e73104836。网页入口 SHA256 为 cf5f9ac588eafef0a5609588b3ea77c1357078f861576f4cfe98c01efdf7d403。同步网页和 server/src/routes/inquiry.js，仅重启 spare-parts-api。恢复步骤见 /opt/spare-parts/rollback/brief-20261215-fa969229c899/RESTORE.txt。未发布 APK 或小程序。
+
+## 2026-12-15 破曲与五粮双连廊
+
+仅更新网页，发布 pair-20261215-420e73104836。前版 restore-20261215-7e5d9ae8e35d，入口 SHA256 为 773426c5b5e75f2523a830420288c883bba239d150845a91d025ba9ab4d90ee3。恢复步骤见 /opt/spare-parts/rollback/pair-20261215-420e73104836/RESTORE.txt。
+
+## 2026-12-15 上甑机器人助手恢复旧版
+
+发布 restore-20261215-7e5d9ae8e35d。在 apporder-20261214-b88b0ba6857a 上撤回 trace 和 height 两次上甑助手更新，保留园区、原粮及移动端更新。入口 SHA256 为 234d60a10bb767507ca7a26988a183ac349c73aaeb9b5e5e4214a3d0806ece18。仅重启 spare-parts-api，未操作数据库和机器人备份库。恢复本次发布前的状态见 /opt/spare-parts/rollback/restore-20261215-7e5d9ae8e35d/RESTORE.txt。
+
+## 2026-12-14 App 备件工作台顺序
+
+仅更新 App 加载的网页资源。发布 apporder-20261214-b88b0ba6857a，切换前核对线上资源清单，原入口与恢复步骤在 /opt/spare-parts/rollback/apporder-20261214-b88b0ba6857a/。新入口 SHA256 为 2b4b7e0a1d02a1d121d80828be2b7ebeee9c8c98e05ccdab3292bea0337573bf。未更新 API 或 APK。
+
+## 2026-12-14 接曲站 ABB 模型与双带承托
+
+网页 qusix-20261214-602906f38fb0 保留部署前的移动端样式调整，仅同步相关网页资源。复用服务器原有 ABB GLB，模型与本地文件校验一致。入口 SHA256 为 62af29ac5faeb0883a4b54eb48e3f2d6952e22ab71622bb82756aaf30086040f。恢复说明见 /opt/spare-parts/rollback/qusix-20261214-602906f38fb0/RESTORE.txt。
+
+## 2026-12-14 接曲站三维演示与五层连廊
+
+网页 qusix-20261214-669aea9a7312 基于 qusix-20261214-93a1cc597662，仅更新园区和工作台相关网页资源。入口 SHA256 为 1bd53e6e9c0636feea0a1486e7460cd9092c6f6e1a0337dc1b53c75140ff3ad8。恢复说明见 /opt/spare-parts/rollback/qusix-20261214-669aea9a7312/RESTORE.txt。
+
+## 2026-12-14 制曲楼西端外墙
+
+网页 qusix-20261214-93a1cc597662 基于 qusix-20261214-09cb94d13add，仅更改园区模型。入口 SHA256 为 05d7e506b7e1f770b5ebb01d7047418b8f4827a617af7ca42e0a66ef19e0342c。回滚说明见 /opt/spare-parts/rollback/qusix-20261214-93a1cc597662/RESTORE.txt。
+
+## 2026-12-14 制曲房号与接曲、码垛演示
+
+网页 qusix-20261214-09cb94d13add 基于 qusix-20261214-ea60c3f780ec。入口 SHA256 为 f212a432a9f3d9518ff846e81565b3fcd2e250bbd5acda0304a5f74749ba2d97。仅更新园区和门户相关脚本及入口，保留旧静态资源。回滚说明见 /opt/spare-parts/rollback/qusix-20261214-09cb94d13add/RESTORE.txt。
+
+## 2026-12-14 制曲楼、工作站与园区道路及小拱桥
+
+网页 qusix-20261214-ea60c3f780ec 基于 qusix-20261214-33177212236b，入口 SHA256 为 70c54308d7f09ec435f6bf1e8f3b70728f70c196a266a3d4b4718375f991c0c1。上线前已核对服务和线上文件，保留旧资源，回滚说明见 /opt/spare-parts/rollback/qusix-20261214-ea60c3f780ec/RESTORE.txt。新增九张中控静态设备图及网页脚本，未修改后端或连接中控。
+
+## 2026-12-14 制曲五层连廊与东西曲房
+
+网页 qusix-20261214-33177212236b 基于 qusix-20261214-29887fe99d7e，入口 SHA256 为 4865366616684d18cb7cbe1eef67603f6deb5bb9fc290f6a2859634a39fb383b。同步前已核对线上文件与服务归属，保留旧资源及回滚说明 /opt/spare-parts/rollback/qusix-20261214-33177212236b/RESTORE.txt。仅更新网页。
+
+## 2026-12-14 制曲楼栋方位修正
+
+网页 qusix-20261214-29887fe99d7e 基于 qusix-20261214-b87aeaf7c8da，入口 SHA256 为 da523fe31c09ecadbb574120aba5ebb5f4f225438083e529c04d02f5c8bcb9c6。回滚见 /opt/spare-parts/rollback/qusix-20261214-29887fe99d7e/RESTORE.txt。仅切换网页入口和依赖资源，旧资源保留，暂存资料已移入同名私有回收目录。
+
+## 2026-12-14 制曲六栋楼与一楼运曲路线
+
+网页 qusix-20261214-b87aeaf7c8da 基于 height-20261214-97a71001d8fa，入口 SHA256 为 034ec1d52cdb0b9557850b3cc02f9f982c2d7a40e716f1e9f232d63c30d8bc3b。按 /opt/spare-parts/rollback/qusix-20261214-b87aeaf7c8da/RESTORE.txt 加锁、核验清单后恢复原入口。保留旧资源，暂存资料在同名私有回收目录。API、数据库和现场中控未改。
+
+## 2026-12-14 糟面测高按作者源码执行
+
+发布 height-20261214-97a71001d8fa，前版 trace-20261214-96e56c66d6c6，入口 SHA256 为 1ac1d67512ff55412906ceee9e3a7ba9f18797a2f89ca090a5feb8b254df9e18。更新网页预演面板、浏览器解释器与 API 的 6 份相关代码，仅重启 spare-parts-api。原始备份、台账和数据库不变。按 /opt/spare-parts/rollback/height-20261214-97a71001d8fa/RESTORE.txt 加锁核验并回滚。原脚本保留，暂存资料在同名私有回收目录。
+
+## 2026-12-14 ABB 机器人按程序预演
+
+网页和 API 已发布 trace-20261214-96e56c66d6c6。前版为 rawpark-20261214-5faa9b920677，保留园区和原粮层号更新。入口 SHA256 为 3c6899d3160cd43d92da77660ad0ac5a8845d070cfabcf47230f9cd31e24b377。仅重启 spare-parts-api，未操作数据库、备份库或现场设备。回滚按 /opt/spare-parts/rollback/trace-20261214-96e56c66d6c6/RESTORE.txt 加锁核对网页和 API 清单，恢复原入口与 server/src 下 robot-sim.js、robot-cell-sim.js。旧网页脚本保留，暂存资料在同名私有回收目录。
+
+## 2026-12-14 原粮车间货架层号
+
+网页 layers-20261214-c6837dde0618 已发布，入口 SHA256 为 2c249904995a897d0a6fb93b10a102c8510f92d36ee0ac899a363b6e9d476ded。以线上 line-20261213-6e57e1f08278 为基准，仅更新层号展示、定位和相关脚本引用。回滚按 /opt/spare-parts/rollback/layers-20261214-c6837dde0618/RESTORE.txt 加锁核对并恢复入口。
+
+## 2026-12-13 酿造车间入口
+
+发布 line-20261213-6e57e1f08278，前版 park-road-20261213-b1950b7b73bd。入口 SHA256 为 aab3f566bbb39f43b0b9901a6bb8f8eeb78a24411eb6d44a71d6c055d0be5c8e。网页更新 Portal、园区场景、相关引用链和已登录访问的 models/brewing-line/line.html 与 line.js。未更改 API、数据库及客户端，服务未重启。
+
+服务器 /opt/spare-parts/rollback/line-20261213-6e57e1f08278 留有原入口、前后清单和 RESTORE.txt。原脚本保留。回滚时获取 staging/.inquiry-robot-release.lock 并确认 after.sha256 仍匹配，按说明原子还原原入口并校验 before.sha256。发布暂存件移至 recycle-bin/line-20261213-6e57e1f08278。
+
+## 2026-12-13 工作台园区主路与连廊
+
+网页发布 `park-road-20261213-b1950b7b73bd`，基线 `fix-home-20261212-9430be3ef94b`。新入口 SHA256 为 `15d41fed1ac0688a85c45816f70ef5c201600cfb554f7ab9df52608776863ad1`。只更新园区布局、场景和静态引用链。原有脚本保留，未重启服务或变更 API、数据库及客户端。
+
+在 /opt/spare-parts 下，回滚资料位于 `rollback/park-road-20261213-b1950b7b73bd/`，暂存文件已移至同名 recycle-bin 子目录。回滚时持有 staging/.inquiry-robot-release.lock，核对 web/dist 的 after.sha256 和备份的 before.sha256，若有后续变更先核查。按 RESTORE.txt 原子还原入口，验证旧清单和公网访问。
+
+## 2026-12-12 工作台和问询修复
+
+当前发布 `fix-home-20261212-9430be3ef94b`，基线 `home-20261212-15b27ad2cd02`。网页入口 SHA256 为 `df952a750d3ceb6465c72b6caaf027be1b649cbf7e07d1c461b60841006e1e82`。保留现场资源，只更新入口、工作台和引用链。API 更新 server/src 下的 inquiry-intent.js、inquiry-quantity.js、routes/inquiry.js，仅重启 spare-parts-api。无 SQL、配置、APK 变更。
+
+在 /opt/spare-parts 下，采用 staging/.inquiry-robot-release.lock 互斥。回滚目录 `rollback/fix-home-20261212-9430be3ef94b/` 含旧入口、88 个依赖脚本、三个 API 文件和校验清单。先在 web/dist 与 server/src 分别验证 after.sha256、api.sha256，在备份目录验证 before.sha256、old-api.sha256。发现后续版本时停止覆盖。按 RESTORE.txt 同目录原子恢复原文件、保留属主和权限，仅重启 API，复核旧清单、健康、入口和匿名权限。现场使用 Node v22.23.1 和项目 .deploy-tools/pm2-7.0.3/node_modules/pm2/bin/pm2。暂存物已移至对应 recycle-bin 子目录。
+
+此前 15:52 被回收的当日 9 组回滚资料已校验并复制回原路径，原回收记录保留。历史清单中已退出部署的 2204 个资源放在 `rollback/recovered-20261212-home/`，恢复早期版本前按对应清单核实并补回所需文件。不得将整个历史目录覆盖到线上。下方为此前发布记录。
+
+## 2026-12-12 五阶段网页更新与 Android .34
+
+本次沿用 V1.9.10。网页已在服务器原有资源上更新对应模块和引用，保留阶段三之后的独立 AGV 机械结构更新。生产构建仅用于核验源码，整目录覆盖会丢失现场差异。未更换 API、运行器、业务数据、上传或配置，无数据库迁移。部署前核对进程、目录和文件哈希，入口原子切换，旧资源保留供在途会话及回退使用。
+
+服务器项目目录为 `/opt/spare-parts`。各步备份在 `rollback/<发布标识>/`。从新到旧核对当前入口和该步清单，按同目录 `RESTORE.txt` 恢复该步前的入口。存在后续发布时先比对差异，避免覆盖独立改动。回退第四阶段只回到 AGV 更新完成后的基线。网页发布暂存物移至对应 `recycle-bin` 子目录。
+
+| 顺序 | 发布标识 |
+| --- | --- |
+| 1 | ux-20261212-s1-6f8250d2b7af |
+| 2 | ux-20261212-s2-cb91cdfd7174 |
+| 3 | ux-20261212-s3-d088c5474611 |
+| 独立发布 | agv-mechanical-20261212-8cce56f8a94c |
+| 4 | ux-20261212-s4-989e812337d1 |
+| 5 | ux-20261212-s5-b6cee819b079 |
+
+第五阶段发布时网页入口 SHA256 为 `843db797e5c9bdf4a8e5eb413d1e27ef9170d7b748e4eae62094166abffc354c`。安卓升级清单单独备份在 `rollback/android-workbench-20261212-34/`。恢复清单只影响后续检查更新，不会降级已安装手机。未发布到应用商店。
+
+## 2026-12-11 智能问询语义兜底与资料分析引用（已上线）
+
+发布 `inquiry-semantic-20261211`。仅定向更新API的[意图模块](<../server/src/inquiry-intent.js>)、[授权资料检索](<../server/src/inquiry-knowledge.js>)、[问询路由](<../server/src/routes/inquiry.js>)。从现网取逐文件基线，持共享锁验证before/after SHA，备份后原子替换，仅重载 `spare-parts-api`。本地198/198、独立新增suite53/53、真实DB/模型候选七问与上线HTTP七问及权限通过；两条截图原句均返回站内AI资料分析与原文引用。健康connected、匿名401、最终源码SHA、网页入口哈希及网页PID不变通过。API重载后首次健康连接短暂拒绝，自动重试恢复，无回滚。
+
+备份 `/opt/spare-parts/rollback/inquiry-semantic-20261211` 保存原三模块、before/after清单及恢复说明；暂存已可恢复移至 `/opt/spare-parts/recycle-bin/inquiry-semantic-20261211`，有原路径和published状态，不永久删除。恢复前持 `/opt/spare-parts/staging/.inquiry-robot-release.lock` 并确认现网匹配本次after；有后续发布则停止并重合并。只恢复这三模块并重载API，不恢复数据库/配置/上传/网页。临时QA认证哈希finally清理，审计保留。没有迁移、业务数据/私有配置改动、前端重建、正式打包、APK/小程序发布或Git提交/推送。[详细验收、边界及最终SHA256](<../docs/INQUIRY_SEMANTIC_20261211.md>)
+
+## 2026-12-11 园区立面与连廊穿插修复（已上线）
+
+发布 `park-geometry-20261211-8c5120af75e5`。仅重编译园区组件及内联共享几何/原布局，使用现网 Vue/Three 运行时，新增版本化 JS/CSS 并传播父引用。51份变动（组件、CSS、48个仅引用传播JS、入口HTML），完整4794份前置/4844份最终SHA通过；旧资源不覆盖，父模块逐字节逆变换、入口去新CSS/逆引用证明及11建筑/12连廊/7河点/1房间/说明与现网字面量等值门禁通过。未把含无关修改的本地全量dist上传。
+
+入口由 `ddfb8c8b66aa50c3201aa14aaea16203da0af70e3364b32142d80326c5fc745a` 原子切换至 `92dc72904db37b6f1ae10f1fb3b54565172f315ca26f35eebd427a5d19435600`。网页/API PID均保持不变；不更新API、不执行SQL、不改数据库、业务数据、上传、私有配置或权限。
+
+回滚目录 `/opt/spare-parts/rollback/park-geometry-20261211-8c5120af75e5` 含原入口、前后全清单和RESTORE；恢复前持共享发布锁并验证现网仍匹配本次after，存在后续发布则停止重合并。暂存已可恢复移至 `/opt/spare-parts/recycle-bin/park-geometry-20261211-8c5120af75e5`。不批量删除旧版本化资源，不打正式包、不发布APK/小程序、不提交或推送Git。公网4入口与全部51份变动文件逐SHA、健康connected、匿名消防权限401/跳登录、线上真实静态Edge29视角/9检查均通过；模型交互用隔离API/身份，未做真实生产账号登录授权验收。详细证据见[几何修复记录](<../docs/PARK_GEOMETRY_REPAIR_20261211.md>)。
+
+## 2026-12-11 智能问询完整链路修复（已上线）
+
+发布 `inquiry-functional-20261211`。仅更新 API 的 `src/inquiry-intent.js`、`src/inquiry-knowledge.js`、`src/routes/inquiry.js`，使用从现网下载的逐文件基线，持共享问询发布锁校验 before/after SHA256，备份后原子替换并仅重载 `spare-parts-api`。本地 145/145、真实 DB/DeepSeek 候选、上线 HTTP 问答/权限、公网健康/401、最终三文件 SHA256 及网页入口/PID 保持不变核验通过。API 重载后首次健康探测 connection refused，自动重试恢复且后续验收通过；未触发回滚。
+
+回滚目录 `/opt/spare-parts/rollback/inquiry-functional-20261211` 含三文件原件、before/after 清单和 RESTORE。恢复前持 `/opt/spare-parts/staging/.inquiry-robot-release.lock` 并确认现网匹配本次 after，存在后续变更则停止重合并；仅恢复三个模块并重载 API。暂存已可恢复移至 `/opt/spare-parts/recycle-bin/inquiry-functional-20261211`，有原路径和发布状态，不永久批量删除。未修改网页、库存/知识正文/业务数据、上传或私有配置；无迁移、正式打包、APK/小程序发布、Git 提交/推送。[详细验收与最终 SHA256](<../docs/INQUIRY_FUNCTIONAL_20261211.md>)
+
+## 2026-12-11 知识分类编辑紧凑化（已上线）
+
+发布 `knowledge-navigation-compact-20261211-6575c34c93d0`，基线 `8a02980d79fdeea8d7e87d1d35166ebf87d74d99c601487e721f9f85fb078245` → `ddfb8c8b66aa50c3201aa14aaea16203da0af70e3364b32142d80326c5fc745a`。仅重新编译知识导航组件与样式，依赖模块仅传播版本化引用并逐字节逆变换证明；保留现网其他代码、旧资源和必要回滚。此前候选预检发现同期发布造成基线变化，写入前已拒绝，重新按最新完整现场合入；被拒候选的两份上传已可恢复回收。完整 4744 份前置与 4794 份最终文件哈希、公网 knowledge/portal 和所有更新静态资源核验通过；API 健康正常，匿名导航请求 401。网页/API 进程均未重启，API 路由与配置模块哈希前后一致；不执行 SQL，不改数据库、知识正文、附件、上传或私有配置。
+
+回滚入口与哈希清单位于 `/opt/spare-parts/rollback/knowledge-navigation-compact-20261211-6575c34c93d0`，恢复旧入口即可，旧版本化资源保留；本次暂存进入 `/opt/spare-parts/recycle-bin/knowledge-navigation-compact-20261211-6575c34c93d0`，记录原路径和时间，可恢复。不打正式包、不发布 APK、不提交或推送 Git。[验收](QA_V1.9.10.md)
+
+## 2026-12-11 园区模型移至设备模型右侧（已上线）
+
+发布 `park-model-20261211-7d7a925980eb`。园区模型改为智能工作中心独立 `/park-model` 入口，主导航紧邻“设备模型展示”右侧，业务板块同步；移除消防页面旧园区 tab 与相关加载/刷新特例。沿用原消防功能权限与入口隐藏设置，没有新增移动端目录或扩大授权。
+
+以最新现网 4695 份完整基线定向更新 3 个业务模块、46 个仅引用传播模块，共 49 份新增 JS 加入口 HTML；最终 4744 份 SHA256 校验通过。入口由 `5774221672ceb85da4f74186377eb4d43c9a57d66cf3f9b6c325bc4ba9a7aac3` 原子切换为 `8a02980d79fdeea8d7e87d1d35166ebf87d74d99c601487e721f9f85fb078245`，保留同期问询样式更新。未使用含并行改动的本地全量构建部署，未改 API、数据库、上传、私有配置，网页/API 进程不重启。
+
+回滚目录 `/opt/spare-parts/rollback/park-model-20261211-7d7a925980eb` 含旧入口、前后 SHA 清单、精确补丁证明与恢复说明；回滚须持同一发布锁并核对现网仍匹配本次 after，存在后续发布则停止重合并。新旧版本化资源保留供已打开会话使用，暂存已可恢复移入同标识项目私有回收目录。首次候选因复核发现多余移动端配置而锁内恢复，修正候选因并行入口变化被预检拒绝，均有完整记录；最终重新对齐基线并复验成功。未打正式包、发布 APK/小程序或提交/推送 Git。[详细发布与证据](<../docs/PARK_MODEL_NAVIGATION_20261211.md>) · [验收](<QA_V1.9.10.md>)
+
+## 2026-12-11 智能问询卡片对齐（已上线）
+
+发布 `inquiry-alignment-20261211-b57109a6d2a6`。仅新增问询 scoped 样式并原子切换网页入口，共 2 份文件；保留线上 JS 和其他页面，91 项入口及引用资源后置 SHA256 校验通过。卡片统一顶对齐，图标/标题/箭头固定三列，取消悬停上移；手机间距与减少动态效果设置保留。入口由 `314e064ad6d57e20118c5ccc76e0600831aaf99d72122b2facb5491f87887ac1` 变为 `5774221672ceb85da4f74186377eb4d43c9a57d66cf3f9b6c325bc4ba9a7aac3`。发布准备期间并行入口变化触发基线保护，未写线上；核对现场恢复至已验证基线后成功发布。
+
+回滚目录 `/opt/spare-parts/rollback/inquiry-alignment-20261211-b57109a6d2a6` 保存旧入口、前后 SHA 清单及恢复说明。恢复前核对 after 清单，再用同目录临时文件原子恢复旧入口并校验 before 清单；保留版本化资源供已打开会话使用。暂存已可恢复移入项目私有回收目录同标识路径。公网问询/portal、问询 JS/新 CSS 哈希、API 数据库健康及匿名身份接口 401 均通过，网页/API 进程未重启。无 API、数据库、配置、上传、APK 或小程序变更，未打正式交付包或提交/推送 Git。[验收](<QA_V1.9.10.md>)
+
+## 2026-12-11 知识资料按浏览量排序（已上线）
+
+发布 `knowledge-order-20261211-r2`，基于现网知识路由只替换一行列表 ORDER BY：浏览量降序、文档名称升序（中文拼音）、ID 升序；在 LIMIT/OFFSET 前执行。保留现网搜索字符集修复、导航配置与 PDF Range 支持，未覆盖工作区其他修改。无网页资源、数据库结构、业务数据、上传或私有配置变更，仅重载 `spare-parts-api`，网页进程不变。
+
+知识路由 SHA256 从 `91ec310176b8966162165ed02e481757d89b604e0986f5b7c54dd6f16228e762` 更新为 `8adb81f396c8e39e8d0db2841604165701904eec63f9841c616dc43ae2e27c20`。锁内校验基线、保留旧路由并原子替换；回滚目录 `/opt/spare-parts/rollback/knowledge-order-20261211-r2` 含旧路由、前后 SHA 和 RESTORE.txt。恢复前确认当前路由仍匹配 after.sha256，再按说明原子恢复旧路由并只重载 API；如已有后续发布则须重合并，不能覆盖。
+
+真实 MySQL 排序和三类现有账号 15 组跨页检查、数据库健康、公网知识页未变哈希与匿名 API 401 均通过。首次发布因验收选择不存在的启用制曲角色而自动回滚，随后改用现有角色重发；首次回滚资料仍保留。两批暂存已分别可恢复移入 `/opt/spare-parts/recycle-bin/knowledge-order-20261211` 与 `/opt/spare-parts/recycle-bin/knowledge-order-20261211-r2`，含原路径及状态记录。不发布 APK/小程序、不打正式包、不提交或推送 Git。[验收](QA_V1.9.10.md)
+
+## 2026-12-11 知识库统一管理（已上线）
+
+发布 `knowledge-navigation-20261211-209b8452ecff`，以最新线上完整 4595 文件基线定向更新 51 份网页文件，4645 份最终文件 SHA256 核验通过。入口 `e703050ac2aaa05e81315866abd8e6ea15d2d2f6b82036ba78a4550d13583f76` 原子切换为 `314e064ad6d57e20118c5ccc76e0600831aaf99d72122b2facb5491f87887ac1`。生产 Knowledge 模块仅替换侧栏、迁移选项 slot 和相应 handler，47 个模块仅传播资源引用且逆替换字节一致；保留同期问询、导出与 PDF 更新。此前发现并行发布时拒绝旧基线，未写线上文件。
+
+API 仅增导航配置模块及 GET/PUT 路由，在最新现网路由上定向合入，保留已上线 PDF Range 支持。备份位于 `/opt/spare-parts/rollback/knowledge-navigation-20261211-209b8452ecff`，含旧网页入口、旧知识 API 路由、前后 SHA 清单和 [RESTORE.txt](</opt/spare-parts/rollback/knowledge-navigation-20261211-209b8452ecff/RESTORE.txt>)。仅重载 spare-parts-api，网页进程保持不变。本次预检发现旧的 PM2 bin 快捷路径不可用，实际核验后使用 `/root/.nvm/versions/node/v22.22.0/lib/node_modules/pm2/bin/pm2`（PATH 使用运行中 Node v22.23.1），未修改主机 PM2 安装。仅执行知识导航专用配置/历史表的幂等初始化，不运行历史 SQL，不改业务知识、库存、上传或私有配置。回滚时恢复旧入口与 API 路由，保留导航配置历史供恢复。
+
+线上真实会话测试只签发并清理本次临时 token hash，不输出令牌、不修改账号权限；管理员同内容保存、revision 读回、409、查看账号 GET/PUT 与匿名 401 均通过，业务知识记录总数前后一致。公网页面、全部 50 份更新静态资源哈希与 API 健康通过。暂存及本次旧基线归档进入 `/opt/spare-parts/recycle-bin/knowledge-navigation-20261211-209b8452ecff` 并保留恢复记录；历史有效资源和回滚资料保留。未打正式交付包、提交或推送 Git。 [验收](QA_V1.9.10.md) · [使用](../docs/KNOWLEDGE_NAVIGATION_20261211.md)
+
+## 2026-12-11 PDF 按需加载与全屏阅读（已上线）
+
+发布 `pdf-progressive-20261211-f6a0fd82ea1d`，仅更新阅读器、Knowledge 的 PDF 加载回调及依赖引用，49 份网页增量、89 项前置和 137 项后置资源 SHA 校验通过；API 仅替换文件预览流与 Range 下载额度计数两处，不发布其他本地改动。现场并行更新触发旧基线保护后，重新捕获 `f755662b228caac30381e100bf512bb22c2227697ff08d278fdb52b5f2130b54` 并复测，保留同期问询与 App 导出样式更新。入口新 SHA：`e703050ac2aaa05e81315866abd8e6ea15d2d2f6b82036ba78a4550d13583f76`。
+
+API 新 SHA：`src/app.js` 为 `1de6621b8551b8dea2f1423a408a23a172b6fa2f50954f26eca9ff2c4d16085d`；`src/routes/knowledge.js` 为 `a47232b89279590878aff779c42035ec4802b2c48830f179e5ee61d510e1362c`。锁内备份并按文件原子替换；只重启 API，网页进程不变。重启后的首次健康检查短暂连接拒绝，经重试恢复；本机与公网数据库健康、页面/关键资源 SHA、匿名 preview/download 及匿名 Range 401 全部通过。
+
+回滚目录 `/opt/spare-parts/rollback/pdf-progressive-20261211-f6a0fd82ea1d` 包含原入口、两份 API、前后清单与 `RESTORE.txt`。恢复前核对当前 after 清单，再以同目录临时文件原子恢复入口和两份 API，重启 API 并校验 before 清单和健康；若已有后续发布须先对齐新基线。旧版本化资源保留供已打开会话使用。发布暂存已可恢复移至同标识 `/opt/spare-parts/recycle-bin/`，保留恢复记录。无数据库/配置/上传变更，无 APK/小程序发布，无 Git 提交或推送。[验收](QA_V1.9.10.md) · [详细记录](../docs/KNOWLEDGE_PROGRESSIVE_READER_20261211.md)
+
+## 2026-12-11 App 备件导出标题行布局（已上线）
+
+发布 `app-parts-export-layout-20261211-f0dfafbbbab4`。仅新增库存页 App 定向样式并原子切换入口，2 份文件更新，88 项资源哈希核验。初次发布因同期问询更新触发基线保护，未修改线上；重取最新入口 `975a3458ee4664b9b215c3725ac2b537de3855eba8c5bec01f084d4dd77e5b8e`，复测后发布，保留同期所有更新。当前入口 SHA256：`f755662b228caac30381e100bf512bb22c2227697ff08d278fdb52b5f2130b54`。
+
+回滚资料 `/opt/spare-parts/rollback/app-parts-export-layout-20261211-f0dfafbbbab4` 含原入口、前后哈希及 `RESTORE.txt`，核对基线后原子恢复入口即可；保留旧版资源供现有会话使用。发布暂存已移至同标识的项目私有回收目录，保留原路径与恢复方式。服务器侧公网入口/脚本/样式、API 健康与匿名导出 401 均通过，进程未重启。无 API/数据库/配置/上传修改，无 APK、小程序发布或 Git 推送。[验收](QA_V1.9.10.md)
+
+## 2026-12-11 移除智能问询固定追问（已上线）
+
+发布 `inquiry-followup-20261211-d22f0133f1a9`。基于包含 App 备件导出的最新现网入口 `f0f976722de5ed8fab3c7da2c39e1271cd90dbe26cf64f3ab1c3eb168d473144` 定向重编译问询模块并更新引用，沿用现网全部 CSS 与其他页面，不部署工作区无关改动；49 份更新和 135 项完整资源清单核对通过。原子切换后的入口 SHA256 为 `975a3458ee4664b9b215c3725ac2b537de3855eba8c5bec01f084d4dd77e5b8e`。
+
+备份 `/opt/spare-parts/rollback/inquiry-followup-20261211-d22f0133f1a9` 含原入口、前后哈希及 `RESTORE.txt`；按说明先核对当前基线再原子恢复入口，保留版本化旧资源供已打开会话使用。暂存已移至 `/opt/spare-parts/recycle-bin/inquiry-followup-20261211-d22f0133f1a9`，保留路径记录。公网页面/资源哈希、API 健康和匿名 POST 问询 401 通过；网页/API 进程未重启，无 API、数据库、上传、私有配置、APK 或小程序发布，也无 Git 提交/推送。 [验收及已知非本轮失败项](QA_V1.9.10.md)
+
+## 2026-12-11 网页智能问询视觉优化（已上线）
+
+发布 `inquiry-design-20261211-d3c0d3e72122`，基于线上知识库全屏修正版定向编译问询组件与 scoped CSS，并重链接受影响资源；新增/更新 49 份网页文件，完整核对 135 项新旧资源哈希。业务 setup AST 对比仅新增卡片标题/图标元数据，无查询逻辑变化。入口由 `a06b3fd9710b9e1f98fe6abf25247e0ea003d138ab2af3ab5035da353b9bd7e7` 原子切换为 `6f43011073ebaf9ee6f276c707193fc033cd47a661204a961b69a873f5006c25`。首次发布前检测到并行更新，校验拒绝旧基线且未写线上文件；重新捕获最新基线后发布成功，保留知识库更新及其他在用页面。
+
+回滚目录 `/opt/spare-parts/rollback/inquiry-design-20261211-d3c0d3e72122` 包含原入口、前后校验清单与 `RESTORE.txt`；恢复前核对当前清单，再原子恢复入口。旧资源保留以服务已打开的会话。暂存进入 `/opt/spare-parts/recycle-bin/inquiry-design-20261211-d3c0d3e72122`，可按记录恢复。公网问询入口/资源哈希、API 健康与匿名问询 401 通过，网页和 API 进程未重启。未修改 API、数据库、上传、私有配置或原生客户端；未打正式交付包、提交或推送 Git。 [验收](QA_V1.9.10.md)
+
+## 2026-12-11 App 备件导出（已上线）
+
+备件总览增加共用导出入口，复用现有 API 与 Android 保存桥接，无需新 APK。基于最新线上版本定向发布 49 份文件，87 项资源哈希核验通过；未覆盖同期其他更新。发布前旧基线保护曾拦截一次，重新抓取并验证后发布成功。网页/API 进程未重启，业务数据、上传、私有配置均保留。服务器侧公网入口与库存脚本校验、API 健康及匿名导出 401 通过。本机公网浏览器受连接/TLS 失败影响未完成，不等于生产账号验收。
+
+发布标识 `app-parts-export-20261211-c41848f27b93`。回滚资料位于 `/opt/spare-parts/rollback/app-parts-export-20261211-c41848f27b93`，按其中 `RESTORE.txt` 核对并恢复入口。发布暂存已移入同标识项目私有回收目录，保留旧版本资产供现有会话使用。无 SQL、Git 提交/推送或原生包发布。[详细记录](../docs/APP_PARTS_EXPORT_20261211.md) · [验收](QA_V1.9.10.md)
+
+## 2026-12-11 知识库在线阅读（已上线）
+
+更新网页与 App 共用阅读器。定向发布核验 49 份更新资源和 38 份既有资源，并原子切换网页入口。网页和 API 进程持续运行。回滚入口与校验文件位于 `/opt/spare-parts/rollback/knowledge-reader-20261211-3500352c52f0`，恢复前按 `RESTORE.txt` 核对。部署暂存已移入项目私有回收目录。 [验收](QA_V1.9.10.md)
+
+## 2026-12-11 库存列宽、库位定位与模型展示（已上线）
+
+按线上版本定向更新，校验 51 份更新文件以及 36 份沿用资源。网页入口原子切换。回滚目录为 `/opt/spare-parts/rollback/inventory-position-20261211-1a64d99e444e`，按 `RESTORE.txt` 核对后恢复。网页和 API 进程持续运行，发布暂存已进入项目私有回收目录。 [验收](QA_V1.9.10.md)
+
+## 2026-12-11 库存、功能权限及控制室（已上线）
+
+按线上版本定向更新，核验 49 份版本化网页文件、37 份既有资源和 3 份 API 源码。API 启动幂等补齐 `app_feature_permissions.entry_visibility`，仅重启 `spare-parts-api`。回滚目录为 `/opt/spare-parts/rollback/workbench-ui-20261211-56f2125adabb`。按 `RESTORE.txt` 恢复入口及 API，并保留权限配置列。发布暂存已进入项目私有回收目录。 [验收](QA_V1.9.10.md)
+
+## 2026-12-10 角色默认权限与账号权限（已上线）
+
+发布核验 49 份版本化网页文件、37 份既有网页资源及 6 份 API 源码。API 启动时幂等创建 `app_feature_permissions`，仅重启 `spare-parts-api`。回滚目录 `/opt/spare-parts/rollback/feature-permissions-20261210-efaa3f3c6d0c` 保留原网页入口、原 API 文件、校验和及 `RESTORE.txt`。恢复时保留权限配置表。部署暂存已移至项目私有回收目录。 [验收](QA_V1.9.10.md)
+
+## 2026-12-10 ABB 备份导入与机器人资料库回归（已上线）
+
+在用版本定向更新机器人程序的 ZIP 文件选择处理。校验 49 份版本化文件及 37 份既有资源，原子切换网页入口。公网机器人程序页面及资源正常，匿名访问备份接口返回 401。回滚资料位于 `/opt/spare-parts/rollback/robot-import-20261210-d4a8d67dcf0e`，按 `RESTORE.txt` 核对后恢复。部署暂存已移至项目私有回收目录。 [验收](QA_V1.9.10.md)
+
+## 2026-12-10 安卓 1.9.10-android.33（已发布）
+
+先校验并发布独立安装包，再原子切换安卓更新清单。公网清单、安装包和校验文件与本地一致。旧安装包继续可下载，发布暂存已回收。回滚目录为 `/opt/spare-parts/rollback/android-workbench-20261210-33`，按 RESTORE.txt 恢复更新清单与校验文件。已安装 .33 的设备应以更高版本修复。 [下载安卓 APK](https://czsdsg.cn/app-updates/android/digital-workbench-1.9.10-android.33.apk) · [验收](QA_V1.9.10.md)
+
+## 2026-12-10 工作台功能入口与权限（已上线）
+
+基于线上在用版本定向更新网页与 App 共用前端，原子切换入口并核对 49 份更新文件及 37 份既有资源。网页和 API 进程持续运行。最后一批回滚目录为 `/opt/spare-parts/rollback/feature-visibility-20261210-3ba630d42012`。如需回退本次全部入口调整，按两个回滚目录的 RESTORE.txt 依次恢复，第一批回滚目录为 `/opt/spare-parts/rollback/feature-visibility-20261210-3be6b3d210f7`。两批发布暂存均已移入项目私有回收目录。 [验收](QA_V1.9.10.md)
+
+## 2026-12-10 消防器材台账删除权限（已上线）
+
+基于服务器在用版本定向更新网页权限入口与一份 API 源码，仅重启 `spare-parts-api`。网页入口原子切换，48 份新资源及其余 37 份既有资源通过校验。回滚文件和 `RESTORE.txt` 位于 `/opt/spare-parts/rollback/fire-ledger-permission-20261210-d36e41af71ba`，发布暂存已移入项目私有回收目录。 [验收](QA_V1.9.10.md)
+
+## 2026-12-10 补货清单金额与筛选（已上线）
+
+基于在用网页定向更新补货清单组件和样式。发布核验 49 份版本化文件及 37 份既有资源，原子切换网页入口，服务持续运行。回滚入口和校验置于 `/opt/spare-parts/rollback/replenishment-display-20261210-88f3aa067e8d`，部署暂存已移至项目私有回收目录。后续消防权限发布已包含本次补货更新。如需单独回退补货页面，应基于届时在用网页处理。 [验收](QA_V1.9.10.md)
+
+## 2026-12-09 网页备件库存明细列布局（已上线）
+
+后续居中物料编码和备件类型，回滚目录为 `/opt/spare-parts/rollback/inventory-code-alignment-20261209-491fd549a4a8`。已核对正式入口、资源校验和、API 健康及匿名访问拦截，暂存已回收。
+
+定向更新在用网页的备件总览组件，核对 48 份版本化资源和 37 份既有资源。回滚目录为 `/opt/spare-parts/rollback/inventory-columns-20261209-7fc2875db267`，按其中 `RESTORE.txt` 恢复。暂存已移入项目私有回收目录。 [验收](QA_V1.9.10.md)
+
+## 2026-12-09 App 工具台账卡片与网页备件表头（已上线）
+
+定向更新 App 和网页共用前端，原子切换网页入口。核验 48 份版本化资源和 37 份既有资源，网页与 API 服务持续运行。回滚文件和校验清单位于 `/opt/spare-parts/rollback/tool-ledger-app-20261209-ae9b7849368c`，按目录内 `RESTORE.txt` 核对后恢复。发布暂存已移入项目私有回收目录。 [验收](QA_V1.9.10.md)
+
+## 2026-12-09 三维库位备件资料入口（已上线）
+
+货架和货位显示编号已同步。发布核验网页资源和制曲模型的实际授权读取。上一版网页入口、制曲模型和校验清单位于 `/opt/spare-parts/rollback/warehouse-numbers-20261209-69cd23a6f9a3`，按 `RESTORE.txt` 恢复。发布暂存已移入项目私有回收目录。
+
+货架标牌提示精简在最新线上版本上单独同步。回滚入口及校验清单位于 `/opt/spare-parts/rollback/warehouse-label-cleanup-20261209-f304f98a6bc3`，发布暂存已入项目私有回收目录。
+
+基于线上版本定向更新三维库位，原子切换网页入口。校验 48 份版本化资源和 77 份既有资源。回滚文件和校验清单位于 `/opt/spare-parts/rollback/warehouse-docs-20261209-e322de69ca21`，按目录内 `RESTORE.txt` 核对后恢复。发布暂存已移入项目私有回收目录。 [验收](QA_V1.9.10.md)
+
+## 2026-12-09 备件库存合并回收与数据管理界面（已上线）
+
+发布更新了四个 API 文件及网页数据管理组件。备件与关联库存仍在同一事务内回收。仅重启 `spare-parts-api`。回滚文件位于 `/opt/spare-parts/rollback/data-stock-simplify-20261209-f187e3368f18`，按目录内 `RESTORE.txt` 操作。本次发布暂存和已回滚的首轮暂存均已移入项目私有回收目录。 [验收](QA_V1.9.10.md)
+
+## 2026-12-09 流水全选与盘点、核对记录回收（已上线）
+
+API 启动时幂等创建 `business_record_archive`。上线仅重启 `spare-parts-api`，网页入口和 48 份版本化资源已核验。回滚文件和校验位于 `/opt/spare-parts/rollback/data-record-recycle-20261209-ebfd916d090e`，部署暂存已回收。按目录内 `RESTORE.txt` 恢复代码。恢复单条记录可按 `record_kind`、`record_id` 和 `audit_id` 核对后移除对应的回收标记，原盘点单、明细、照片和模型核对原文均从原数据读取。 [验收](QA_V1.9.10.md)
+
+## 2026-12-09 备件详情完整展示与原位编辑（已上线）
+
+在当时线上成品中更新备件总览组件与关联资源引用。原子切换网页入口，并核验 48 份版本化资源和 77 份既有资源。网页和 API 进程持续运行。回滚入口及校验清单位于 `/opt/spare-parts/rollback/inventory-inline-edit-20261209-1dc1698fa82d`，恢复前按目录内 `RESTORE.txt` 核对线上版本。发布暂存已移入项目私有回收目录。 [验收](QA_V1.9.10.md)
+
+## 2026-12-09 出入库流水只清理记录（已上线）
+
+网页在生产成品上更新流水管理组件。API 仅更新流水清理、查询和计数相关文件，启动时幂等创建 `stock_movement_archive`。仅重启 `spare-parts-api`，网页进程继续运行。发布前备份位于 `/opt/spare-parts/rollback/stock-movement-archive-20261209-24e6658f68c9`，恢复时按 `RESTORE.txt` 操作。
+
+历史流水回收清单位于 `/opt/spare-parts/recycle-bin/stock-movements-before-20261201`。恢复前核对 `SHA256SUMS.txt` 和 `manifest.json`，使用 `RESTORE.sql` 仅恢复本批流水的可见性，保留原始流水和审计。 [验收](QA_V1.9.10.md)
+
+## 2026-12-08 网页表格标题左对齐（已上线）
+
+在正式网页入口原子更新表格的共用样式，核对 76 份引用资源的校验和。回滚入口位于 `/opt/spare-parts/rollback/table-left-20261208-e6c0d350152b`，按目录内 `RESTORE.txt` 操作。发布暂存已移至项目私有回收目录。 [验收](QA_V1.9.10.md)
+
+## 2026-12-08 工具台账直接维护与故障问询示例（已上线）
+
+基于当时线上成品定向更新网页和 App 共用前端，原子切换入口。校验 47 份更新资源和 29 份未改动资源，网页与 API 进程持续运行。备份位于 `/opt/spare-parts/rollback/tool-inquiry-direct-20261208-26f9ba0ab6e2`，恢复前按同目录的 `RESTORE.txt` 核对当前发布。发布暂存已移入项目私有回收目录。 [验收](QA_V1.9.10.md)
+
+## 2026-12-08 工具台账详情与备注（已上线）
+
+详情调整和停用修改记录的网页及 API 回滚位于 `/opt/spare-parts/rollback/tool-ledger-nohistory-20261208-ae5783a6c896`。备注仅在详情展示为后续网页更新，回滚入口位于 `/opt/spare-parts/rollback/tool-ledger-notes-20261208-cd2209902389`。按各自目录的 `RESTORE.txt` 核对前后校验和是否有后续发布。两次发布暂存均已移入私有回收目录。 [验收](QA_V1.9.10.md)
+
+## 2026-12-08 消防按月管理、盘点照片与窄窗口台账（已上线）
+
+更新网页和 App 共用前端。公网四个入口及 48 份版本化资源通过校验，网页和 API 进程持续运行。回滚入口、前后校验清单和恢复说明位于 `/opt/spare-parts/rollback/ui-fixes-20261208-45246653262f`，发布暂存已回收。 [验收](QA_V1.9.10.md)
+
+## 2026-12-08 工具台账跨页勾选与行内操作（已上线）
+
+同步网页及工具台账两份 API 文件，重启项目 API。回滚入口、API 文件及前后校验清单位于 `/opt/spare-parts/rollback/tool-ledger-selection-20261208-27710d2bf42d`，恢复时按同目录 `RESTORE.txt` 核对。发布暂存已移入项目私有回收目录。 [验收](QA_V1.9.10.md)
+
+## 2026-12-08 消防器材详情与批量工具栏（已上线）
+
+同步器材台账工具栏与详情卡片。公网工作台、消防点检及 47 份网页资源通过校验，网页和 API 继续运行。上一版入口、校验文件与 `RESTORE.txt` 位于 `/opt/spare-parts/rollback/fire-ledger-polish-20261208-1f660fb34429`，发布暂存已回收。 [验收](QA_V1.9.10.md)
+
+## 2026-12-08 消防器材详情单件删除（首次上线）
+
+基于线上在用版本更新网页详情，原子切换入口。公网工作台、消防点检及 47 份版本化资源通过校验。网页和 API 继续运行。上一版入口、前后校验文件与 `RESTORE.txt` 位于 `/opt/spare-parts/rollback/fire-detail-delete-20261208-5bcaab571cdd`。正式暂存和因线上基线变更而停止的暂存均已回收。 [验收](QA_V1.9.10.md)
+
+## 2026-12-08 智能问询库存结果与快捷示例（已上线）
+
+更新智能问询共用网页和 3 个 API 文件，只重启 `spare-parts-api`。回滚目录为 `/opt/spare-parts/rollback/inquiry-inline-20261208-d5fb034bd0a3`，内含原网页入口、原 API 文件、校验清单和 `RESTORE.txt`。保留已打开页面所需的旧版资源。正式暂存及未采用的两轮暂存已移入项目私有回收目录。 [验收](QA_V1.9.10.md)
+
+## 2026-12-08 备件台账与库存一并删除（已上线）
+
+同步库存删除界面及三份数据管理 API 源码，仅重启 `spare-parts-api`。未执行数据库迁移。上一版入口、API 原文件、前后校验清单和恢复说明位于 `/opt/spare-parts/rollback/stock-master-delete-20261208-962caab04841`。发布暂存已移入项目私有回收目录。 [验收](QA_V1.9.10.md)
+
+## 2026-12-08 数据管理六组分类清理（已上线）
+
+更新网页与三份数据管理相关 API 文件，仅重启 `spare-parts-api`。发布保持既有业务表结构。回滚目录 `/opt/spare-parts/rollback/data-cleanup-all-20261208-1993a48312fc` 保存上一版网页入口、原 API 文件、前后校验清单及 `RESTORE.txt`。发布暂存已移入项目私有回收目录。 [验收](QA_V1.9.10.md)
+
+## 2026-12-08 数据管理页内删除（已上线）
+
+以当时在用的网页入口为基础发布，校验线上工作台、个人中心及 48 份版本化资源。网页和 API 进程继续运行。上一版入口、前后校验清单及 `RESTORE.txt` 位于 `/opt/spare-parts/rollback/data-cleanup-inline-20261208-62c402f0527c`。两次因在用版本变化而停止的暂存及最终发布暂存均已移入项目私有回收目录。 [验收](QA_V1.9.10.md)
+
+## 2026-12-08 工具台账导入导出、详情与回收站（已上线）
+
+同步网页和工具台账 API，重启项目 API。启动时幂等补充工具台账删除时间字段。上一版入口及三份 API 与迁移文件保存在 `/opt/spare-parts/rollback/tool-ledger-operations-20261208-997a5824b40d`。恢复前按同目录 `RESTORE.txt` 核对最新版本及回收站数据，保留数据库字段和操作历史。发布暂存已移入项目私有回收目录。 [验收](QA_V1.9.10.md)
+
+## 2026-12-08 工具台账页面与备件总览（已上线）
+
+从正式网页版本生成本次定向更新，原子切换入口并校验 44 份网页资源。网页和 API 进程持续运行，旧版资源供已打开的页面加载。上一版入口、前后校验清单与恢复步骤位于 `/opt/spare-parts/rollback/tool-ledger-layout-20261208-267f1a68c825`。发布暂存已移入项目私有回收目录。 [验收](QA_V1.9.10.md)
+
+## 2026-12-08 消防月记录、盘点照片和工具台账入口（已上线）
+
+同步消防月份展示和清除、器材台账工具栏、盘点照片，以及工具台账独立管理入口。仅重启项目 API。代码和网页回滚目录为 `/opt/spare-parts/rollback/fire-inventory-20261208-6b61c1176c8f`。两个发布暂存已移入项目私有回收目录。
+
+10 月点检及月范围回收批次为 `2cbe64f7-b42d-45d6-ab20-5f394ac2427c`。11 月点检及月范围分两批回收，恢复时先恢复月份批次 `d6b524b6-46d9-433e-98c1-94e85b20fefd`，再恢复记录批次 `77569ddc-ac85-4cce-8743-2f8f9ab181b6`。批次及表行保存在私有数据库，服务器回滚目录对应批次含核对回执。代码回滚与业务数据恢复独立执行。 [验收](QA_V1.9.10.md)
+
+## 2026-12-08 智能问询通用设备识别（已上线）
+
+同步问询路由、意图解析和审计 3 个 API 文件，仅重启 `spare-parts-api`。回滚目录为 `/opt/spare-parts/rollback/inquiry-domain-20261208-1722cdead5cf`，按 `RESTORE.txt` 恢复，部署暂存已回收。 [验收](QA_V1.9.10.md)
+
+## 2026-12-08 智能问询 AI 通用参考（已上线）
+
+同步服务端问询、设备判断和调用审计，共 4 个文件，仅重启 `spare-parts-api`。回滚目录 `/opt/spare-parts/rollback/inquiry-ai-20261208-e32d0aed8cb7` 内有原文件、校验清单和 `RESTORE.txt`。部署暂存已移入项目私有回收目录。 [验收](QA_V1.9.10.md)
+
+## 2026-12-08 原粮车间工具台账（已上线）
+
+同步工具台账 API 及网页和 App 共用页面。API 启动执行 `migration_tool_ledger_20261208.sql`，新增工具台账、导入批次和修改日志表。通过正式接口导入 425 条，复传仍为同一批次。首批代码、网页入口和校验位于 `/opt/spare-parts/rollback/tool-ledger-20261208-3171a73ba76b`。
+
+按用户要求精简页面，第二次只切换共用网页入口。回滚目录为 `/opt/spare-parts/rollback/tool-ledger-20261208-eb5215124e3e`，按 `RESTORE.txt` 恢复。两个部署暂存均已移入项目私有回收目录。 [验收](QA_V1.9.10.md)
+
+## 2026-12-08 智能问询输入框与故障分流（已上线）
+
+更新智能问询共用页面和 `server/src/inquiry-intent.js`，仅重启 `spare-parts-api`。输入框保持在问答区上方，AGV 常见口语故障直接进入维修知识。网页入口和 API 原文件保存在 `/opt/spare-parts/rollback/inquiry-flow-20261208-854ea00da0ad`，按 `RESTORE.txt` 恢复。部署暂存已回收。 [验收](QA_V1.9.10.md)
+
+## 2026-12-07 消防点检照片类型核对（已上线）
+
+同步手机网页和 App 共用页面。指定器材与照片识别类型不一致时提示人工核对，提供原照重试及重拍。此次通过原子切换网页入口发布。回滚目录为 `/opt/spare-parts/rollback/fire-type-review-20261207-00f0f82983d4`，恢复前核对 `web-after.sha256`，按 `RESTORE.txt` 恢复入口。部署暂存已移入项目私有回收目录。 [验收](QA_V1.9.10.md)
+
+## 2026-12-05 网页库存翻页与批量勾选（已上线）
+
+北京时间 18:44:18 切换网页入口。库存模块与关联版本化资源共 37 份通过公网 SHA256 核验，服务器原有 1,742 份资源及私有配置校验通过。网页和 API 进程保持运行。
+
+回滚目录为 `/opt/spare-parts/rollback/inventory-selection-20261205-2872051c5970`。先按 `web-after.sha256` 核对在用版本，再按 `RESTORE.txt` 原子恢复旧入口并核验公网访问与 API。服务器暂存已移入同名项目私有回收目录。 [验收](QA_V1.9.10.md)
+
+## 2026-12-05 网页库存与 App 维修上报（已上线）
+
+以生产在用版本组装，新增 37 份版本化资源，原子切换网页入口，并逐份核对公网资源和原有文件校验。服务进程、数据库和 Android 安装渠道沿用现有版本。刷新电脑网页或重新打开 App 即可加载。小程序是源码更新，仍待微信发布。
+
+回滚目录为 `/opt/spare-parts/rollback/ui-priority-fixes-20261205-7936eca0c996`。恢复前按 `web-after.sha256` 核对当前版本，再按 `RESTORE.txt` 原子恢复旧入口并核验公网页面及 API。服务器暂存已移入同名项目私有回收目录。 [验收](QA_V1.9.10.md)
+
 ## 2026-12-04 退役数据表清理（已执行）
 
 先同步 API 和数据库安装入口，仅重启 `spare-parts-api`。北京时间 09:32:51 移除 12 张退役表，09:33:38 删除已停用的 MySQL 验证副本。此次依用户指示未做数据备份。部署暂存与验收回执位于 `/opt/spare-parts/recycle-bin/retired-db-20261204`。 [表清单与核验](../docs/CLEANUP_HISTORY.md)
@@ -498,7 +1005,7 @@ API392/392、网页375/375、生产构建、安卓正式构建/Lint及170项模�
 
 API 379/379、网页 370/370、生产构建、安卓正式构建/Lint及374项模拟器检查通过。服务器16份API/SQL与500份网页文件核验，原有业务行及私有文件保持，同机其他服务不变。原生产AI配置本轮未替换。QQ私信已由用户确认，主动群提醒仍受平台40034105授权限制；用户真机/厂商输入法、实际图片识别和锁屏离线通知未代替实测。
 
-[下载android.17](https://czsdsg.cn/app-updates/android/digital-workbench-1.9.10-android.17.apk) · [SHA256](../android-app/releases/1.9.10-android.17/SHA256SUMS.txt) · [整改、使用与恢复说明](../docs/APP_REMEDIATION_20261029.md)。保留android.16回滚。本轮无整站新包、Git提交推送、微信或应用市场发布。以下为历史记录。
+[下载android.17](https://czsdsg.cn/app-updates/android/digital-workbench-1.9.10-android.17.apk) · 历史本地文件已不在工作区 · [整改、使用与恢复说明](../docs/APP_REMEDIATION_20261029.md)。保留android.16回滚。本轮无整站新包、Git提交推送、微信或应用市场发布。以下为历史记录。
 
 
 ## 2026-10-28 QQ私信与群@回执

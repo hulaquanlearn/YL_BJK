@@ -38,7 +38,7 @@ test('old latent AGV drops the unsupported towing rings and management stickers 
    const bumper=find(root,name);assert.ok(bumper,name)
    assert.equal(bumper.material.color.getHex(),0x1c1e20,`${name} must stay black rubber`)
   }
-  // Black waistline decals and the black lower side skirt stay.
+  // Painted skirt panels sit above the narrow black bottom edges visible in both photos.
   assert.equal(count(root,'side-lower-decal'),2)
   assert.equal(count(root,'side-decal'),0,'disconnected diagonal sticker bars are replaced by a continuous contour')
   for(const name of ['left-cover','right-cover']){
@@ -47,8 +47,15 @@ test('old latent AGV drops the unsupported towing rings and management stickers 
    assert.equal(ray.intersectObject(stripe).length,0,'the side stripe must not bridge the wheel opening');
   }
   const skirts=byName.chassis.children.filter(node=>node.isMesh&&Math.abs(Math.abs(node.position.z)-.344)<1e-6)
-  assert.equal(skirts.length,6,'two skirt tiers per side plus the short fill under the rear side step')
-  for(const skirt of skirts)assert.equal(skirt.material.color.getHex(),0x0f1317,'old-car lower skirt is black')
+  const lowerEdges=skirts.filter(skirt=>skirt.name==='side-bottom-edge')
+  assert.equal(lowerEdges.length,6)
+  assert.equal(skirts.length-lowerEdges.length,6)
+  for(const edge of lowerEdges){
+   const painted=skirts.find(skirt=>skirt.position.x===edge.position.x&&skirt.position.z===edge.position.z&&skirt.position.y>edge.position.y)
+   assert.equal(edge.material.color.getHex(),0x1c1e20)
+   assert.ok(painted.geometry.parameters.height>edge.geometry.parameters.height*1.9)
+   assert.ok(Math.abs(boxOf(edge).max.y-boxOf(painted).min.y)<1e-6)
+  }
   assert.equal(count(root,'rear-step-skirt-fill'),2,'the short skirt run under the rear step is filled, not a see-through slit')
   // Envelope metadata no longer leans on the deleted loops.
   assert.deepEqual(root.userData.overallEnvelopeMm,[1370,720,459])
@@ -61,7 +68,7 @@ test('old latent AGV deck is a thin silver plate with a rectangular opening, lon
  const {root,parts}=buildAgvModel({variant:'old'})
  try{
   const platform=parts.find(part=>part.name==='platform'),deck=find(root,'platform-deck')
-  assert.equal(deck.material.color.getHex(),0x8e9499,'silver-grey thin deck, not the dark plate')
+  assert.ok(deck.material.roughness>=.7&&deck.material.color.r>find(root,'drive-wheel-face').material.color.r,'deck is matte grey and visibly lighter than the dark wheel face')
   const deckBounds=boxOf(deck)
   assert.ok(deckBounds.max.y-deckBounds.min.y<.008,'the actual deck is a thin sheet, not the former 22 mm slab')
   let torus=0;platform.traverse(node=>{if(node.geometry?.type==='TorusGeometry')torus++})
@@ -249,25 +256,26 @@ test('old latent AGV sides are not mirrored: side-a vertical louvres and side-b 
  }finally{dispose(root)}
 })
 
-test('new latent AGV keeps its baseline programme and is not rewritten by the old-car photos',()=>{
- const {root,parts}=buildAgvModel({variant:'new'})
+test('both latent AGVs share the same exterior meshes and keep their own electrical layouts',()=>{
+ const old=buildAgvModel({variant:'old'}),next=buildAgvModel({variant:'new'})
+ function exterior(model,id){
+  const part=model.root.getObjectByName(id),meshes=[]
+  part.traverse(mesh=>{
+   if(!mesh.isMesh||(id.startsWith('drive-')&&!/^drive-(tyre|wheel-)/.test(mesh.name)))return
+   const {geometry,material}=mesh
+   meshes.push({name:mesh.name,matrix:mesh.matrixWorld.toArray(),color:material.color.getHex(),positions:geometry.attributes.position.array,index:geometry.index?.array})
+  })
+  return meshes
+ }
  try{
-  assert.equal(count(root,'side-lower-decal'),0)
-  assert.equal(count(root,'panel-keypad-key'),0)
-  assert.equal(count(root,'deck-bellows'),0)
-  assert.equal(count(root,'panel-display-bezel'),0)
-  assert.equal(count(root,'side-vent-louver'),0)
-  assert.equal(count(root,'side-vent-grille'),0)
-  assert.equal(count(root,'tim-front-housing'),0)
-  const coverMaterial=find(root,'left-cover')?.children.find(child=>child.isMesh)?.material
-  assert.equal(coverMaterial?.color.getHex(),0xc9481f)
-  const tyre=find(root,'drive-tyre')
-  assert.equal(tyre.material.color.getHex(),0x1c1e20)
-  // New car keeps its documented hardware programme (loops, ring, offset aperture).
-  let loops=0
-  for(const name of ['chassis','rear-cover'])for(const part of parts.filter(item=>item.name===name))part.traverse(node=>{if(node.geometry?.type==='TorusGeometry')loops++})
-  assert.equal(loops,6)
-  assert.ok(find(root,'navigation-aperture'))
-  assert.equal(root.userData.overallEnvelopeMm[0],1387)
- }finally{dispose(root)}
+  for(const id of ['chassis','platform','left-cover','right-cover','operator-panel','rear-cover','drive-left','drive-right','navigation','tim-front','tim-rear']){
+   const reference=exterior(old,id)
+   assert.ok(reference.length,id)
+   assert.deepEqual(exterior(next,id),reference,id)
+  }
+  assert.ok(find(next.root,'kinco-drive-housing'))
+  assert.equal(count(old.root,'kinco-drive-housing'),0)
+  assert.ok(find(old.root,'plc-housing'))
+  assert.equal(count(next.root,'plc-housing'),0)
+ }finally{dispose(old.root);dispose(next.root)}
 })

@@ -5,6 +5,7 @@
    <el-select v-model="workshopFilter" class="users-workshop-filter" clearable placeholder="全部车间" aria-label="按车间筛选账号"><el-option v-for="option in workshopOptions" :key="option.value" :label="option.label" :value="option.value" /></el-select>
    <el-button v-if="!appSurface&&(keyword||workshopFilter)" class="users-filter-clear" text :disabled="busy" @click="keyword='';workshopFilter=''">清除筛选</el-button>
    <span v-if="!appSurface" class="users-count">{{filtered.length}}<template v-if="keyword||workshopFilter"> / {{users.length}}</template> 个账号</span>
+   <el-button v-if="!appSurface && self.role==='admin'" :disabled="busy" @click="permissionsTarget={scope:'role'}">角色默认权限</el-button>
    <el-button class="users-add" type="primary" :disabled="busy" @click="openEditor()">新增账号</el-button>
   </div>
   <div v-if="error" role="alert" class="users-error">{{error}} <el-button v-if="!appSurface" text :disabled="busy||loading" @click="load">重试</el-button></div>
@@ -34,13 +35,13 @@
       </div>
      </div>
     </template>
-    <div class="user-actions"><el-button text :disabled="busy" @click="openEditor(person)">编辑</el-button><ActionMenu v-if="appSurface" :items="actions(person)" :disabled="busy" :aria-label="person.displayName+'的账号操作'" @select="command($event,person)" /></div>
+    <div class="user-actions"><el-button text :disabled="busy" @click="openEditor(person)">编辑</el-button><el-button v-if="!appSurface && self.role==='admin' && person.role!=='admin'" text :disabled="busy" :aria-label="person.displayName+'的功能权限'" @click="permissionsTarget={...person, scope:'account'}">权限</el-button><ActionMenu v-if="appSurface" :items="actions(person)" :disabled="busy" :aria-label="person.displayName+'的账号操作'" @select="command($event,person)" /></div>
    </article>
    <el-empty v-if="!filtered.length&&!loading" :description="keyword||workshopFilter?'未找到符合条件的账号':'暂无账号'" :image-size="64" />
   </div>
   <p v-if="appSurface&&!loading&&!error" class="users-count users-count-footer" aria-live="polite">{{filtered.length}}<template v-if="keyword||workshopFilter"> / {{users.length}}</template> 个账号</p>
-  <el-dialog v-model="editorOpen" class="user-account-dialog" :title="editing?'编辑账号':'新增账号'" width="min(480px, calc(100vw - 28px))" :close-on-click-modal="!busy&&!resetOpen" :show-close="!busy" :close-on-press-escape="!busy&&!resetOpen" @closed="clearForm">
-   <el-form label-position="top" @submit.prevent="save">
+  <el-dialog v-model="editorOpen" class="user-account-dialog" :title="editing?'编辑账号':'新增账号'" width="min(480px, calc(100vw - 28px))" :close-on-click-modal="false" :show-close="!busy&&!resetOpen" :close-on-press-escape="!busy&&!resetOpen" :before-close="closeEditor" @closed="clearForm">
+   <el-form label-position="top" :disabled="busy" @submit.prevent="save">
     <el-form-item label="登录账号"><el-input v-model="form.username" :disabled="!!editing" maxlength="32" autocomplete="off" /></el-form-item>
     <el-form-item label="姓名"><el-input v-model="form.displayName" maxlength="50" /></el-form-item>
     <el-form-item label="角色"><el-select v-model="form.role" :disabled="String(editing?.id)===String(self.id)" @change="normalizePosition"><el-option v-for="(label,key) in roles" :key="key" :label="label" :value="key" /></el-select></el-form-item>
@@ -54,7 +55,7 @@
    <template #footer>
     <div class="user-editor-actions">
      <el-button v-if="!appSurface&&editing&&canManageAccount(editing)" ref="resetAction" class="user-reset-action" text :disabled="busy" @click="openResetPassword(editing)">重置密码</el-button>
-     <el-button :disabled="busy" @click="editorOpen=false">取消</el-button><el-button type="primary" :loading="busy" @click="save">保存</el-button>
+     <el-button :disabled="busy" @click="closeEditor()">取消</el-button><el-button type="primary" :loading="busy" @click="save">保存</el-button>
     </div>
    </template>
   </el-dialog>
@@ -62,21 +63,29 @@
    <p>{{resetPerson?.displayName}} · {{resetPerson?.username}}</p><el-input v-model="resetPassword" type="password" show-password autocomplete="new-password" aria-label="重置后的新密码" /><small class="user-password-help">须包含大写字母、小写字母和数字；重置后该账号的登录会话将退出。</small>
    <template #footer><el-button :disabled="busy" @click="resetOpen=false">取消</el-button><el-button type="primary" :loading="busy" @click="saveReset">确认重置</el-button></template>
   </el-dialog>
+  <AccountFeaturePermissions v-if="!appSurface && self.role==='admin'" :target="permissionsTarget" :role-labels="roles" @close="permissionsTarget=null" />
  </section>
 </template>
 <script setup>
 import {isAppSurface} from '../app/surface.mjs'
+import AccountFeaturePermissions from './AccountFeaturePermissions.vue'
 import {useAppPullRefresh} from '../app/pull-refresh.mjs'
-import {ref,computed,onMounted} from 'vue'
+import {ref,computed,onBeforeUnmount,onMounted} from 'vue'
 import {ElMessage,ElMessageBox} from 'element-plus'
 import {getUsers,createUser,updateUser,resetUserPassword} from '../api'
-import {getUser} from '../auth'
+import {getToken,getUser} from '../auth'
 import {staffPositionLabel} from '../utils/feature-access.mjs'
 import ActionMenu from './ActionMenu.vue'
 const self=getUser()||{},users=ref([]),keyword=ref(''),loading=ref(false),busy=ref(false),error=ref(''),editorOpen=ref(false),editing=ref(null),resetOpen=ref(false),resetPerson=ref(null),resetPassword=ref('')
 const pendingAccountUpdate=ref(null),resetAction=ref(null)
+const sessionToken=getToken()
+let viewActive=true
+function currentSession(){
+ return viewActive&&Boolean(sessionToken)&&getToken()===sessionToken&&String(getUser()?.id)===String(self.id)
+}
 const appSurface=isAppSurface()
 const roles={admin:'系统管理员',raw_grain:'原粮车间管理员',qu_making:'制曲车间管理员',brewing:'酿酒车间管理员',viewer:'车间人员'}
+const permissionsTarget=ref(null)
 const workshops={raw_grain:'原粮车间',qu_making:'制曲车间',brewing:'酿酒车间'}
 const workshopFilter=ref('')
 function accountWorkshop(person){if(person.role==='admin')return 'system';if(workshops[person.role])return person.role;const code=person.staffWorkshopCode||person.workshopCode;return workshops[code]?code:'unassigned'}
@@ -87,6 +96,7 @@ const workshopOptions=computed(()=>[
 ])
 const fresh=()=>({username:'',displayName:'',role:'viewer',staffWorkshopCode:'raw_grain',staffPosition:'employee',password:'',inquiryUnlimited:false})
 const form=ref(fresh())
+let editorBaseline='',confirmingDiscard=false
 const positions=computed(()=>[{value:'employee',label:'员工'},{value:'group_leader',label:'线长 / 组长'},{value:'shift_leader',label:'班长 / 工段长'},{value:'maintenance',label:'维修人员（车间）'},{value:'manufacturer_maintenance',label:'维修人员（厂家）'}])
 const filtered=computed(()=>users.value.filter(p=>(!workshopFilter.value||accountWorkshop(p)===workshopFilter.value)&&(p.username+' '+p.displayName).toLowerCase().includes(keyword.value.trim().toLowerCase())))
 function identity(p){if(p.role!=='viewer')return roles[p.role]||p.role;return [workshops[p.staffWorkshopCode],p.staffPosition?staffPositionLabel(p):'岗位待分配'].filter(Boolean).join(' · ')}
@@ -100,11 +110,20 @@ function inquiryQuotaLabel(person){return person.role==='admin'||person.inquiryU
 function isUpdating(person,field){return pendingAccountUpdate.value?.id===person.id&&pendingAccountUpdate.value.field===field}
 function normalizePosition(){if(!positions.value.some(p=>p.value===form.value.staffPosition))form.value.staffPosition=positions.value[0].value}
 async function load(){if(loading.value)return;loading.value=true;error.value='';try{users.value=(await getUsers()).data}catch{error.value=appSurface?'账号读取失败，请下拉重试':'账号读取失败，请重试'}finally{loading.value=false}}
-function clearForm(){form.value=fresh();editing.value=null}
-function openEditor(person){if(busy.value)return;editing.value=person||null;form.value=person?{...fresh(),...person,password:'',staffWorkshopCode:person.staffWorkshopCode||'raw_grain',staffPosition:person.staffPosition||'employee',inquiryUnlimited:person.role!=='admin'&&person.inquiryUnlimited===true}:fresh();normalizePosition();editorOpen.value=true}
+function clearForm(){form.value=fresh();editing.value=null;editorBaseline=''}
+function openEditor(person){if(busy.value)return;editing.value=person||null;form.value=person?{...fresh(),...person,password:'',staffWorkshopCode:person.staffWorkshopCode||'raw_grain',staffPosition:person.staffPosition||'employee',inquiryUnlimited:person.role!=='admin'&&person.inquiryUnlimited===true}:fresh();normalizePosition();editorBaseline=JSON.stringify(form.value);editorOpen.value=true}
+async function closeEditor(done=()=>{editorOpen.value=false}){
+ if(busy.value||resetOpen.value||confirmingDiscard)return
+ if(JSON.stringify(form.value)===editorBaseline){done();return}
+ confirmingDiscard=true
+ try{
+  await ElMessageBox.confirm('放弃修改？','账号管理',{confirmButtonText:'放弃',cancelButtonText:'继续编辑'})
+  if(currentSession())done()
+ }catch{}finally{confirmingDiscard=false}
+}
 const validPassword=value=>/[A-Z]/.test(value)&&/[a-z]/.test(value)&&/\d/.test(value)
 async function save(){
- if(busy.value||resetOpen.value)return
+ if(busy.value||resetOpen.value||!currentSession())return
  const f=form.value
  if(!f.displayName.trim())return ElMessage.warning('请输入姓名')
  if(!editing.value&&!/^[A-Za-z0-9_]{3,32}$/.test(f.username.trim()))return ElMessage.warning('账号须为3至32位字母、数字或下划线')
@@ -148,19 +167,23 @@ async function changeInquiryQuota(person,unlimited){
  return updateAccountSetting(person,'inquiryUnlimited',unlimited,'智能问询限额已更新')
 }
 async function updateAccountSetting(person,field,value,message,confirm){
+ if(!currentSession())return
  busy.value=true
  pendingAccountUpdate.value={id:person.id,field}
  try{
   if(confirm)await confirm()
+  if(!currentSession())return
   await updateUser(person.id,{[field]:value})
+  if(!currentSession())return
   users.value=users.value.map(row=>row.id===person.id?{...row,[field]:value}:row)
   await load()
   ElMessage.success(message)
  }catch{}finally{pendingAccountUpdate.value=null;busy.value=false}
 }
-async function saveReset(){if(busy.value||!canManageAccount(resetPerson.value))return;if(!validPassword(resetPassword.value))return ElMessage.warning('密码须包含大写字母、小写字母和数字');busy.value=true;try{await resetUserPassword(resetPerson.value.id,resetPassword.value);resetPassword.value='';resetOpen.value=false;ElMessage.success('密码已重置')}catch{}finally{busy.value=false}}
+async function saveReset(){if(busy.value||!currentSession()||!canManageAccount(resetPerson.value))return;if(!validPassword(resetPassword.value))return ElMessage.warning('密码须包含大写字母、小写字母和数字');busy.value=true;try{await resetUserPassword(resetPerson.value.id,resetPassword.value);if(!currentSession())return;resetPassword.value='';resetOpen.value=false;ElMessage.success('密码已重置')}catch{}finally{busy.value=false}}
 if(appSurface)useAppPullRefresh(load,{blocked:()=>loading.value||busy.value||editorOpen.value||resetOpen.value})
 onMounted(load)
+onBeforeUnmount(()=>{viewActive=false})
 </script>
 <style scoped>
 :is(.user-column-head,.user-row.user-row-desktop) {

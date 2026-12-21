@@ -2,14 +2,16 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import vm from 'node:vm'
+import {defineAsyncComponent} from 'vue'
 import {rapidDocument} from '../src/utils/rapid-reader.mjs'
+import {annotationsForFile} from '../src/utils/robot-program.mjs'
 
 function page(){
  const listeners=new Map(),media={matches:true,addEventListener(_name,fn){this.change=fn},removeEventListener(){this.change=null}}
  const trigger={isConnected:true,getClientRects:()=>[{}],focus(){doc.activeElement=this}}
  const doc={activeElement:trigger,body:{style:{overflow:'auto',paddingRight:'2px'},classList:{contains:()=>false}},documentElement:{clientWidth:1265},addEventListener:(name,fn)=>listeners.set(name,fn),removeEventListener:name=>listeners.delete(name)}
  let dispose
- const context=vm.createContext({useRoute:()=>({query:{}}),useAppPullRefresh(){},isAppSurface:()=>false,ref:value=>({value}),computed:fn=>({get value(){return fn()}}),onMounted(){},onBeforeUnmount:fn=>dispose=fn,nextTick:async()=>{},document:doc,window:{innerWidth:1280,getComputedStyle:()=>({paddingRight:'2px'}),matchMedia:()=>media},navigator:{userAgent:'Desktop test'},localStorage:{setItem(){},getItem(){return ''}},ElMessageBox:{},setTimeout})
+ const context=vm.createContext({defineAsyncComponent,useRoute:()=>({query:{}}),useAppPullRefresh(){},isAppSurface:()=>false,ref:value=>({value}),computed:fn=>({get value(){return fn()}}),onMounted(){},onBeforeUnmount:fn=>dispose=fn,nextTick:async()=>{},document:doc,window:{innerWidth:1280,getComputedStyle:()=>({paddingRight:'2px'}),matchMedia:()=>media},navigator:{userAgent:'Desktop test'},localStorage:{setItem(){},getItem(){return ''}},ElMessageBox:{},setTimeout})
  const script=fs.readFileSync(new URL('../src/views/RobotProgram.vue',import.meta.url),'utf8').match(/<script setup>([\s\S]*?)<\/script>/)[1].replace(/^import .+$/gm,'')
  vm.runInContext(script+'\nthis.state={readerFocus,sourceExpanded,assistantExpanded,sourceReader,sourcePanel,assistantPanel,assistantBody,readerKeydown,setReaderFocus,fileTreeVisible,showCompactFilePicker,selectedId,readerTab,assistantTab,analysis,history,question};',context)
  return{state:context.state,doc,listeners,media,trigger,dispose:()=>dispose()}
@@ -44,11 +46,13 @@ test('the removed source metadata and coverage blocks are absent from the render
  assert.match(source,/<el-select v-if="showCompactFilePicker"/);assert.match(source,/只看注释行/);assert.match(source,/下一条注释/)
 })
 test('the source reader keeps all 509 lines while annotation visibility changes independently',()=>{
- const file={id:'main',name:'Main.mod',text:Array.from({length:509},(_,i)=>'! line '+(i+1)).join('\n')}
+ const file={id:'main',kind:'program',name:'Main.mod',text:Array.from({length:509},(_,i)=>i===295?' ':i===296?'! -----':i===297?'ENDIF':'! line '+(i+1)).join('\n')}
  const source=fs.readFileSync(new URL('../src/components/RobotSourceReader.vue',import.meta.url),'utf8').match(/<script setup>([\s\S]*?)<\/script>/)[1].replace(/^import .+$/gm,'')
- const context=vm.createContext({useRoute:()=>({query:{}}),isAppSurface:()=>false,ref:value=>({value}),computed:fn=>({get value(){return fn()}}),watch(){},nextTick:async()=>{},rapidDocument,explanationReview:()=>[],defineProps:()=>({file,notes:[{fileId:'main',line:300,text:'已保存说明'}],onlyNotes:false,highlight:null}),defineExpose(){},localStorage:{getItem:()=>null}})
+ const props={file,notes:[296,297,298,300].map(line=>({fileId:'main',line,text:'已保存说明'})),onlyNotes:false,highlight:null}
+ const context=vm.createContext({useRoute:()=>({query:{}}),isAppSurface:()=>false,ref:value=>({value}),computed:fn=>({get value(){return fn()}}),watch(){},nextTick:async()=>{},rapidDocument,annotationsForFile,explanationReview:()=>[],defineProps:()=>props,defineExpose(){},localStorage:{getItem:()=>null}})
  vm.runInContext(source+'\nthis.state={visible,shownNotes,showNotes,viewport,captureScroll,restoreScroll};',context)
  const s=context.state;assert.equal(s.visible.value.length,509);assert.equal(s.visible.value.at(-1).number,509);assert.equal(s.shownNotes.value.size,1);s.showNotes.value=false;assert.equal(s.shownNotes.value.size,0);assert.equal(s.visible.value.length,509)
+ props.onlyNotes=true;assert.deepEqual(Array.from(s.visible.value,line=>line.number),[300]);props.notes.pop();assert.equal(s.visible.value.length,509)
  s.viewport.value={scrollTop:4600,scrollLeft:70};const before=s.captureScroll();s.viewport.value.scrollTop=0;s.restoreScroll(before);assert.equal(s.viewport.value.scrollTop,4600);assert.equal(s.viewport.value.scrollLeft,70)
 })
 

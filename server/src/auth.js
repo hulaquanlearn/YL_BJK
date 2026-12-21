@@ -3,6 +3,7 @@ const config = require('./config');
 const { pool } = require('./db');
 const { ApiError, asyncHandler } = require('./utils');
 const { workshopForRole } = require('./workshop-scope');
+const { effectiveRules, effectiveVisibility } = require('./feature-permissions');
 const ASSET_COOKIE = 'spare_parts_asset_session';
 function assetCookieOptions(path) {
   return { httpOnly:true, secure:config.env==='production', sameSite:'strict', path };
@@ -29,7 +30,9 @@ function publicUser(row) {
     workshopCode: workshopForRole(row.role) || row.staff_workshop_code || null,
     staffWorkshopCode: row.staff_workshop_code || null,
     staffPosition: row.staff_position || null,
-    inquiryUnlimited: inquiryUnlimitedFor(row.role, row.inquiry_unlimited)
+    inquiryUnlimited: inquiryUnlimitedFor(row.role, row.inquiry_unlimited),
+    featurePermissions: effectiveRules(row),
+    featureVisibility: effectiveVisibility(row)
   };
 }
 
@@ -38,7 +41,7 @@ function hashToken(token) {
 }
 
 function isNativeApp(req) {
-  return /\bDigitalWorkbench(?:Android|IOS)\//.test(String(req?.get?.('user-agent') || ''));
+  return /\bDigitalWorkbench(?:Android|IOS|Harmony)\//.test(String(req?.get?.('user-agent') || ''));
 }
 
 async function createSession(userId, executor = pool, req) {
@@ -60,9 +63,13 @@ const requireAuth = asyncHandler(async (req, _res, next) => {
 
   const [rows] = await pool.query(
     `SELECT u.id, u.username, u.display_name, u.role, u.staff_workshop_code, u.staff_position,
-            u.enabled, u.inquiry_unlimited, s.id AS session_id, s.expires_at AS session_expires_at
+            u.enabled, u.inquiry_unlimited, s.id AS session_id, s.expires_at AS session_expires_at,
+            rf.rules AS role_feature_rules, af.rules AS account_feature_rules,
+            rf.entry_visibility AS role_entry_visibility, af.entry_visibility AS account_entry_visibility
      FROM app_sessions s
      INNER JOIN app_users u ON u.id = s.user_id
+     LEFT JOIN app_feature_permissions rf ON rf.subject = CAST(CONCAT('role:', u.role) AS CHAR CHARACTER SET ascii) COLLATE ascii_bin
+     LEFT JOIN app_feature_permissions af ON af.subject = CAST(CONCAT('account:', u.id) AS CHAR CHARACTER SET ascii) COLLATE ascii_bin
      WHERE s.token_hash = ? AND (s.expires_at IS NULL OR s.expires_at > NOW())
      LIMIT 1`,
     [hashToken(match[1])]

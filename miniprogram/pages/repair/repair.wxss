@@ -1,0 +1,9 @@
+page{background:#f6f6f7;color:#252934}
+.repair{padding:30rpx;line-height:1.65;font-size:29rpx}
+.banner,.card{padding:30rpx;margin-bottom:24rpx;border-radius:22rpx;background:white;word-break:break-all}
+.banner{background:#9a1c2d;color:white;display:flex;align-items:center;justify-content:space-between}
+.title,.count{font-size:34rpx;font-weight:600;display:block}
+.hint,.number,.detail{display:block;margin:12rpx 0;font-size:27rpx;color:#646873}
+.number{color:#9a1c2d}.detail{white-space:pre-wrap;color:#414652}
+.repair button{background:#a91e30;color:white;font-size:29rpx;margin-top:22rpx;border-radius:16rpx}
+.repair button.plain{background:#fff;color:#832334}

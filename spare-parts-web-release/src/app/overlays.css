@@ -1,0 +1,251 @@
+/* Shared by embedded App business pages. Teleported overlays live outside #app. */
+body.workbench-mobile {
+  --app-panel-ink:#202f45;
+  --app-panel-muted:#45566d;
+  --app-panel-line:#e5eaf0;
+  --app-panel-brand:#ae233c;
+  --app-panel-height:var(--app-visible-height,100vh);
+  --app-panel-top:env(safe-area-inset-top,0px);
+  --app-panel-bottom:env(safe-area-inset-bottom,0px);
+  --app-panel-side:max(env(safe-area-inset-left,0px),env(safe-area-inset-right,0px));
+  --app-panel-room:calc(var(--app-panel-height) - var(--app-panel-top) - var(--app-panel-bottom));
+}
+body.workbench-mobile .el-overlay {
+  --el-overlay-color-lighter:rgba(16,26,41,.36);
+}
+body.workbench-mobile :is(.el-overlay,.detail-card-overlay,.agv-drawer,.agv-selection,.agv-bottombar) {
+  -webkit-backdrop-filter:none!important;
+  backdrop-filter:none!important;
+}
+body.workbench-mobile .el-overlay :is(.el-dialog,.el-drawer,.el-message-box,.el-button,.el-input__inner,.el-textarea__inner,.el-form-item__label) {
+  filter:none!important;
+  text-shadow:none!important;
+}
+body.workbench-mobile .el-overlay :is(.el-dialog,.el-message-box) {
+  animation:none!important;
+  transform:none!important;
+}
+body.workbench-mobile .el-overlay :is(.el-overlay-dialog,.el-overlay-message-box) {
+  box-sizing:border-box;
+  top:var(--app-visible-top,0px);
+  bottom:auto;
+  height:var(--app-panel-height);
+  padding-block:var(--app-panel-top) var(--app-panel-bottom);
+  padding-inline:var(--app-panel-side);
+  overscroll-behavior:contain;
+}
+body.workbench-mobile .el-overlay :is(.el-dialog,.el-drawer,.el-message-box) {
+  --el-color-primary:var(--app-panel-brand);
+  --el-text-color-primary:var(--app-panel-ink);
+  --el-text-color-regular:var(--app-panel-muted);
+  --el-border-radius-base:10px;
+  --mr-overlay-gutter:16px;
+  --mr-overlay-radius:18px;
+  --mr-overlay-line:var(--app-panel-line);
+  color:var(--app-panel-ink);
+  font-family:system-ui,"PingFang SC","Microsoft YaHei",sans-serif;
+  font-size:15px;
+  line-height:22px;
+  font-synthesis:none;
+  text-shadow:none;
+  box-shadow:0 10px 32px rgba(11,25,47,.14);
+}
+body.workbench-mobile .el-overlay :is(.el-dialog,.el-drawer,.el-message-box) :is(input,textarea,button,select) {
+  font-family:inherit;
+  text-shadow:none;
+}
+body.workbench-mobile .el-overlay .el-dialog:not(.is-fullscreen,.mr-reference-mobile,.agv-electrical-reader,.knowledge-file-reader,.model-review-dialog) {
+  width:calc(100% - 24px)!important;
+  max-height:calc(var(--app-panel-room) - 24px);
+  margin:12px auto!important;
+  border-radius:20px!important;
+  padding:0!important;
+}
+body.workbench-mobile .el-overlay-dialog:has(> .el-dialog:not(.is-fullscreen,.mr-reference-mobile,.agv-electrical-reader,.knowledge-file-reader,.model-review-dialog)) {
+  display:flex;
+  align-items:center;
+}
+@supports not selector(:has(*)) {
+  body.workbench-mobile .el-overlay-dialog {display:flex;align-items:center}
+}
+body.workbench-mobile .el-overlay .el-drawer.btt {
+  border-radius:18px 18px 0 0!important;
+  bottom:max(0px,calc(100% - var(--app-panel-height) - var(--app-visible-top,0px)));
+  max-height:calc(var(--app-panel-height) - 16px - var(--app-panel-top));
+  padding-inline:var(--app-panel-side);
+}
+body.workbench-mobile .el-overlay .el-message-box {
+  display:inline-flex;
+  flex-direction:column;
+  border-radius:22px;
+  width:min(394px,calc(100% - 36px));
+  max-height:calc(var(--app-panel-room) - 28px);
+  padding:0;
+  border:0;
+}
+body.workbench-mobile .el-overlay :is(.el-dialog,.el-drawer,.el-message-box)>:is(.el-dialog__header,.el-drawer__header,.el-message-box__header) {
+  display:flex;
+  align-items:center;
+  position:relative;
+  flex:none;
+  min-height:56px;
+  margin:0;
+  padding:14px 54px 14px 16px!important;
+  border-bottom:1px solid var(--app-panel-line);
+  overflow-wrap:anywhere;
+}
+body.workbench-mobile .el-overlay :is(.el-dialog__title,.el-drawer__title,.el-message-box__title,.mr-detail-title h2) {
+  color:var(--app-panel-ink);
+  font-size:18px!important;
+  font-weight:600;
+  line-height:26px;
+  white-space:normal;
+  overflow-wrap:anywhere;
+}
+body.workbench-mobile .el-overlay :is(.el-dialog__header,.el-drawer__header,.el-message-box__header) :is(.el-dialog__headerbtn,.el-drawer__close-btn,.el-message-box__headerbtn) {
+  display:grid;
+  place-items:center;
+  position:absolute;
+  right:6px;
+  top:5px;
+  width:44px;
+  height:44px;
+  margin:0;
+  padding:0;
+  font-size:20px;
+  color:var(--app-panel-muted);
+}
+body.workbench-mobile .el-overlay :is(.el-dialog__close,.el-drawer__close,.el-message-box__close) {color:var(--app-panel-muted);font-size:19px}
+body.workbench-mobile .el-overlay :is(.el-dialog__body,.el-drawer__body,.el-message-box__content) {
+  min-height:0;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  scroll-padding-block:16px;
+}
+body.workbench-mobile .el-overlay .el-dialog:not(.is-fullscreen,.mr-reference-mobile,.mr-detail-dialog,.agv-electrical-reader,.knowledge-file-reader,.model-review-dialog,.knowledge-assistant-dialog,.inventory-detail-dialog,.icm-detail-dialog)>.el-dialog__body,
+body.workbench-mobile .el-overlay .el-drawer:is(.mr-filter-drawer,.pi-filter-drawer)>.el-drawer__body,
+body.workbench-mobile .el-overlay .el-message-box__content {
+  padding:16px!important;
+}
+body.workbench-mobile .el-overlay .el-message-box__content {font-size:15px;line-height:24px}
+body.workbench-mobile .el-overlay .mr-detail-dialog>.el-dialog__body {padding:0}
+body.workbench-mobile .el-overlay .mr-detail-dialog .mr-detail-title {width:100%;min-width:0}
+body.workbench-mobile .el-overlay .mr-detail-actions .el-button {min-height:44px;font-size:14px}
+body.workbench-mobile .el-overlay .mr-detail-hero .el-button.is-link {min-height:44px;margin:0;padding:0 10px 0 0;font-size:14px}
+body.workbench-mobile .el-overlay .mr-detail-meta {column-gap:4px}
+body.workbench-mobile .el-overlay :is(.mr-filter-drawer,.pi-filter-drawer) :is(legend,label) {font-size:14px;font-weight:500;line-height:20px;color:var(--app-panel-muted)}
+body.workbench-mobile .el-overlay :is(.mr-filter-drawer,.pi-filter-drawer) :is(input[type=date],.el-input__wrapper,.el-select__wrapper,.pi-scope button,.mr-filter-scope button) {min-height:44px;font-size:14px}
+body.workbench-mobile .el-overlay :is(.mr-filter-drawer,.pi-filter-drawer) :is(.pi-filter-footer,.mr-filter-footer) {display:grid;grid-template-columns:1fr 2fr;gap:10px;width:100%}
+body.workbench-mobile .mr-detail-dialog .mr-detail-body {padding:14px 16px 16px}
+body.workbench-mobile .mr-detail-dialog :is(.mr-detail-meta,.mr-detail-attribution,.mr-detail-people,.mr-detail-body h3) {font-size:13px;line-height:20px;color:var(--app-panel-muted)}
+body.workbench-mobile .el-overlay :is(.el-dialog,.el-drawer,.el-message-box)>:is(.el-dialog__footer,.el-drawer__footer,.el-message-box__btns) {
+  flex:none;
+  border-top:1px solid var(--app-panel-line);
+  padding:12px 16px max(12px,env(safe-area-inset-bottom,0px))!important;
+  gap:10px;
+  background:white;
+}
+body.workbench-mobile .el-overlay :is(.el-dialog__footer,.el-drawer__footer,.el-message-box__btns) .el-button:not(.is-link,.is-text) {
+  border-radius:10px;
+  min-height:44px;
+  margin:0;
+  font-size:15px;
+  line-height:20px;
+  font-weight:500;
+}
+body.workbench-mobile .el-overlay .el-message-box__btns .el-button {flex:1;min-width:0;padding-inline:8px;height:auto;white-space:normal}
+body.workbench-mobile .el-overlay .el-message-box > .el-message-box__header {border:0;padding:18px 52px 4px 20px!important}
+body.workbench-mobile .el-overlay .el-message-box > .el-message-box__content {padding:8px 20px 4px!important}
+body.workbench-mobile .el-overlay .signout-confirm > .el-message-box__header {display:none}
+body.workbench-mobile .el-overlay .signout-confirm > .el-message-box__content {padding:22px 20px 8px!important;font-size:19px;font-weight:600;color:var(--app-panel-ink)}
+body.workbench-mobile .el-overlay .el-message-box > .el-message-box__btns {border:0;padding:14px 18px 18px!important}
+body.workbench-mobile .el-overlay :is(.el-message-box__btns,.edit-actions,.user-editor-actions,.avatar-actions) .el-button:not(.is-text,.is-link) {
+  flex:1;
+  min-height:46px;
+  border-radius:13px;
+  margin:0;
+  font-size:15px;
+}
+body.workbench-mobile .el-overlay :is(.user-editor-actions,.avatar-actions) {width:100%;gap:10px;flex-wrap:wrap}
+body.workbench-mobile .el-overlay .el-button--primary.is-disabled:not(.is-link,.is-text) {
+  background:#e7ebf0;
+  border-color:transparent;
+  color:#526174;
+  opacity:1;
+}
+body.workbench-mobile .el-overlay .edit-actions {gap:10px;margin-top:16px}
+body.workbench-mobile .el-overlay :is(.el-message-box__btns,.edit-actions,.user-editor-actions,.avatar-actions) .el-button:not([class*="el-button--"],.is-text,.is-link,.is-disabled) {
+  background:#f2f5f8;
+  color:var(--app-panel-ink);
+  border-color:transparent;
+}
+body.workbench-mobile .el-overlay :is(.el-dialog,.el-message-box,.el-drawer) :is(input:not([type=checkbox],[type=radio],[type=file]),textarea,select) {
+  font-size:16px;
+  scroll-margin-block:16px;
+}
+body.workbench-mobile .el-overlay :is(.el-input__wrapper,.el-select__wrapper) {min-height:44px}
+body.workbench-mobile .el-overlay .el-dialog > .el-dialog__footer:empty {display:none}
+body.workbench-mobile .el-overlay .el-dialog > .el-dialog__footer {padding-bottom:12px!important}
+body.workbench-mobile .el-overlay :is(.el-dialog,.el-message-box,.el-drawer) :is(button,input:not(.el-input__inner,.el-select__input),textarea:not(.el-textarea__inner),select):focus-visible {outline:2px solid var(--app-panel-brand);outline-offset:1px}
+/* Keep glyphs at final size during transitions. Preserve drawer slide and fullscreen readers. */
+body.workbench-mobile :is(.dialog-fade-enter-active,.dialog-fade-leave-active,.msgbox-fade-enter-active,.msgbox-fade-leave-active) :is(.el-dialog,.el-message-box) {
+  animation:none!important;
+  transform:none!important;
+  transition-property:opacity!important;
+}
+body.workbench-mobile .el-overlay .std-panel.el-dialog {--accent:var(--app-panel-brand);--ink:var(--app-panel-ink)}
+body.workbench-mobile .std-panel .el-dialog__footer {display:block}
+body.workbench-mobile .std-panel .el-dialog__footer:not(:has(>*)) {display:none}
+body.workbench-mobile .std-panel .std-line {gap:8px}
+body.workbench-mobile .std-panel form.std-line {display:grid;grid-template-columns:minmax(0,1fr) auto}
+body.workbench-mobile .std-panel form.std-line .el-button {min-height:44px;margin:0;font-size:15px;padding-inline:15px}
+body.workbench-mobile .std-panel form.std-line .el-button--primary {grid-column:1/-1}
+body.workbench-mobile .std-panel .std-file {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:16px 0}
+body.workbench-mobile .std-panel .std-file:last-child {border:0;padding-bottom:0}
+body.workbench-mobile .std-panel .std-name {grid-column:1/-1;line-height:22px}
+body.workbench-mobile .std-panel .std-name small {line-height:20px;color:var(--app-panel-muted)}
+body.workbench-mobile .std-panel .std-file .el-button {min-height:44px;background:#f2f5f8;color:#334760;border-radius:9px;font-size:15px}
+body.workbench-mobile .std-panel .std-file .el-button:last-child {color:var(--app-panel-brand);background:#fdf0f3}
+body.workbench-mobile .std-panel .std-actions {display:flex;gap:8px;align-items:center;justify-content:space-between;width:100%}
+body.workbench-mobile .std-panel .std-actions>.el-button {padding-inline:8px;font-size:14px!important;flex:auto}
+body.workbench-mobile .std-panel .std-actions>span {width:100%;text-align:left}
+body.workbench-mobile .std-panel .std-err {font-size:14px;line-height:21px;max-height:20dvh;overflow-y:auto}
+body.workbench-mobile .std-panel .std-grid label {font-weight:500;line-height:22px}
+body.workbench-mobile .std-panel :is(input,select,output) {min-height:44px}
+body.workbench-mobile .std-panel .std-line button {min-height:44px;min-width:44px}
+body.workbench-mobile .std-panel .std-help summary {line-height:24px;padding-block:5px}
+body.workbench-mobile .std-panel .std-help p {line-height:23px}
+body.workbench-mobile .std-panel .std-step .std-line {margin-bottom:4px}
+@media(max-height:440px) {
+  body.workbench-mobile .el-overlay :is(.el-dialog,.el-drawer,.el-message-box)>:is(.el-dialog__header,.el-drawer__header,.el-message-box__header) {min-height:48px;padding-block:9px!important}
+  body.workbench-mobile .el-overlay :is(.el-dialog__header,.el-drawer__header,.el-message-box__header) :is(.el-dialog__headerbtn,.el-drawer__close-btn,.el-message-box__headerbtn) {top:1px}
+  body.workbench-mobile .el-overlay :is(.el-dialog,.el-drawer,.el-message-box)>:is(.el-dialog__footer,.el-drawer__footer,.el-message-box__btns) {padding-block:7px!important}
+}
+/* Inventory and fire checks supply their own heading and close controls. */
+body.workbench-mobile .el-overlay .el-dialog.inventory-detail-dialog>.el-dialog__header {
+  padding:5px 6px 5px 16px!important;
+}
+body.workbench-mobile .el-overlay .inventory-dialog-heading {
+  display:flex;
+  width:100%;
+  align-items:center;
+  gap:8px;
+}
+body.workbench-mobile .el-overlay .inventory-dialog-heading h2 {margin:0 auto 0 0;font-size:18px;font-weight:600;line-height:26px}
+body.workbench-mobile .el-overlay .el-dialog.fire-app-point-dialog>.el-dialog__header {display:none!important}
+body.workbench-mobile .el-overlay .el-dialog.fire-app-point-dialog>.el-dialog__body {padding:6px 16px 16px!important}
+body.workbench-mobile .el-overlay .fire-app-point-dialog .fire-detail-phone-intro header strong {font-size:18px;font-weight:600;line-height:26px}
+body.workbench-mobile .el-overlay .fire-app-point-dialog .fire-detail-location {font-size:13px;line-height:20px;color:var(--app-panel-muted)}
+body.workbench-mobile .el-overlay .el-dialog :is(.inventory-detail-close,.fire-point-close) {
+  flex:0 0 44px;
+  width:44px;
+  height:44px;
+  display:grid;
+  place-items:center;
+  color:var(--app-panel-muted);
+  font-size:19px;
+  padding:0;
+}
+body.workbench-mobile .el-overlay .fire-app-point-dialog .fire-point-close {margin-right:-10px}
+body.workbench-mobile .el-overlay .el-dialog .el-dialog__footer .el-button:not(.is-link,.is-text) {min-height:44px!important}
+body.workbench-mobile .el-overlay .std-panel .std-actions button.is-disabled {opacity:1;color:#64748b;border-color:#dde4ed}

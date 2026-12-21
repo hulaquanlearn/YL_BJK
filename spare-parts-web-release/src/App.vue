@@ -9,21 +9,21 @@
         </router-link>
         <div class="page-title"><h1>{{ route.meta.title }}</h1><p>{{ route.meta.description }}</p></div>
         <div class="topbar-actions">
-          <ServiceStatus :status="health" />
+          <ServiceStatus :status="health" /><MessageBell v-if="route.path!=='/messages'" />
           <el-dropdown ref="workspaceDropdown" trigger="click" popper-class="workspace-menu" @command="switchWorkspace">
             <button class="workspace-switch" type="button" aria-label="切换业务中心"><el-icon><Grid /></el-icon>切换业务<el-icon><ArrowDown /></el-icon></button>
             <template #dropdown>
               <el-dropdown-menu>
                 <el-dropdown-item command="/portal"><router-link class="workspace-entry" to="/portal" @click.stop="workspaceDropdown?.handleClose()"><el-icon><Grid /></el-icon>数字工作台</router-link></el-dropdown-item>
-                <el-dropdown-item command="/inventory"><router-link class="workspace-entry" to="/inventory" @click.stop="workspaceDropdown?.handleClose()"><el-icon><Box /></el-icon>备件管理中心</router-link></el-dropdown-item>
-                <el-dropdown-item v-if="canReadFeature(user,'/intelligent-inquiry')" :command="engineeringHomePath(user)"><router-link class="workspace-entry" :to="engineeringHomePath(user)" @click.stop="workspaceDropdown?.handleClose()"><el-icon><Reading /></el-icon>智能工作中心</router-link></el-dropdown-item>
-                <el-dropdown-item v-if="canReadFeature(user,preferredWorkPath(user))" :command="preferredWorkPath(user)"><router-link class="workspace-entry" :to="preferredWorkPath(user)" @click.stop="workspaceDropdown?.handleClose()"><el-icon><DocumentChecked /></el-icon>工作管理中心</router-link></el-dropdown-item>
+                <el-dropdown-item v-if="sparePath" :command="sparePath"><router-link class="workspace-entry" :to="sparePath" @click.stop="workspaceDropdown?.handleClose()"><el-icon><Box /></el-icon>备件管理中心</router-link></el-dropdown-item>
+                <el-dropdown-item v-if="engineeringPath !== '/portal'" :command="engineeringPath"><router-link class="workspace-entry" :to="engineeringPath" @click.stop="workspaceDropdown?.handleClose()"><el-icon><Reading /></el-icon>智能工作中心</router-link></el-dropdown-item>
+                <el-dropdown-item v-if="preferredWorkPath(user) !== '/portal'" :command="preferredWorkPath(user)"><router-link class="workspace-entry" :to="preferredWorkPath(user)" @click.stop="workspaceDropdown?.handleClose()"><el-icon><DocumentChecked /></el-icon>工作管理中心</router-link></el-dropdown-item>
               </el-dropdown-menu>
             </template>
           </el-dropdown>
           <div class="account-group"><el-dropdown trigger="click" @command="handleAccountCommand">
             <button class="account-chip" type="button" aria-label="账号菜单">
-              <span class="account-avatar">{{ userInitial }}</span>
+              <span class="account-avatar"><ProfileAvatar :user="user" /></span>
               <span><strong>{{ user?.displayName }}</strong><small>{{ roleLabel }}</small></span>
               <el-icon><ArrowDown /></el-icon>
             </button>
@@ -33,20 +33,22 @@
       </header>
 
       <nav v-if="!mobileMode && !standalone && !embeddedWork && !isPersonal" class="section-nav" aria-label="功能导航">
-        <template v-if="isWork"><router-link v-if="canReadFeature(user,'/fire-inspection')" to="/fire-inspection"><el-icon><CircleCheck /></el-icon>消防点检</router-link><router-link v-if="canReadFeature(user,'/professional-inspection')" to="/professional-inspection"><el-icon><CircleCheck /></el-icon>专业点检</router-link><router-link to="/maintenance-records"><el-icon><Tools /></el-icon>维修记录</router-link><router-link to="/agv-vehicles"><el-icon><View /></el-icon>设备模型展示</router-link><router-link v-if="canReadFeature(user,'/control-passwords')" to="/control-passwords"><el-icon><Lock /></el-icon>中控密码管理</router-link><span v-else class="section-password-locked" aria-disabled="true"><el-icon><Lock /></el-icon>中控密码管理</span></template>
+        <template v-if="isWork"><router-link v-if="isFeatureEntryVisible(user,'/fire-inspection')" :class="{ 'feature-locked': !canReadFeature(user,'/fire-inspection') }" :title="!canReadFeature(user,'/fire-inspection') ? '权限受限' : undefined" to="/fire-inspection"><el-icon><CircleCheck /></el-icon>消防点检</router-link><router-link v-if="repairPath" :class="{ 'feature-locked': !canReadFeature(user,repairPath), 'router-link-active': route.path==='/maintenance-records' }" :title="!canReadFeature(user,repairPath)?'权限受限':undefined" :to="repairPath"><el-icon><Tools /></el-icon>维修管理</router-link><router-link v-if="isFeatureEntryVisible(user,'/professional-inspection')" :class="{ 'feature-locked': !canReadFeature(user,'/professional-inspection') }" :title="!canReadFeature(user,'/professional-inspection') ? '权限受限' : undefined" to="/professional-inspection"><el-icon><CircleCheck /></el-icon>专业点检</router-link><router-link v-if="isFeatureEntryVisible(user,'/control-passwords')" :class="{ 'feature-locked': !canReadFeature(user,'/control-passwords') }" :title="!canReadFeature(user,'/control-passwords') ? '权限受限' : undefined" to="/control-passwords"><el-icon><Lock /></el-icon>中控密码管理</router-link></template>
         <template v-else-if="isKnowledge">
-          <router-link v-if="showWorkbenchFeature(user,'/robot-program')" to="/robot-program"><el-icon><DocumentChecked /></el-icon>ABB机器人程序智能分析</router-link>
-          <router-link v-if="canReadFeature(user,'/knowledge')" to="/knowledge"><el-icon><Collection /></el-icon>知识库</router-link>
-          <router-link v-if="canReadFeature(user,'/intelligent-inquiry')" to="/intelligent-inquiry"><el-icon><ChatDotRound /></el-icon>智能问询</router-link>
+          <router-link v-if="isFeatureEntryVisible(user,'/robot-program')" :class="{ 'feature-locked': !showWorkbenchFeature(user,'/robot-program') }" :title="!showWorkbenchFeature(user,'/robot-program') ? '权限受限' : undefined" to="/robot-program"><el-icon><DocumentChecked /></el-icon>ABB机器人程序智能分析</router-link>
+          <router-link v-if="isFeatureEntryVisible(user,'/agv-vehicles')" :class="{ 'feature-locked': !canReadFeature(user,'/agv-vehicles') }" :title="!canReadFeature(user,'/agv-vehicles') ? '权限受限' : undefined" to="/agv-vehicles"><el-icon><View /></el-icon>设备模型展示</router-link>
+          <router-link v-if="isFeatureEntryVisible(user,'/knowledge')" :class="{ 'feature-locked': !canReadFeature(user,'/knowledge') }" :title="!canReadFeature(user,'/knowledge') ? '权限受限' : undefined" to="/knowledge"><el-icon><Collection /></el-icon>知识库</router-link>
+          <router-link v-if="isFeatureEntryVisible(user,'/intelligent-inquiry')" :class="{ 'feature-locked': !canReadFeature(user,'/intelligent-inquiry') }" :title="!canReadFeature(user,'/intelligent-inquiry') ? '权限受限' : undefined" to="/intelligent-inquiry"><el-icon><ChatDotRound /></el-icon>智能问询</router-link>
         </template>
         <template v-else>
-          <router-link to="/inventory"><el-icon><Box /></el-icon>库存总览</router-link>
-          <router-link v-if="canReadFeature(user,'/replenishment')" to="/replenishment"><el-icon><ShoppingCartFull /></el-icon>补货清单</router-link>
-          <router-link v-if="canReadFeature(user,'/movements')" to="/movements"><el-icon><Switch /></el-icon>库存流水</router-link>
-          <router-link v-if="showWarehouseLocation(user)" to="/warehouse-3d"><el-icon><OfficeBuilding /></el-icon>3D 库位</router-link>
-          <router-link v-if="canReadFeature(user,'/check')" to="/check"><el-icon><DocumentChecked /></el-icon>盘点管理</router-link>
-          <router-link v-if="canReadFeature(user,'/statistics')" to="/statistics"><el-icon><DataAnalysis /></el-icon>备件统计</router-link>
-          <el-dropdown v-if="showWorkbenchFeature(user,'/model-library') || canReadFeature(user,'/data-quality')" class="maintenance-nav" popper-class="maintenance-menu" trigger="click" @command="switchWorkspace"><button class="maintenance-switch" :class="{ selected: ['/model-library', '/data-quality'].includes(route.path) }" type="button"><el-icon><Tools /></el-icon><span>基础维护</span><el-icon class="maintenance-arrow"><ArrowDown /></el-icon></button><template #dropdown><el-dropdown-menu><el-dropdown-item v-if="showWorkbenchFeature(user,'/model-library')" command="/model-library"><el-icon><Box /></el-icon>备件模型</el-dropdown-item><el-dropdown-item v-if="canReadFeature(user,'/data-quality')" command="/data-quality"><el-icon><Warning /></el-icon>数据检查</el-dropdown-item></el-dropdown-menu></template></el-dropdown>
+          <router-link v-if="isFeatureEntryVisible(user,'/inventory')" :class="{ 'feature-locked': !canReadFeature(user,'/inventory') }" :title="!canReadFeature(user,'/inventory') ? '权限受限' : undefined" to="/inventory"><el-icon><Box /></el-icon>备件总览</router-link>
+          <router-link v-if="isFeatureEntryVisible(user,'/tool-ledger')" :class="{ 'feature-locked': !canReadFeature(user,'/tool-ledger') }" :title="!canReadFeature(user,'/tool-ledger') ? '权限受限' : undefined" to="/tool-ledger"><el-icon><Tools /></el-icon>工具台账</router-link>
+          <router-link v-if="isFeatureEntryVisible(user,'/replenishment')" :class="{ 'feature-locked': !canReadFeature(user,'/replenishment') }" :title="!canReadFeature(user,'/replenishment') ? '权限受限' : undefined" to="/replenishment"><el-icon><ShoppingCartFull /></el-icon>补货清单</router-link>
+          <router-link v-if="isFeatureEntryVisible(user,'/movements')" :class="{ 'feature-locked': !canReadFeature(user,'/movements') }" :title="!canReadFeature(user,'/movements') ? '权限受限' : undefined" to="/movements"><el-icon><Switch /></el-icon>库存流水</router-link>
+          <router-link v-if="isFeatureEntryVisible(user,'/warehouse-3d')" :class="{ 'feature-locked': !showWorkbenchFeature(user,'/warehouse-3d') }" :title="!showWorkbenchFeature(user,'/warehouse-3d') ? '权限受限' : undefined" to="/warehouse-3d"><el-icon><OfficeBuilding /></el-icon>3D 库位</router-link>
+          <router-link v-if="isFeatureEntryVisible(user,'/check')" :class="{ 'feature-locked': !canReadFeature(user,'/check') }" :title="!canReadFeature(user,'/check') ? '权限受限' : undefined" to="/check"><el-icon><DocumentChecked /></el-icon>盘点管理</router-link>
+          <router-link v-if="isFeatureEntryVisible(user,'/statistics')" :class="{ 'feature-locked': !canReadFeature(user,'/statistics') }" :title="!canReadFeature(user,'/statistics') ? '权限受限' : undefined" to="/statistics"><el-icon><DataAnalysis /></el-icon>备件统计</router-link>
+          <el-dropdown v-if="isFeatureEntryVisible(user,'/model-library') || isFeatureEntryVisible(user,'/data-quality')" class="maintenance-nav" popper-class="maintenance-menu" trigger="click" @command="switchWorkspace"><button class="maintenance-switch" :class="{ selected: ['/model-library', '/data-quality'].includes(route.path) }" type="button"><el-icon><Tools /></el-icon><span>基础维护</span><el-icon class="maintenance-arrow"><ArrowDown /></el-icon></button><template #dropdown><el-dropdown-menu><el-dropdown-item v-if="isFeatureEntryVisible(user,'/model-library')" :class="{ 'feature-locked': !canReadFeature(user,'/model-library') }" :title="!canReadFeature(user,'/model-library') ? '权限受限' : undefined" command="/model-library"><el-icon><Box /></el-icon>备件模型</el-dropdown-item><el-dropdown-item v-if="isFeatureEntryVisible(user,'/data-quality')" :class="{ 'feature-locked': !canReadFeature(user,'/data-quality') }" :title="!canReadFeature(user,'/data-quality') ? '权限受限' : undefined" command="/data-quality"><el-icon><Warning /></el-icon>数据检查</el-dropdown-item></el-dropdown-menu></template></el-dropdown>
         </template>
       </nav>
 
@@ -57,13 +59,16 @@
 </template>
 
 <style>
-.section-password-locked{display:inline-flex;align-items:center;gap:6px;padding:12px 16px;color:#94a1ae;white-space:nowrap}
 
+.feature-locked { opacity: .68; }
+.feature-locked:hover, .feature-locked:focus-visible { opacity: 1; }
 .workspace-menu .el-dropdown-menu__item{padding:0}.workspace-menu .workspace-entry{display:flex;align-items:center;gap:6px;min-height:40px;width:100%;box-sizing:border-box;padding:7px 16px;color:inherit;text-decoration:none}.workspace-menu .workspace-entry:focus-visible{outline:2px solid #5b5cab;outline-offset:-2px}
 #app .app-shell.is-work .section-nav>a.router-link-active{border-bottom-color:#5b5cab;color:#5b5cab;background:#f0f0fa}
 #app .app-shell.mini-embedded .page-content{padding:12px;min-height:100dvh}#app .app-shell.mini-embedded .main-shell{width:100%;margin:0}
 </style>
 <script setup>
+import ProfileAvatar from './components/ProfileAvatar.vue'
+import MessageBell from './components/MessageBell.vue'
 import { computed, onMounted, onBeforeUnmount, provide, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppUpdateNotice from './components/AppUpdateNotice.vue'
@@ -73,9 +78,8 @@ import { clearSession, getUser, getToken } from './auth'
 import SiteFooter from './components/SiteFooter.vue'
 import AppShell from './app/AppShell.vue'
 import ServiceStatus from './components/ServiceStatus.vue'
-import { canReadFeature, engineeringHomePath, preferredWorkPath, showWorkbenchFeature, staffPositionLabel } from './utils/feature-access.mjs'
+import { repairManagementPath, canReadFeature, engineeringHomePath, isFeatureEntryVisible, preferredWorkPath, showWorkbenchFeature, staffPositionLabel } from './utils/feature-access.mjs'
 import { androidWorkbenchSupportsLockedLinks, inventoryDetailBack, isKnowledgeAssistantPage, returnFromKnowledgeAssistant, mobileModules, mobileSnapshot, navigateMobile, mobileWorkspaceEnabled } from './utils/mobile-workspace.mjs'
-import { showWarehouseLocation } from './utils/inventory-presentation.mjs'
 import { closeMobileOverlay } from './utils/mobile-overlay.mjs'
 
 const route = useRoute()
@@ -85,6 +89,7 @@ const health = ref('checking');
 
 provide('workbench-service-health', health)
 const user = ref(getUser())
+const repairPath = computed(()=>repairManagementPath(user.value))
 const standalone = computed(()=>Boolean(route.meta.public || route.meta.portal))
 const nativeAndroid=/DigitalWorkbenchAndroid\//.test(navigator.userAgent)
 const fullMobileCatalog=!nativeAndroid||androidWorkbenchSupportsLockedLinks(navigator.userAgent)
@@ -99,6 +104,14 @@ function publishAppShell(){
   document.body.classList.toggle('workbench-mobile',mobileMode.value)
   document.body.classList.toggle('workbench-android',mobileMode.value&&nativeAndroid)
   window.__WORKBENCH_MOBILE__={...mobileSnapshot(getToken()?user.value:null,route.path,{nativeAndroid,fullCatalog:fullMobileCatalog&&mobileMode.value}),pageTitle:route.meta.title||'数字工作台'}
+  // Older installed Android shells have no native inbox button.
+  if(nativeAndroid&&!/android\.(?:3[6-9]|[4-9]\d|\d{3,})\b/.test(navigator.userAgent)){
+    const groups=window.__WORKBENCH_MOBILE__.modules
+    const work=groups.find(g=>g.id==='work')
+    const entry={label:'消息中心',path:'/messages',icon:'Bell'}
+    if(work)work.links.unshift(entry)
+    else if(getToken())groups.push({id:'work',title:'工作管理',path:'/messages',links:[entry]})
+  }
 }
 watch([()=>route.fullPath,user,mobileMode],publishAppShell,{immediate:true,flush:'post'})
 // Destroy cached warehouse resources when the login or permissions change.
@@ -115,20 +128,28 @@ const roleLabel = computed(() => user.value?.role === 'viewer' && user.value?.st
   brewing: '酿酒车间管理员',
   viewer: '车间人员'
 }[user.value?.role] || '车间人员'))
+const engineeringPath = computed(() => engineeringHomePath(user.value))
+const sparePath = computed(() => [
+  '/inventory', '/tool-ledger', '/replenishment', '/movements', '/warehouse-3d', '/check',
+  '/statistics', '/model-library', '/data-quality'
+].find(path => isFeatureEntryVisible(user.value, path) && canReadFeature(user.value, path)))
 const isKnowledge = computed(() => route.meta.module === 'knowledge')
 const isPersonal = computed(() => route.meta.module === 'account')
 const isWork = computed(() => route.meta.module === 'work')
-const moduleName = computed(() => isPersonal.value ? '个人中心' : isWork.value ? '工作管理中心' : isKnowledge.value ? '智能工作中心' : '备件管理中心')
+const moduleName = computed(() => route.path==='/messages' ? '消息中心' : isPersonal.value ? '个人中心' : isWork.value ? '工作管理中心' : isKnowledge.value ? '智能工作中心' : '备件管理中心')
 watch([()=>route.fullPath,mobileMode],()=>{document.title=mobileMode.value&&isKnowledgeAssistantPage(route)?'知识问答':'数字工作台'},{immediate:true})
-const userInitial = computed(() => user.value?.displayName?.slice(0, 1) || '用')
 
-function switchWorkspace(path) { if (path && path !== route.path) router.push(path) }
+function switchWorkspace(path) { if (path && path !== route.fullPath) router.push(path) }
 async function handleAccountCommand(command) {
   if (command === 'profile') { router.push('/account'); return }
   if (command !== 'logout') return
   const token=getToken()
   try {
-    await ElMessageBox.confirm('确定退出当前账号吗？', '退出登录', { confirmButtonText: '退出', cancelButtonText: '取消', type: 'warning' })
+    if (mobileMode.value) {
+      await ElMessageBox.confirm('退出当前账号？', '', { confirmButtonText: '退出', cancelButtonText: '取消', showClose: false, customClass: 'signout-confirm' })
+    } else {
+      await ElMessageBox.confirm('确定退出当前账号吗？', '退出登录', { confirmButtonText: '退出', cancelButtonText: '取消', type: 'warning' })
+    }
   } catch {
     return
   }
@@ -151,6 +172,7 @@ onBeforeUnmount(() => {
 })
 onMounted(async () => {
   window.addEventListener('auth-changed', refreshUser)
+  refreshUser()
   mobileQuery.addEventListener('change',screenChanged)
   pointerQuery.addEventListener('change',screenChanged)
   window.__WORKBENCH_NAVIGATE__=path=>navigateMobile(router,getToken()?getUser():null,path,{nativeAndroid,appSurface:mobileMode.value})

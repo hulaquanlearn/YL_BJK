@@ -1,6 +1,7 @@
 const path = require('node:path');
 const { ApiError, asyncHandler } = require('./utils');
 const { workshopForRole, partsReadScope } = require('./workshop-scope');
+const { isRawEmployee } = require('./raw-staff-access');
 
 function assertAssetScope(user, workshops) {
   if (user?.role === 'admin') return;
@@ -37,14 +38,18 @@ async function withPartAssetWrite(pool, user, partIds, action, beforeLocks) {
 function partAssetReadScope(pool, { bundled = false } = {}) {
   return asyncHandler(async (req, _res, next) => {
     const workshop = partsReadScope(req.user);
-    if (!workshop) return next();
-
     let relative;
     try { relative = decodeURIComponent(req.path); }
     catch { throw new ApiError(404, '备件资源不存在'); }
     if (relative.includes('\\') || relative.includes('\0')) throw new ApiError(404, '备件资源不存在');
     if (bundled && !/\.(?:jpe?g|png|gif|webp|bmp|glb|gltf)$/i.test(relative)) return next();
-    const url = req.baseUrl + path.posix.normalize('/' + relative);
+    const normalized = path.posix.normalize('/' + relative);
+    if (bundled && normalized === '/warehouse-layouts/qu-making-room-v1.glb') {
+      if (isRawEmployee(req.user) || (workshop && workshop !== 'qu_making')) throw new ApiError(404, '备件资源不存在');
+      return next();
+    }
+    if (!workshop) return next();
+    const url = req.baseUrl + normalized;
     const [[result]] = await pool.query(`SELECT COUNT(*) AS referencesFound, MAX(visible) AS visible FROM (
       SELECT COALESCE(p.active,1)=1 AND EXISTS (SELECT 1 FROM inventory i WHERE i.part_id=p.id
         AND COALESCE(i.active,1)=1 AND COALESCE(i.workshop_code,'raw_grain')=?) AS visible

@@ -42,6 +42,39 @@ test('lid has a continuous solid connection through the arm, clevis and cylinder
   assert.ok(rod.scale.y>0&&rod.scale.y<api.inspect().barrelLength,'exposed piston stays within the cylinder travel');assert.ok(Math.abs(api.inspect().base[0])<1e-12&&Math.abs(api.inspect().rodEnd[0])<1e-12,'cylinder stays on the lid rear centreline')
  }
 });
+test('fixed side supports clear the central hydraulic assembly throughout the full opening',()=>{
+ const root=createHydraulicLid(),supports=[],moving=[],triangle=new Triangle()
+ const axle=root.getObjectByName('rocker-base-axle')
+ for(const side of [-1,1]){
+  const bracket=root.getObjectByName('pot-rocker-bracket-'+side)
+  supports.push(bracket,root.getObjectByName('rocker-pedestal-'+side),root.getObjectByName('pot-rocker-wall-bridge-'+side))
+  assert.ok(new Box3().setFromObject(bracket).intersectsBox(new Box3().setFromObject(axle)))
+ }
+ for(const group of [root.getObjectByName('lid-hinge'),root.getObjectByName('hydraulic-oil-cylinder')]){
+  group.traverse(mesh=>{if(mesh.isMesh&&!['lid-centre-hub','hydraulic-lid-pin'].includes(mesh.name))moving.push(mesh)})
+ }
+ const baseMounts=['pot-cylinder-bracket','base-clevis-ear--0.09','base-clevis-ear-0.09'].map(name=>root.getObjectByName(name))
+ for(let i=0;i<=100;i++){
+  root.userData.set(i/100);root.updateMatrixWorld(true)
+  for(const part of moving){
+   const bounds=new Box3().setFromObject(part)
+   const fixedParts=part.name.startsWith('hydraulic-port-')?[...supports,...baseMounts]:supports
+   for(const support of fixedParts){
+    if(!new Box3().setFromObject(support).intersectsBox(bounds))continue
+    const {geometry}=part, {position}=geometry.attributes, index=geometry.index
+    support.geometry.computeBoundingBox()
+    const supportBounds=support.geometry.boundingBox
+    const inSupport=support.matrixWorld.clone().invert().multiply(part.matrixWorld)
+    for(let vertex=0;vertex<(index?.count??position.count);vertex+=3){
+     for(const [offset,point] of [triangle.a,triangle.b,triangle.c].entries()){
+      point.fromBufferAttribute(position,index?index.getX(vertex+offset):vertex+offset).applyMatrix4(inSupport)
+     }
+     assert.equal(supportBounds.intersectsTriangle(triangle),false,`${part.name} hits ${support.name} at opening ${i}%`)
+    }
+   }
+  }
+ }
+})
 test('both installed lids open on the same side and their faces point in the same direction',()=>{
  const source=new Group();source.add(new Mesh(new CylinderGeometry(1.2,1.1,1.07,32),new MeshStandardMaterial()));source.children[0].position.y=.435;
  const pots=brewingWorkcell.pots.map(station=>placeBrewingPot(source,station)),normals=[];

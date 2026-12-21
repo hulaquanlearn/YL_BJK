@@ -25,12 +25,14 @@ export const robotEquipmentParts=[
   {id:'tool',label:'布料头',description:'安装在机器人末端法兰上的布料工具，用于暂存、输送并向甑锅内铺放物料。机器人调整位置和姿态，布料头完成末端出料；可切换 640、700 两种本机模型。'},
   {id:'pot-left',label:'左甑锅',description:'按酿酒机器人程序保存的左甑锅标定位置、倾斜角和锅内尺寸显示，采用304不锈钢外观。'},
   {id:'pot-right',label:'右甑锅',description:'按酿酒机器人程序保存的右甑锅标定位置、倾斜角和锅内尺寸显示。标签、选中和显隐独立对应当前锅体。'},
+  {id:'irc5-cabinet',label:'IRC5 控制柜',description:'ABB IRC5 单柜，前面板包含主开关、急停、指示灯和模式选择器。点击柜体查看内部部件。柜体位置为示意。'},
   {id:'feed-station',label:'上甑喂料机',description:'上方链板向下方暂存斗供料，气缸驱动底部闸板。出料口悬在机器人布料头接料区域上方，机器人接料后离开并前往甑锅。'},
   {id:'infrared-camera',label:'AT20 / DS77pro 相机盒',description:'AT20红外和DS77pro测高共用一个盒子与一根悬杆，一起移动、一起收起。待机回两锅中间，上甑移到对应锅中心上方；测高、红外区域、测温握手分别对应原程序通道。当前为离线模拟，未接真实热像与点云；支架尺寸及运动参数为展示近似。'}
 ]
-export const robotEquipmentGroup={label:'供料、布料与甑锅',ids:robotEquipmentParts.map(part=>part.id)}
+export const robotEquipmentGroup={label:'控制柜与工艺设备',ids:robotEquipmentParts.map(part=>part.id)}
 export const robotPlantEquipment=[
  {id:'feed-station',create:()=>createFeedStation({outletHeight:brewingWorkcell.feeder.outletHeight,outletWidth:.35,outletDepth:.20}),position:brewingWorkcell.feeder.position,rotationY:brewingWorkcell.feeder.rotationY},
+ {id:'irc5-cabinet',url:'/models/abb-irb6700/irc5-cabinet.glb',position:[-2,0,0],rotationY:-Math.PI/2},
  {id:'infrared-camera',create:()=>createInfraredCamera(brewingWorkcell.pots),position:[0,0,0]}
 ]
 export const robotReceivingJoints=brewingWorkcell.receivingJoints

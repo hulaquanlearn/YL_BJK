@@ -55,7 +55,7 @@ Page({
   },
 
   onLoad(options = {}) {
-    if (!auth.requireLogin({ editor: true })) return;
+    if (!auth.requireLogin({ editor: true, inventory: true })) return;
     const user = auth.getUser();
     const initialCode = inventoryOperationWorkshop(auth, options.workshopCode, 'raw_grain');
     const workshopIndex = Math.max(this.data.workshops.findIndex(item => item.code === initialCode), 0);

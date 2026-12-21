@@ -1,0 +1,15 @@
+{
+  "model": "ABB IRC5 Single Cabinet",
+  "author": "ABB",
+  "source": "IRC5_Singel-Cabinet.rslib",
+  "sourceSha256": "75bf922b6adcd39af5ce77dd89a8cd7c387a51d6f17dfd5b559c516d7732287c",
+  "glbSha256": "e9e246d937b9c8ac13a13715329fa312a744df14ac3d95cf41c4eef22ce583e8",
+  "bytes": 814012,
+  "triangles": 13672,
+  "sourceFaces": 3959,
+  "meshDraws": 7,
+  "originalEmbeddedTextures": 0,
+  "units": "metres",
+  "upAxis": "Y",
+  "note": "Original Y-up CAD, feet aligned with ground plane."
+}

@@ -27,7 +27,7 @@ const deviceText = row => [row.title,row.equipmentName,row.originalFilename].fil
 const hits = (terms, sql) => terms.length ? terms.map(() => `(LOCATE(?,${sql})>0)`).join('+') : '0';
 
 function requireMaintenanceAsker(user) {
-  if (!M.canWrite(user) || !/^[1-9]\d*$/.test(String(user?.id))) M.fail(403, '仅制曲维修人员和管理员可使用维修辅助判断');
+  if (!M.canAssist(user) || !/^[1-9]\d*$/.test(String(user?.id))) M.fail(403, '仅制曲维修人员和管理员可使用维修辅助判断');
 }
 
 function maintenanceAssistantInput(body) {

@@ -18,7 +18,7 @@ self.onmessage=({data:{id,type,body,report:nextReport}})=>{
    const events=[...(result.events||[])]
    for(let i=0;i<32&&result.stop?.type==='robot-solve';i++){
     const solve=solveProgramRequest(result.stop.request)
-    result=simulator.advanceSimulation(report,{state:result.state,signals:body.signals,solveResult:solve,maxSteps:body.maxSteps,stopOnMotion:body.stopOnMotion,elapsed:0})
+    result=simulator.advanceSimulation(report,{state:result.state,signals:body.signals,solveResult:solve,maxSteps:body.maxSteps,stopOnMotion:body.stopOnMotion,elapsed:0,manualFeedback:body.manualFeedback})
     events.push(...(result.events||[]))
    }
    result.events=events

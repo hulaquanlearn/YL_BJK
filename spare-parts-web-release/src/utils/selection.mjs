@@ -10,7 +10,8 @@ export async function collectFilteredParts(fetchPage, filters, selectable, isCur
     const items = result.data || [];
     const before = rows.size;
     for (const row of items) rows.set(String(row._id), row);
-    if (rows.size >= total) return [...rows.values()].filter(selectable);
+    if (rows.size > total) throw new Error('筛选结果已变化，请刷新后重新全选');
+    if (rows.size === total) return [...rows.values()].filter(selectable);
     if (!items.length || rows.size === before) throw new Error('列表加载不完整，请刷新后重新全选');
   }
 }

@@ -5,6 +5,7 @@ const { createRouter } = require('../src/routes/fire-inspection');
 const { exportEquipmentLedger, retireLedgerAssets, XLSX } = require('../src/fire-equipment-ledger');
 
 const admin = { id: 17, role: 'admin' };
+const workshopAdmin = { id: 18, role: 'raw_grain' };
 const now = new Date('2026-08-08T08:00:00Z');
 const scoped = { canRead: true, canManage: false, areaIds: [2] };
 const point = (id, area, section, location) => ({
@@ -41,6 +42,7 @@ function fixture() {
       if (sql.includes('GET_LOCK')) return [[{ acquired:1 }]];
       if (sql.includes('RELEASE_LOCK')) return [[{ released:1 }]];
       if (sql.startsWith('SELECT role,enabled')) return [[state.account]];
+      if (sql === 'SELECT id FROM fire_areas ORDER BY id') return [[{ id:2 }, { id:3 }]];
       if (sql.startsWith('SELECT p.*,a.name AS area_name')) {
         return [state.points.filter(p => p.active && (!sql.includes('p.area_id IN') || args.includes(p.area_id)))];
       }
@@ -111,6 +113,9 @@ test('fire equipment Excel is limited to filtered matching assets and preserves 
   assert.equal(sheet.getCell('A5').value,'0007');
   assert.equal(sheet.getCell('G5').value,'北门');
   assert.equal(sheet.getCell('H5').value,1);
+  assert.deepEqual(sheet.getRow(4).values.slice(8), ['数量','生产厂家','出厂日期','备注']);
+  assert.equal(sheet.autoFilter,'A4:K5');
+  assert.doesNotMatch(sheet.getRow(5).values.join(' '),/在用|退役|维修中/);
   assert.equal(sheet.getCell('D4').alignment.horizontal,'center');
   assert.equal(sheet.getCell('D5').alignment.vertical,'middle');
   assert.equal(sheet.pageSetup.horizontalCentered,true);
@@ -152,13 +157,30 @@ test('batch delete checks live administrator role and rolls back if the audit fa
   const { db, state, failAudit } = fixture();
   const router = createRouter(db,{now:()=>now});
   await assert.rejects(request(router,{method:'POST',url:'/ledger/batch-delete',body:{assetIds:[7]},
-    user:{id:18,role:'raw_grain'}}),{status:403});
+    user:{id:19,role:'viewer',staffWorkshopCode:'raw_grain'}}),{status:403});
+  await assert.rejects(request(router,{method:'POST',url:'/ledger/batch-delete',body:{assetIds:[7]},
+    user:{id:20,role:'qu_making'}}),{status:403});
   state.account.role = 'viewer';
-  await assert.rejects(retireLedgerAssets(db,admin,[7],now),{status:403});
+  await assert.rejects(retireLedgerAssets(db,workshopAdmin,[7],now),{status:403});
+  state.account = { role:'raw_grain', enabled:0 };
+  await assert.rejects(retireLedgerAssets(db,workshopAdmin,[7],now),{status:403});
+  state.account.enabled = 1;
   state.account.role = 'admin';
   await assert.rejects(retireLedgerAssets(db,admin,[[7]],now),{status:400});
   failAudit();
   const original = structuredClone(state);
   await assert.rejects(retireLedgerAssets(db,admin,[7],now),/Synthetic audit failure/);
   assert.deepEqual(state,original);
+});
+
+test('raw grain administrators can retire a single asset or a batch through the ledger route', async () => {
+  const { db, state } = fixture();
+  state.account.role = workshopAdmin.role;
+  const router = createRouter(db,{now:()=>now});
+  for (const assetIds of [[7], [8, 9]]) {
+    const response = await request(router,{method:'POST',url:'/ledger/batch-delete',body:{assetIds},user:workshopAdmin});
+    assert.deepEqual(response.data,{success:true,data:{deleted:assetIds.length,assetIds}});
+  }
+  assert.deepEqual(state.assets.map(row=>row.active),[0,0,0,1]);
+  assert.deepEqual(state.audits.map(event=>event.actorId),[18,18]);
 });

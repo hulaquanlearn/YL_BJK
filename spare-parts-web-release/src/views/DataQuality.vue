@@ -30,7 +30,7 @@
     <section class="panel table-panel">
       <div class="table-toolbar"><div><strong>{{ activeIssueLabel }}</strong><span class="result-count">共 {{ total }} 条</span></div></div>
       <div class="phone-records" v-loading="loading" aria-label="数据检查问题列表">
-        <article v-for="row in list" :key="row._id" class="phone-record"><header><strong>{{ row.materialDesc }}</strong><el-button v-write="canEditWorkshop(row.workshopCode)" v-if="$showControl(canEditWorkshop(row.workshopCode))" type="primary" plain @click="openFix(row)">修复</el-button></header><p>{{ [row.materialCode, row.spec].filter(Boolean).join(' · ') }}</p><div class="issue-tags"><el-tag v-for="issue in row.issueDetails" :key="issue.key" :type="issue.severity==='critical'?'danger':issue.severity==='high'?'warning':'info'">{{ qualityIssueLabel(issue, row.workshopCode) }}</el-tag></div><dl><div><dt>当前库存</dt><dd>{{ row.totalStock }} {{ row.unit || '未标单位' }}</dd></div><div><dt>订购点 / 最高</dt><dd>{{ row.reorderPoint ?? '-' }} / {{ row.maxStock ?? '-' }}</dd></div></dl><p><template v-if="qualityLocation(row)">{{ qualityLocation(row) }} · </template>最近盘点 {{ row.lastInventoryDate || '从未盘点' }}</p></article><el-empty v-if="!loading&&!loadError&&!list.length" description="当前筛选下没有数据质量问题"/>
+        <article v-for="row in list" :key="row._id" class="phone-record"><header><strong>{{ row.materialDesc }}</strong><el-button v-write="canEditWorkshop(row.workshopCode)" v-if="canRepair(row) && $showControl(true)" type="primary" plain @click="openFix(row)">修复</el-button><router-link v-else :to="inventoryLink(row)">库存详情</router-link></header><p>{{ [row.materialCode, row.spec].filter(Boolean).join(' · ') }}</p><div class="issue-tags"><el-tag v-for="issue in row.issueDetails" :key="issue.key" :type="issue.severity==='critical'?'danger':issue.severity==='high'?'warning':'info'">{{ qualityIssueLabel(issue, row.workshopCode) }}</el-tag></div><dl><div><dt>当前库存</dt><dd>{{ row.totalStock }} {{ row.unit || '未标单位' }}</dd></div><div><dt>订购点 / 最高</dt><dd>{{ row.reorderPoint ?? '-' }} / {{ row.maxStock ?? '-' }}</dd></div></dl><p><template v-if="qualityLocation(row)">{{ qualityLocation(row) }} · </template>最近盘点 {{ row.lastInventoryDate || '从未盘点' }}</p></article><el-empty v-if="!loading&&!loadError&&!list.length" description="当前筛选下没有数据质量问题"/>
       </div>
       <el-table class="phone-replaced-table web-data-table" :data="list" v-loading="loading" row-key="_id" empty-text="当前筛选下没有数据质量问题">
         <el-table-column label="物料" min-width="224"><template #default="{row}"><div class="material-cell"><strong>{{ row.materialDesc }}</strong><span>{{ [row.materialCode, row.spec].filter(Boolean).join(' · ') }}</span></div></template></el-table-column>
@@ -38,21 +38,23 @@
         <el-table-column label="库存 / 配置" width="156" align="right"><template #default="{row}"><div class="config-copy"><strong>{{ row.totalStock }} {{ row.unit || '未标单位' }}</strong><span>订购点 {{ row.reorderPoint ?? '-' }} · 最高 {{ row.maxStock ?? '-' }}</span></div></template></el-table-column>
         <el-table-column :label="usesTextPartLocation(query.workshopCode) ? '存放位置' : '库位'" min-width="140"><template #default="{row}">{{ qualityLocation(row) || '—' }}</template></el-table-column>
         <el-table-column label="最近盘点" width="116" class-name="table-date"><template #default="{row}">{{ row.lastInventoryDate || '从未盘点' }}</template></el-table-column>
-        <el-table-column label="操作" align="right" width="78"><template #default="{row}"><el-button v-write="canEditWorkshop(row.workshopCode)" v-if="$showControl(canEditWorkshop(row.workshopCode))" link type="primary" @click="openFix(row)">修复</el-button><span v-else class="quality-note">只读</span></template></el-table-column>
+        <el-table-column label="操作" align="right" width="78"><template #default="{row}"><el-button v-write="canEditWorkshop(row.workshopCode)" v-if="canRepair(row) && $showControl(true)" link type="primary" @click="openFix(row)">修复</el-button><router-link v-else class="quality-note" :to="inventoryLink(row)">库存详情</router-link></template></el-table-column>
       </el-table>
       <div class="pagination-bar"><el-pagination v-model:current-page="query.page" v-model:page-size="query.pageSize" :total="total" :page-sizes="[20,50,100]" layout="sizes, prev, pager, next" @current-change="load" @size-change="search" /></div>
     </section>
 
-    <el-dialog v-model="fixVisible" title="修复备件配置" width="min(720px, 94vw)" destroy-on-close>
+    <el-dialog v-model="fixVisible" title="修复备件配置" :width="fixFields.includes('location') ? 'min(720px,94vw)' : 'min(480px,94vw)'" :close-on-click-modal="!saving" :close-on-press-escape="!saving" :show-close="!saving" destroy-on-close>
       <template v-if="fixPart">
         <div class="fix-head"><strong>{{ fixPart.materialDesc }}</strong><span>{{ fixPart.materialCode }}</span></div>
-        <el-form label-position="top">
+        <el-form label-position="top" :disabled="saving" @submit.prevent="saveFix">
           <div class="form-grid">
-            <el-form-item label="单位"><el-input v-model="fixForm.unit" placeholder="例如：个、套、米" /></el-form-item>
-            <el-form-item label="不含税单价（元）"><el-input-number v-model="fixForm.price" :min="0" :precision="2" controls-position="right" style="width:100%" /></el-form-item>
-            <el-form-item label="订购点"><el-input-number v-model="fixForm.reorderPoint" :min="0" controls-position="right" style="width:100%" /></el-form-item>
-            <el-form-item label="最高储备"><el-input-number v-model="fixForm.maxStock" :min="0" controls-position="right" style="width:100%" /></el-form-item>
+            <el-form-item v-if="fixFields.includes('unit')" label="单位"><el-input v-model="fixForm.unit" placeholder="例如：个、套、米" /></el-form-item>
+            <el-form-item v-if="fixFields.includes('price')" label="不含税单价（元）"><el-input-number v-model="fixForm.price" :min="0" :precision="4" controls-position="right" style="width:100%" /></el-form-item>
+            <el-form-item v-if="fixFields.includes('reorderPoint')" label="订购点"><el-input-number v-model="fixForm.reorderPoint" :min="0" controls-position="right" style="width:100%" /></el-form-item>
+            <el-form-item v-if="fixFields.includes('maxStock')" label="最高储备"><el-input-number v-model="fixForm.maxStock" :min="0" controls-position="right" style="width:100%" /></el-form-item>
+            <el-form-item v-if="fixFields.includes('locationCode') && !fixFields.includes('location')" label="六位库位码"><el-input v-model="fixForm.locationCode" maxlength="6" /></el-form-item>
           </div>
+          <template v-if="fixFields.includes('location')">
           <el-divider content-position="left">{{ usesTextPartLocation(fixPart.workshopCode) ? '存放位置' : '库位配置' }}</el-divider>
           <el-segmented v-if="!usesTextPartLocation(fixPart.workshopCode)" v-model="fixForm.locationType" :options="[{label:'标准货架',value:'shelf'},{label:'文字位置',value:'free_text'}]" block />
           <div v-if="!usesTextPartLocation(fixPart.workshopCode) && fixForm.locationType==='shelf'" class="form-grid location-grid">
@@ -63,9 +65,10 @@
             <el-form-item label="六位库位码" class="span-two"><el-input v-model="fixForm.locationCode" maxlength="6" placeholder="例如：011101" /></el-form-item>
           </div>
           <el-form-item v-else label="位置说明" style="margin-top:16px"><el-input v-model="fixForm.locationNote" type="textarea" :rows="3" placeholder="例如：库房北墙厂家备件区" /></el-form-item>
+          </template>
         </el-form>
       </template>
-      <template #footer><el-button @click="fixVisible=false">取消</el-button><el-button v-write type="primary" :loading="saving" @click="saveFix">保存并重新检查</el-button></template>
+      <template #footer><el-button :disabled="saving" @click="fixVisible=false">取消</el-button><el-button v-write type="primary" :loading="saving" :disabled="!fixFields.length" @click="saveFix">保存</el-button></template>
     </el-dialog>
   </div>
 </template>
@@ -75,9 +78,9 @@ import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { useRoute } from 'vue-router'
 import { getDataQuality, updatePartConfig } from '../api'
-import { canEditWorkshop, getUser } from '../auth'
+import { canEditWorkshop, getToken, getUser } from '../auth'
 import { textPartLocation, usesTextPartLocation } from '../utils/inventory-presentation.mjs'
-import { canReadAllStockWorkshops, defaultInventoryWorkshop, inventoryScope, stockReadScope } from '../utils/inventory-scope.mjs'
+import { canReadAllStockWorkshops, defaultInventoryWorkshop, inventoryRouteQuery, inventoryScope, stockReadScope } from '../utils/inventory-scope.mjs'
 
 const route=useRoute()
 const loadError=ref('')
@@ -96,6 +99,11 @@ function qualityScope(routeQuery) {
 }
 const query=reactive({page:1,pageSize:20,...qualityScope(route.query),issueType:typeof route.query.issue==='string'?route.query.issue:''})
 const fixForm=reactive({unit:'',price:null,reorderPoint:null,maxStock:null,locationType:'shelf',locationNote:'',locationCode:'',shelf:null,position:null,layer:null,location:null})
+const issueFields = { missing_unit:'unit', missing_price:'price', missing_reorder_point:'reorderPoint', missing_max_stock:'maxStock', missing_location:'location', invalid_location_code:'locationCode' }
+const fieldsFor = row => [...new Set((row?.issueDetails || []).filter(issue => !query.issueType || issue.key === query.issueType).map(issue => issueFields[issue.key]).filter(Boolean))]
+const fixFields = computed(() => fieldsFor(fixPart.value))
+const canRepair = row => canEditWorkshop(row.workshopCode) && fieldsFor(row).length > 0
+const inventoryLink = row => ({ path:'/inventory', query:inventoryRouteQuery({workshopCode:row.workshopCode}, {inventoryId:String(row._id),searchKeyword:row.materialCode}) })
 const activeIssueLabel=computed(()=>qualityIssueLabel(summary.value.issueGroups.find(item=>item.key===query.issueType),query.workshopCode)||'全部数据问题')
 function qualityIssueLabel(issue, workshopCode) {
   return usesTextPartLocation(workshopCode) && issue?.key === 'missing_location' ? '存放位置待登记' : issue?.label
@@ -117,8 +125,33 @@ function reset(){Object.assign(query,{page:1,...qualityScope({}),issueType:''});
 function workshopChanged(){query.warehouseAreaName='';search()}
 function clearInheritedScope(){Object.assign(query,{warehouseAreaName:'',partType:'',stockStatus:'',lowStock:''});search()}
 function selectIssue(key){query.issueType=key;search()}
-function openFix(row){fixPart.value=row;Object.assign(fixForm,{unit:row.unit||'',price:row.price==null?null:Number(row.price),reorderPoint:row.reorderPoint==null?null:Number(row.reorderPoint),maxStock:row.maxStock==null?null:Number(row.maxStock),locationType:usesTextPartLocation(row.workshopCode)?'free_text':row.locationType||'shelf',locationNote:row.locationNote||'',locationCode:row.locationCode||'',shelf:row.shelf==null?null:Number(row.shelf),position:row.position==null?null:Number(row.position),layer:row.layer==null?null:Number(row.layer),location:row.location==null?null:Number(row.location)});fixVisible.value=true}
-async function saveFix(){if(!fixPart.value)return;saving.value=true;try{await updatePartConfig(fixPart.value._id,{...fixForm,...(usesTextPartLocation(fixPart.value.workshopCode)?{locationCode:'',shelf:null,position:null,layer:null,location:null}:{})});ElMessage.success('配置已保存');fixVisible.value=false;await load()}finally{saving.value=false}}
+function openFix(row){if(!canRepair(row))return;fixPart.value=row;Object.assign(fixForm,{unit:row.unit||'',price:row.price==null?null:Number(row.price),reorderPoint:row.reorderPoint==null?null:Number(row.reorderPoint),maxStock:row.maxStock==null?null:Number(row.maxStock),locationType:usesTextPartLocation(row.workshopCode)?'free_text':row.locationType||'shelf',locationNote:row.locationNote||'',locationCode:row.locationCode||'',shelf:row.shelf==null?null:Number(row.shelf),position:row.position==null?null:Number(row.position),layer:row.layer==null?null:Number(row.layer),location:row.location==null?null:Number(row.location)});fixVisible.value=true}
+async function saveFix(){
+ const part=fixPart.value
+ if (!part || saving.value || !canRepair(part)) return
+ const fields = fixFields.value.filter(field => field !== 'location')
+ const payload = Object.fromEntries(fields.map(field => [field, fixForm[field]]))
+ if (fields.some(field => !['locationCode'].includes(field) && (payload[field] == null || payload[field] === ''))) {
+   return ElMessage.warning('请填写要修复的字段')
+ }
+ if (fixFields.value.includes('location')) {
+   const { locationType, locationNote, locationCode, shelf, position, layer, location } = fixForm
+   if (locationType === 'free_text' && !locationNote.trim()) return ElMessage.warning('请填写存放位置')
+   if (locationType === 'shelf' && [shelf, position, layer, location].some(value => value == null)) return ElMessage.warning('请填写完整库位')
+   Object.assign(payload, locationType === 'free_text'
+     ? { locationType, locationNote, locationCode: '', shelf:null, position:null, layer:null, location:null }
+     : { locationType, locationNote:null, locationCode, shelf, position, layer, location })
+ }
+ if (payload.locationCode && !/^\d{6}$/.test(payload.locationCode)) return ElMessage.warning('库位码需为六位数字')
+ const token=getToken()
+ saving.value=true
+ try{
+   await updatePartConfig(part._id,{partial:true,...payload})
+   if(getToken()!==token)return
+   ElMessage.success('配置已保存');fixVisible.value=false;await load()
+ }catch{/* API 错误由统一提示显示，保留表单。 */}
+ finally{saving.value=false}
+}
 onMounted(load)
 watch(()=>route.query,()=>{Object.assign(query,{page:1,...qualityScope(route.query),issueType:typeof route.query.issue==='string'?route.query.issue:''});load()})
 </script>

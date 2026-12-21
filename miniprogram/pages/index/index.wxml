@@ -10,7 +10,7 @@
         value="{{searchKeyword}}"
         confirm-type="search"
       />
-      <text class="clear-btn" wx:if="{{searchKeyword}}" bindtap="clearSearch">清除</text>
+      <text class="clear-btn" wx:if="{{searchKeyword || appliedSearchKeyword}}" bindtap="clearSearch">清除</text>
     </view>
     <button class="search-submit" bindtap="onSearch">查询</button>
   </view>
@@ -151,9 +151,9 @@
     </view>
 
     <view class="empty" wx:if="{{!loadError && filteredParts.length === 0}}">
-      <text class="empty-title">{{searchKeyword ? '没有找到匹配备件' : '暂无备件数据'}}</text>
-      <text class="empty-desc">{{searchKeyword ? '可尝试缩短关键词或重置筛选条件' : '新增备件后会显示在这里'}}</text>
-      <button class="empty-reset" wx:if="{{searchKeyword || activeFilterCount}}" bindtap="resetAll">清除查询条件</button>
+      <text class="empty-title">{{appliedSearchKeyword ? '没有找到匹配备件' : '暂无备件数据'}}</text>
+      <text class="empty-desc">{{appliedSearchKeyword ? '可尝试缩短关键词或重置筛选条件' : '新增备件后会显示在这里'}}</text>
+      <button class="empty-reset" wx:if="{{appliedSearchKeyword || activeFilterCount}}" bindtap="resetAll">清除查询条件</button>
     </view>
   </view>
 </view>

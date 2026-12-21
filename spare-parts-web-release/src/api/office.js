@@ -5,7 +5,13 @@ import { getToken, clearSession } from '../auth'
 export const office = axios.create({ baseURL: '/api', timeout: 180000 })
 const currentRequestSession=config=>!config||!Object.prototype.hasOwnProperty.call(config,'_sessionToken')||config._sessionToken===getToken()
 const staleSessionError=config=>new axios.CanceledError('请求所属登录会话已结束',config)
-office.interceptors.request.use(config => { config._sessionToken=getToken(); config.headers.Authorization = `Bearer ${config._sessionToken}`; return config })
+office.interceptors.request.use(config => {
+  const token=getToken()
+  if (config.expectedSessionToken!==undefined && config.expectedSessionToken!==token) throw staleSessionError(config)
+  config._sessionToken=token
+  config.headers.Authorization = `Bearer ${token}`
+  return config
+})
 office.interceptors.response.use(response => {if(!currentRequestSession(response.config))throw staleSessionError(response.config);return response.data}, async error => {
   if(axios.isCancel(error))return Promise.reject(error)
   if(!currentRequestSession(error.config))return Promise.reject(staleSessionError(error.config))

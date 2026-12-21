@@ -150,7 +150,7 @@ test('App pull-to-refresh uses the existing reload and recovers list errors', as
 test('fire pull refresh is blocked while protecting a draft, saving or exporting', t => {
   const app = setupFire()
   t.after(app.stop)
-  for (const name of ['hasUnsubmitted', 'recognitionBusy', 'recognitionSaving', 'issueBusy', 'detailVisible', 'issueVisible', 'loading', 'dashboardLoading', 'issuesLoading', 'exporting']) {
+  for (const name of ['hasUnsubmitted', 'recognitionBusy', 'recognitionSaving', 'busy', 'detailVisible', 'loading', 'dashboardLoading', 'issuesLoading', 'exporting']) {
     app.fire[name] = true
     assert.equal(app.pullRefresh.blocked(), true, name)
     app.fire[name] = false

@@ -1,0 +1,131 @@
+{
+  "pages": [
+    "<w:sectPr><w:pgSz w:w=\"16838\" w:h=\"11906\" w:orient=\"landscape\"/><w:pgMar w:top=\"1800\" w:right=\"1440\" w:bottom=\"1800\" w:left=\"1440\" w:header=\"851\" w:footer=\"992\" w:gutter=\"0\"/><w:cols w:space=\"425\" w:num=\"1\"/><w:docGrid w:type=\"lines\" w:linePitch=\"312\" w:charSpace=\"0\"/></w:sectPr>",
+    "<w:sectPr><w:pgSz w:w=\"11906\" w:h=\"16838\"/><w:pgMar w:top=\"1440\" w:right=\"1800\" w:bottom=\"1440\" w:left=\"1800\" w:header=\"851\" w:footer=\"992\" w:gutter=\"0\"/><w:cols w:space=\"0\" w:num=\"1\"/><w:rtlGutter w:val=\"0\"/><w:docGrid w:type=\"lines\" w:linePitch=\"312\" w:charSpace=\"0\"/></w:sectPr>"
+  ],
+  "main": "<w:tblPr><w:tblStyle w:val=\"4\"/><w:tblW w:w=\"13892\" w:type=\"dxa\"/><w:jc w:val=\"center\"/><w:tblBorders><w:top w:val=\"single\" w:color=\"auto\" w:sz=\"4\" w:space=\"0\"/><w:left w:val=\"single\" w:color=\"auto\" w:sz=\"4\" w:space=\"0\"/><w:bottom w:val=\"single\" w:color=\"auto\" w:sz=\"4\" w:space=\"0\"/><w:right w:val=\"single\" w:color=\"auto\" w:sz=\"4\" w:space=\"0\"/><w:insideH w:val=\"single\" w:color=\"auto\" w:sz=\"4\" w:space=\"0\"/><w:insideV w:val=\"single\" w:color=\"auto\" w:sz=\"4\" w:space=\"0\"/></w:tblBorders><w:tblLayout w:type=\"fixed\"/><w:tblCellMar><w:top w:w=\"0\" w:type=\"dxa\"/><w:left w:w=\"108\" w:type=\"dxa\"/><w:bottom w:w=\"0\" w:type=\"dxa\"/><w:right w:w=\"108\" w:type=\"dxa\"/></w:tblCellMar></w:tblPr><w:tblGrid><w:gridCol w:w=\"1628\"/><w:gridCol w:w=\"1790\"/><w:gridCol w:w=\"85\"/><w:gridCol w:w=\"1191\"/><w:gridCol w:w=\"2126\"/><w:gridCol w:w=\"145\"/><w:gridCol w:w=\"1131\"/><w:gridCol w:w=\"1400\"/><w:gridCol w:w=\"694\"/><w:gridCol w:w=\"152\"/><w:gridCol w:w=\"1233\"/><w:gridCol w:w=\"2317\"/></w:tblGrid>",
+  "rows": [
+    [
+      "<w:tcPr><w:tcW w:w=\"3418\" w:type=\"dxa\"/><w:gridSpan w:val=\"2\"/><w:vMerge w:val=\"restart\"/><w:noWrap w:val=\"0\"/><w:vAlign w:val=\"center\"/></w:tcPr>",
+      "<w:tcPr><w:tcW w:w=\"1276\" w:type=\"dxa\"/><w:gridSpan w:val=\"2\"/><w:noWrap w:val=\"0\"/><w:vAlign w:val=\"center\"/></w:tcPr>",
+      "<w:tcPr><w:tcW w:w=\"2126\" w:type=\"dxa\"/><w:noWrap w:val=\"0\"/><w:vAlign w:val=\"center\"/></w:tcPr>",
+      "<w:tcPr><w:tcW w:w=\"1276\" w:type=\"dxa\"/><w:gridSpan w:val=\"2\"/><w:noWrap w:val=\"0\"/><w:vAlign w:val=\"center\"/></w:tcPr>",
+      "<w:tcPr><w:tcW w:w=\"2246\" w:type=\"dxa\"/><w:gridSpan w:val=\"3\"/><w:noWrap w:val=\"0\"/><w:vAlign w:val=\"center\"/></w:tcPr>",
+      "<w:tcPr><w:tcW w:w=\"1233\" w:type=\"dxa\"/><w:noWrap w:val=\"0\"/><w:vAlign w:val=\"center\"/></w:tcPr>",
+      "<w:tcPr><w:tcW w:w=\"2317\" w:type=\"dxa\"/><w:noWrap w:val=\"0\"/><w:vAlign w:val=\"center\"/></w:tcPr>"
+    ],
+    [
+      "<w:tcPr><w:tcW w:w=\"3418\" w:type=\"dxa\"/><w:gridSpan w:val=\"2\"/><w:vMerge w:val=\"continue\"/><w:noWrap w:val=\"0\"/><w:vAlign w:val=\"center\"/></w:tcPr>",
+      "<w:tcPr><w:tcW w:w=\"1276\" w:type=\"dxa\"/><w:gridSpan w:val=\"2\"/><w:noWrap w:val=\"0\"/><w:vAlign w:val=\"center\"/></w:tcPr>",
+      "<w:tcPr><w:tcW w:w=\"3402\" w:type=\"dxa\"/><w:gridSpan w:val=\"3\"/><w:noWrap w:val=\"0\"/><w:vAlign w:val=\"center\"/></w:tcPr>",
+      "<w:tcPr><w:tcW w:w=\"1400\" w:type=\"dxa\"/><w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"auto\"/><w:noWrap w:val=\"0\"/><w:vAlign w:val=\"center\"/></w:tcPr>",
+      "<w:tcPr><w:tcW w:w=\"4396\" w:type=\"dxa\"/><w:gridSpan w:val=\"4\"/><w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"auto\"/><w:noWrap w:val=\"0\"/><w:vAlign w:val=\"center\"/></w:tcPr>"
+    ],
+    [
+      "<w:tcPr><w:tcW w:w=\"3418\" w:type=\"dxa\"/><w:gridSpan w:val=\"2\"/><w:vMerge w:val=\"continue\"/><w:noWrap w:val=\"0\"/><w:vAlign w:val=\"center\"/></w:tcPr>",
+      "<w:tcPr><w:tcW w:w=\"1276\" w:type=\"dxa\"/><w:gridSpan w:val=\"2\"/><w:noWrap w:val=\"0\"/><w:vAlign w:val=\"center\"/></w:tcPr>",
+      "<w:tcPr><w:tcW w:w=\"3402\" w:type=\"dxa\"/><w:gridSpan w:val=\"3\"/><w:noWrap w:val=\"0\"/><w:vAlign w:val=\"center\"/></w:tcPr>",
+      "<w:tcPr><w:tcW w:w=\"1400\" w:type=\"dxa\"/><w:noWrap w:val=\"0\"/><w:vAlign w:val=\"center\"/></w:tcPr>",
+      "<w:tcPr><w:tcW w:w=\"4396\" w:type=\"dxa\"/><w:gridSpan w:val=\"4\"/><w:noWrap w:val=\"0\"/><w:vAlign w:val=\"center\"/></w:tcPr>"
+    ],
+    [
+      "<w:tcPr><w:tcW w:w=\"13892\" w:type=\"dxa\"/><w:gridSpan w:val=\"12\"/><w:noWrap w:val=\"0\"/><w:vAlign w:val=\"center\"/></w:tcPr>"
+    ],
+    [
+      "<w:tcPr><w:tcW w:w=\"1628\" w:type=\"dxa\"/><w:noWrap w:val=\"0\"/><w:vAlign w:val=\"center\"/></w:tcPr>",
+      "<w:tcPr><w:tcW w:w=\"12264\" w:type=\"dxa\"/><w:gridSpan w:val=\"11\"/><w:noWrap w:val=\"0\"/><w:vAlign w:val=\"center\"/></w:tcPr>"
+    ],
+    [
+      "<w:tcPr><w:tcW w:w=\"1628\" w:type=\"dxa\"/><w:noWrap w:val=\"0\"/><w:vAlign w:val=\"center\"/></w:tcPr>",
+      "<w:tcPr><w:tcW w:w=\"12264\" w:type=\"dxa\"/><w:gridSpan w:val=\"11\"/><w:noWrap w:val=\"0\"/><w:vAlign w:val=\"center\"/></w:tcPr>"
+    ],
+    [
+      "<w:tcPr><w:tcW w:w=\"1628\" w:type=\"dxa\"/><w:noWrap w:val=\"0\"/><w:vAlign w:val=\"center\"/></w:tcPr>",
+      "<w:tcPr><w:tcW w:w=\"12264\" w:type=\"dxa\"/><w:gridSpan w:val=\"11\"/><w:noWrap w:val=\"0\"/><w:vAlign w:val=\"center\"/></w:tcPr>"
+    ],
+    [
+      "<w:tcPr><w:tcW w:w=\"1628\" w:type=\"dxa\"/><w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"auto\"/><w:noWrap w:val=\"0\"/><w:vAlign w:val=\"center\"/></w:tcPr>",
+      "<w:tcPr><w:tcW w:w=\"12264\" w:type=\"dxa\"/><w:gridSpan w:val=\"11\"/><w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"auto\"/><w:noWrap w:val=\"0\"/><w:vAlign w:val=\"center\"/></w:tcPr>"
+    ],
+    [
+      "<w:tcPr><w:tcW w:w=\"1628\" w:type=\"dxa\"/><w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"auto\"/><w:noWrap w:val=\"0\"/><w:vAlign w:val=\"center\"/></w:tcPr>",
+      "<w:tcPr><w:tcW w:w=\"12264\" w:type=\"dxa\"/><w:gridSpan w:val=\"11\"/><w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"auto\"/><w:noWrap w:val=\"0\"/><w:vAlign w:val=\"center\"/></w:tcPr>"
+    ],
+    [
+      "<w:tcPr><w:tcW w:w=\"13892\" w:type=\"dxa\"/><w:gridSpan w:val=\"12\"/><w:noWrap w:val=\"0\"/><w:vAlign w:val=\"center\"/></w:tcPr>"
+    ],
+    [
+      "<w:tcPr><w:tcW w:w=\"1628\" w:type=\"dxa\"/><w:noWrap w:val=\"0\"/><w:vAlign w:val=\"center\"/></w:tcPr>",
+      "<w:tcPr><w:tcW w:w=\"1875\" w:type=\"dxa\"/><w:gridSpan w:val=\"2\"/><w:noWrap w:val=\"0\"/><w:vAlign w:val=\"center\"/></w:tcPr>",
+      "<w:tcPr><w:tcW w:w=\"3462\" w:type=\"dxa\"/><w:gridSpan w:val=\"3\"/><w:noWrap w:val=\"0\"/><w:vAlign w:val=\"center\"/></w:tcPr>",
+      "<w:tcPr><w:tcW w:w=\"3225\" w:type=\"dxa\"/><w:gridSpan w:val=\"3\"/><w:noWrap w:val=\"0\"/><w:vAlign w:val=\"center\"/></w:tcPr>",
+      "<w:tcPr><w:tcW w:w=\"3702\" w:type=\"dxa\"/><w:gridSpan w:val=\"3\"/><w:noWrap w:val=\"0\"/><w:vAlign w:val=\"center\"/></w:tcPr>"
+    ],
+    [
+      "<w:tcPr><w:tcW w:w=\"1628\" w:type=\"dxa\"/><w:noWrap w:val=\"0\"/><w:vAlign w:val=\"center\"/></w:tcPr>",
+      "<w:tcPr><w:tcW w:w=\"1875\" w:type=\"dxa\"/><w:gridSpan w:val=\"2\"/><w:noWrap w:val=\"0\"/><w:vAlign w:val=\"center\"/></w:tcPr>",
+      "<w:tcPr><w:tcW w:w=\"3462\" w:type=\"dxa\"/><w:gridSpan w:val=\"3\"/><w:noWrap w:val=\"0\"/><w:vAlign w:val=\"center\"/></w:tcPr>",
+      "<w:tcPr><w:tcW w:w=\"3225\" w:type=\"dxa\"/><w:gridSpan w:val=\"3\"/><w:noWrap w:val=\"0\"/><w:vAlign w:val=\"center\"/></w:tcPr>",
+      "<w:tcPr><w:tcW w:w=\"3702\" w:type=\"dxa\"/><w:gridSpan w:val=\"3\"/><w:noWrap w:val=\"0\"/><w:vAlign w:val=\"center\"/></w:tcPr>"
+    ],
+    [
+      "<w:tcPr><w:tcW w:w=\"1628\" w:type=\"dxa\"/><w:noWrap w:val=\"0\"/><w:vAlign w:val=\"center\"/></w:tcPr>",
+      "<w:tcPr><w:tcW w:w=\"12264\" w:type=\"dxa\"/><w:gridSpan w:val=\"11\"/><w:noWrap w:val=\"0\"/><w:vAlign w:val=\"center\"/></w:tcPr>"
+    ]
+  ],
+  "guide": "<w:tblPr><w:tblStyle w:val=\"5\"/><w:tblW w:w=\"10576\" w:type=\"dxa\"/><w:jc w:val=\"center\"/><w:tblBorders><w:top w:val=\"single\" w:color=\"auto\" w:sz=\"4\" w:space=\"0\"/><w:left w:val=\"single\" w:color=\"auto\" w:sz=\"4\" w:space=\"0\"/><w:bottom w:val=\"single\" w:color=\"auto\" w:sz=\"4\" w:space=\"0\"/><w:right w:val=\"single\" w:color=\"auto\" w:sz=\"4\" w:space=\"0\"/><w:insideH w:val=\"single\" w:color=\"auto\" w:sz=\"4\" w:space=\"0\"/><w:insideV w:val=\"single\" w:color=\"auto\" w:sz=\"4\" w:space=\"0\"/></w:tblBorders><w:tblLayout w:type=\"autofit\"/><w:tblCellMar><w:top w:w=\"0\" w:type=\"dxa\"/><w:left w:w=\"108\" w:type=\"dxa\"/><w:bottom w:w=\"0\" w:type=\"dxa\"/><w:right w:w=\"108\" w:type=\"dxa\"/></w:tblCellMar></w:tblPr><w:tblGrid><w:gridCol w:w=\"1657\"/><w:gridCol w:w=\"8919\"/></w:tblGrid>",
+  "guideCells": [
+    "<w:tcPr><w:tcW w:w=\"1657\" w:type=\"dxa\"/><w:vAlign w:val=\"center\"/></w:tcPr>",
+    "<w:tcPr><w:tcW w:w=\"8919\" w:type=\"dxa\"/><w:vAlign w:val=\"center\"/></w:tcPr>"
+  ],
+  "rules": [
+    [
+      "①文件名称",
+      "作业主体+设备名称/类型+维修作业标准。设备名称/类型须与设备台账保持一致。宋体，小四，加粗。"
+    ],
+    [
+      "②文件编号",
+      "新制定文件由品控中心负责编号；修订文件沿用上一版本编号，只更改年代号，宋体，小四，加粗。"
+    ],
+    [
+      "③发布日期",
+      "文件审批流程完结日期。宋体，小四，加粗。"
+    ],
+    [
+      "④实施日期",
+      "文件正式生效、相关部门必须遵照执行的起始时间，不得在发布日期前。宋体，小四，加粗。"
+    ],
+    [
+      "⑤作业名称",
+      "设备型号+具体作业内容。宋体，小四，加粗。"
+    ],
+    [
+      "⑥编制",
+      "主要起草人：负责文件起草的工作人员。宋体，小四，加粗。"
+    ],
+    [
+      "⑦审核",
+      "部门经理：对文件的格式、内容、合规性、适用性进行审核的人员。宋体，小四，加粗。"
+    ],
+    [
+      "⑧批准",
+      "中心负责人：对审核通过的文件进行审批，决定文件是否发布、实施的人员。宋体，小四，加粗。"
+    ],
+    [
+      "⑨作业前准备",
+      "作业条件：停机、断电、阀门关闭、管道卸压、冷却至常温，挂牌上锁等；按要求办理特种作业审批手续，如持低压电工证，办理有限空间作业证等。宋体，五号。\n个人防护要求：必须写明需要佩戴的具体防护用品，而不是笼统写“注意安全”。宋体，五号。\n物料备件：维修作业所需的备品备件及辅材清单，要规格化。如：6205-2RS深沟球轴承 （1个），黑色电工胶带（1卷）。宋体，五号。\n维修工具：维修作业所需的非常规工具清单，要规格化，如：厚度范围0.02-1mm的塞尺。宋体，五号。\n工时定额：“XX人×XX小时 =XX人工时”。宋体，五号。"
+    ],
+    [
+      "⑩作业内容和要求",
+      "作业工序\n只写步骤，不写数据，简明扼要的描述动作，如：拆卸联轴器护罩。\n作业方法/要点\n用什么工具？—— 指定工具/工装。必须写具体规格，如：使用6寸三爪拉马卡住轴承内圈。\n怎么操作？—— 描述手法/技巧。写清技巧/顺序，如：螺栓对角交叉分三次紧固。\n做到什么程度？—— 给出量化标准。如：通电试车，空载运行30分钟，无异常振动或噪音。\n技术标准与安全注意事项\n维修作业过程中引用的技术标准、需要注意的安全风险及应采取的现场安全防护措施。\n技术标准：引用设备说明书、维修技术标准或国标等。\n安全及防护：干这一步有什么危险，写“具体危险”、“防护措施”及“禁止事项”。如：严禁不戴护目镜。\n宋体，五号。"
+    ],
+    [
+      "⑪图示",
+      "图片清晰，应与文字描述相对应，格式为嵌入型。\n图片尺寸：推荐尺寸4.5*6.0cm，各单位可根据业务实际，图片数量和尺寸可进行适当调整，宜保持整体协调、统一。"
+    ],
+    [
+      "⑫维修验收要求",
+      "填写维修后应达到的效果，现场工完料净场地清，无油污残留。宋体，五号。"
+    ]
+  ]
+}

@@ -15,7 +15,10 @@ function fixture() {
   if (sql.startsWith('SELECT * FROM part_models WHERE id=')) return [state.models.filter(m => m.id === args[0] && m.active)];
   if (sql.startsWith('SELECT id,bound_model_id')) return [state.parts.filter(p => args.includes(p.bound_model_id))];
   if (sql.startsWith('SELECT part_id,')) return [state.owners.filter(p => args.includes(p.part_id))];
-  if (sql.startsWith('SELECT * FROM part_model_reviews WHERE model_id')) return [state.reviews.filter(r => r.model_id === args[0]).sort((a,b) => b.id-a.id)];
+  if (sql.includes('AS visibleHistory FROM part_model_reviews')) {
+   const history = state.reviews.filter(r => r.model_id === args[0]).sort((a,b) => b.id-a.id);
+   return [history.filter((r,i) => !r.archived || i===0).map(r => ({ ...r, visibleHistory: r.archived ? 0 : 1 }))];
+  }
   if (sql.startsWith('SELECT id,model_id,request_hash')) return [state.reviews.filter(r => r.actor_id === args[0] && r.request_id === args[1])];
   if (sql.startsWith('SELECT r.* FROM part_model_reviews')) { const rows = args.map(id => state.reviews.filter(r => r.model_id === id).sort((a,b) => b.id-a.id)[0]).filter(Boolean); return [rows]; }
   if (sql.startsWith('INSERT INTO part_model_reviews')) { const keys = ['model_id','status','note','actor_id','actor_name','version_hash','model_file_hash','version_snapshot','reference_type','reference_part_id','reference_snapshot','checks_json','request_id','request_hash'], row = { id: state.reviews.length+1, reviewed_at: '2026-10-27 08:00:00' }; keys.forEach((key,i) => row[key]=args[i]); state.reviews.push(row); return [{ insertId: row.id }]; }
@@ -27,6 +30,16 @@ function fixture() {
  const body = async overrides => ({ expectedVersionHash: (await detail()).version.hash, status: 'approved', note: '已逐项对照现场实物照片，型号外形及接口位置一致。', referenceType: 'physical_photo', referencePartId: 11, checks: { identity: true, outline: true, interfaces: true }, requestId: 'review_test_123456', ...overrides });
  return { state, db, options, detail, body, submit: async (data,user=admin) => M.submit(db,user,1,data,options) };
 }
+test('archiving model review history preserves the latest effective conclusion', async () => {
+ const f = fixture();
+ await f.submit(await f.body());
+ await f.submit(await f.body({requestId:'review_test_2',status:'needs_fix'}));
+ f.state.reviews[1].archived = true;
+ const detail = await f.detail();
+ assert.equal(detail.review.status, 'needs_fix');
+ assert.deepEqual(detail.history.map(row => row.status), ['approved']);
+ assert.equal((await M.decisions(f.db,admin,f.state.models,f.options)).get(1).status,'needs_fix');
+});
 test('review submission stores server-owned append-only evidence and retries idempotently', async () => {
  const f = fixture(), body = await f.body({ actorId: 999, actorName: '伪造' }), first = await f.submit(body), retry = await f.submit(body);
  assert.equal(first.review.status,'approved'); assert.equal(first.review.valid,true); assert.equal(first.review.actorName,'服务器登录人'); assert.equal(first.review.actorId,9); assert.equal(first.review.referenceSnapshot.part.code,'P001'); assert.equal(retry.review.id,first.review.id); assert.equal(f.state.reviews.length,1);

@@ -12,6 +12,8 @@ SOURCE sql/migration_knowledge_process_stages_20260825.sql;
 SOURCE sql/migration_multi_workshop_20260826.sql;
 SOURCE sql/migration_warehouse_rooms_20260827.sql;
 SOURCE sql/migration_inventory_workshop_overrides_20260827.sql;
+SOURCE sql/migration_inventory_price_explicit_20261204.sql;
+SOURCE sql/migration_stock_movement_voids_20261204.sql;
 SOURCE sql/migration_raw_grain_layout_20260828.sql;
 SOURCE sql/migration_raw_grain_shelf_spacing_20260831.sql;
 SOURCE sql/migration_warehouse_3d_orientation_v1_1_3.sql;

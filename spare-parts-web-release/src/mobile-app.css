@@ -18,8 +18,7 @@ body.workbench-mobile .mobile-app-mark,body.workbench-mobile .mobile-account-ava
 body.workbench-mobile .mobile-account-avatar {width:38px;height:38px;border-radius:50%;font-size:15px;color:var(--mobile-accent);background:#fbeef1;font-weight:700;}
 body.workbench-mobile .mobile-icon-button {display:grid;place-items:center;flex:none;width:44px;height:44px;border:0;border-radius:12px;color:#45566b;background:#f3f5f8;text-decoration:none;font-size:20px;cursor:pointer;}
 body.workbench-mobile .mobile-bottom-nav {position:fixed;bottom:0;left:0;right:0;z-index:40;display:flex;justify-content:space-around;min-height:var(--mobile-bottom);padding:7px 4px calc(7px + env(safe-area-inset-bottom,0px));background:#fff;border-top:1px solid var(--mobile-line);box-shadow:0 -3px 18px #20364d06;}
-body.workbench-mobile .mobile-bottom-nav>:is(a,button) {flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-width:44px;min-height:48px;color:#8290a1;text-decoration:none;font-size:11px;line-height:14px;}
-body.workbench-mobile .mobile-bottom-nav>button {border:0;background:transparent;font-family:inherit;cursor:pointer;}
+body.workbench-mobile .mobile-bottom-nav>a {flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-width:44px;min-height:48px;color:#8290a1;text-decoration:none;font-size:11px;line-height:14px;}
 body.workbench-mobile .mobile-bottom-nav .el-icon {height:24px;font-size:23px;width:50px;border-radius:12px;}
 body.workbench-mobile .mobile-bottom-nav>a.is-active {color:var(--mobile-accent);font-weight:700;}
 body.workbench-mobile .mobile-bottom-nav>a.is-active .el-icon {background:#fbeef1;}
@@ -34,8 +33,6 @@ body.workbench-mobile .mobile-feature-group.engineering .mobile-group-icon {colo
 body.workbench-mobile .mobile-feature-group.work .mobile-group-icon {color:#6864a5;background:#f0eff9;}
 body.workbench-mobile .mobile-group-heading>div {flex:1;min-width:0;}
 body.workbench-mobile .mobile-group-heading h2 {margin:0 0 4px;font-size:16px;}
-body.workbench-mobile .mobile-group-heading p {margin:0;font-size:11px;color:#8a94a3;line-height:17px;}
-body.workbench-mobile .mobile-group-count {font-size:12px;color:#9aa5b3;}
 body.workbench-mobile .mobile-feature-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:0 10px 8px;}
 body.workbench-mobile .mobile-feature-grid>:is(a,button) {display:flex;align-items:center;gap:8px;min-height:52px;padding:10px 7px;color:#435267;text-decoration:none;font-size:12px;border-top:1px solid #f0f2f6;}
 body.workbench-mobile .mobile-feature-grid>:is(a,button)>span {flex:1;line-height:19px;}
@@ -85,6 +82,14 @@ body.workbench-mobile .page-content .table-toolbar>div {min-width:0;}
 body.workbench-mobile .page-content .table-actions {display:flex;gap:6px;flex-wrap:wrap;}
 body.workbench-mobile .page-content .table-actions .el-button+.el-button {margin-left:0;}
 body.workbench-mobile .page-content .table-toolbar strong {font-size:14px;}
+/* Keep the App export action on the inventory heading row, not a full-width action row. */
+body.workbench-mobile #app .inventory-page .table-toolbar {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;padding:8px 0;}
+body.workbench-mobile #app .inventory-page .table-toolbar>div:first-child {grid-area:1/1;align-self:center;min-width:0;}
+body.workbench-mobile #app .inventory-page .table-toolbar>.table-actions {display:contents;}
+body.workbench-mobile #app .inventory-page .table-actions>.el-button {grid-column:1/-1;justify-self:start;width:auto;margin:0;}
+body.workbench-mobile #app .inventory-page .table-actions>.el-button:last-child {grid-area:1/2;justify-self:end;min-height:36px;height:36px;padding:0 12px;font-size:12px;border-radius:8px;white-space:nowrap;}
+body.workbench-mobile #app .inventory-page .table-actions>.el-button:last-child:not(.is-disabled) {background:#fff;border-color:#e3d8dc;}
+body.workbench-mobile #app .inventory-page .table-toolbar .result-count {white-space:nowrap;}
 body.workbench-mobile .page-content .el-table {max-width:100%;--el-table-row-hover-bg-color:#f7f9fc;font-size:12px;}
 body.workbench-mobile .page-content .el-table .cell {line-height:21px;}
 body.workbench-mobile .page-content .el-table th.el-table__cell {font-size:11px;background:#f6f8fa;color:#788497;}
@@ -123,10 +128,7 @@ body.workbench-mobile .el-notification {max-width:calc(100vw - 24px);right:12px;
 body.workbench-mobile .el-message {max-width:calc(100vw - 24px);}
 body.workbench-mobile .selection-toolbar {flex-wrap:wrap;gap:8px;padding:10px 12px;}
 body.workbench-mobile .selection-toolbar .selection-toolbar-spacer {display:none;}
-body.workbench-mobile .personal-center .profile-grid {grid-template-columns:minmax(0,1fr);gap:12px;}
-body.workbench-mobile .personal-center .personal-panel {padding:18px;border-radius:13px;}
 body.workbench-mobile .personal-center .personal-tabs .el-tabs__content {padding-top:10px;}
-body.workbench-mobile .personal-center .identity-grid {gap:16px;margin:20px 0;}
 body.workbench-mobile .public-page-shell {min-height:100dvh;}
 body.workbench-mobile .public-page-shell .web-login {padding:24px 18px;background:#f3f5f8;}
 body.workbench-mobile .public-page-shell .login-panel {padding:28px 22px;border:1px solid #e4e9ef;border-radius:19px;box-shadow:0 10px 30px #20364d08;}

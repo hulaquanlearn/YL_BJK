@@ -8,7 +8,7 @@ async function setup(t){
  pool.query=async sql=>{state.dbCalls++;return sql.includes('FROM fermentation_knowledge_entries')?
   [sql.includes('k.entry_type=\'fault\'')?state.inquiryRows:state.row?[{...state.row}]:[]]:[[]]};
  const audit=require('../src/ai-call-audit').createStore(root),usage=require('../src/knowledge-usage').createUsage(root),inquiryUsage=require('../src/inquiry-usage').createInquiryUsage(root),app=express();app.use(express.json());
- const fetchImpl=async(url,options)=>{const body=JSON.parse(options.body);state.calls.push({url,options,body});const content=body.messages[0].content.includes('只为一个指定设备')?' {"ids":["8"]} ':'检查接插件。[知识#7]';return new Response(JSON.stringify({choices:[{message:{content}}],usage:{total_tokens:12}}),{status:state.fail?503:200})};
+ const fetchImpl=async(url,options)=>{const body=JSON.parse(options.body);state.calls.push({url,options,body});const prompt=body.messages[0].content;const content=prompt.includes('结合提供的设备资料')?JSON.stringify({analysis:'先保持停机，再由授权人员排查异响[1]。',citations:[{id:'8',excerptId:'S1-1'}]}):prompt.includes('站内没有命中')?' {"answer":"先核对设备铭牌与运行工况。"} ':'检查接插件。[知识#7]';return new Response(JSON.stringify({choices:[{message:{content}}],usage:{total_tokens:12}}),{status:state.fail?503:200})};
  app.use((req,_res,next)=>{const role=req.get('x-role');if(role)req.user={id:role==='admin'?1:role==='raw_grain'?2:3,role,username:'fixture'};next()});app.use((req,res,next)=>req.user?next():res.sendStatus(401));app.use('/api',require('../src/ai-call-audit').auditMiddleware(audit));app.use('/api',require('../src/routes/ai').createRouter({usage,inquiryUsage,fetchImpl}));app.use((e,_req,res,_next)=>res.status(e.status||500).json({msg:e.message}));
  const server=app.listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));const base='http://127.0.0.1:'+server.address().port;
  // Finish response/audit writes before removing the fixture directory. Separate
@@ -36,11 +36,15 @@ test('published mini clients keep an explicit new device out of the prior device
   const next=await ask({client:'miniprogram',history,question:equipment+'异响如何处理？'});
   assert.equal(next.status,200);assert.deepEqual(next.data.evidence,[]);
   assert.match(next.data.answer,new RegExp(equipment));assert.doesNotMatch(next.data.answer,/输送机/);
+  assert.match(next.data.answer,/AI 通用参考/);
+  const request=JSON.parse(state.calls.at(-1).body.messages[1].content);
+  assert.equal(request.subject,equipment);
+  assert.doesNotMatch(JSON.stringify(request),/输送机/);
  }
- assert.equal(state.calls.length,0);
+ assert.equal(state.calls.length,3);
  const followup=await ask({client:'miniprogram',history,question:'还是不行'});
  assert.equal(followup.data.evidence[0].sourceId,'8');
- assert.equal(state.calls.length,1);
+ assert.equal(state.calls.length,4);
 });
 test('stale, deleted, invalid or unparsed files do not call DeepSeek or charge a quota',async t=>{
  const {state,ask,usage}=await setup(t);for(const context of [{entryId:'7',revisionNo:2},{entryId:7,revisionNo:1}])assert.ok([400,409].includes((await ask({role:'raw_grain',context})).status));

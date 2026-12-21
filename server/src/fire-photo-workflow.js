@@ -126,7 +126,7 @@ async function processPhoto(pool, user, file, body, { recognize = R.recognizePho
    const abnormal = recognition.checks.filter(c => c.result === 'abnormal'), prefix = checkConfirmations.length ? '拍照点检' : 'AI识别', manualNote = checkConfirmations.length ? `；人工确认：${checkConfirmations.map(c => c.name).join('、')}` : '', remark = (abnormal.length ? `${prefix}${month}检查卡异常：${abnormal.map(c => `${c.name}×`).join('、')}` : `${prefix}${month}检查卡各项正常`) + manualNote;
    const input = { requestId: target.requestId, assetId, result: abnormal.length ? 'abnormal' : 'normal', remark, items: [{ assetId, result: abnormal.length ? 'abnormal' : 'normal', remark }], photoIds: [Number(photo.insertId)] };
    const record = await S.submitRecord(db, currentUser, pointId, target.cycleId, input, { recognition, now: new Date() });
-   return { status: 'completed', recognition, record, pointId, assetId, message: abnormal.length ? '已完成点检，状态已变绿；检查卡异常已登记待整改' : '已完成点检，状态已变绿' };
+   return { status: 'completed', recognition, record, pointId, assetId, message: abnormal.length ? '已完成点检，状态已变绿；检查卡异常已记录' : '已完成点检，状态已变绿' };
   }, { serializePhotoHash: photoHash });
  }
 }

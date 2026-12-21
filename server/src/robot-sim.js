@@ -358,7 +358,7 @@ function compileBlock(lines,index,end,stopWords){
       branches.push({cond:condition,body:inner.body});index=inner.index;
       while(index<=end){
         const token=readStatement(lines,index,end);const kw=((token.text.match(/^([A-Za-z_]\w*)/)||[])[1]||'').toUpperCase();
-        if(kw==='ELSEIF'){index=token.next;condition=parseExpression(conditionOf(token.text,'ELSEIF'));const nested=compileBlock(lines,index,end,new Set(['ELSEIF','ELSE','ENDIF']));branches.push({cond:condition,body:nested.body});index=nested.index;continue}
+        if(kw==='ELSEIF'){index=token.next;condition=parseExpression(conditionOf(token.text,'ELSEIF'));const nested=compileBlock(lines,index,end,new Set(['ELSEIF','ELSE','ENDIF']));branches.push({cond:condition,body:nested.body,line:token.line});index=nested.index;continue}
         if(kw==='ELSE'){index=token.next;const nested=compileBlock(lines,index,end,new Set(['ENDIF']));elseBody=nested.body;index=nested.index;continue}
         if(kw==='ENDIF'){index=token.next;break}
         body.push({t:'unsupported',line:statement.line,code:'if-structure',detail:'IF 结构不完整'});return {body,index}
@@ -477,6 +477,13 @@ function compileSimple(text,line){
   match=body.match(/^(VelSet|AccSet)\s+([\s\S]+)$/i);
   if(match)return {t:'motionSetting',line,instruction:match[1],args:parseArgs(match[2])};
   if(/^(StopMove|StartMove|AccSet|ConfL|ConfJ|SingArea|PathResolv|VelSet|StorePath|RestoPath|ClearPath|TPWrite|TPErase|CornerPathWarning|PathAccLim)\b/i.test(body))return {t:'nop',line,instruction:body.split(/\s+/)[0]};
+  match=body.match(/^TPReadFK\s+gaodu_a2\s*,(.+)$/i);
+  if(match){
+    const args=splitTopLevel(match[1]).map(x=>x.trim());
+    if(args.length===6&&args.slice(1,4).every(x=>/^stEmpty$/i.test(x))&&args.slice(4).every(x=>/^"[^"]+"$/.test(x))){
+      return {t:'heightKey',line,keys:[4,5]};
+    }
+  }
   if(/^(IError|ISignalGI|ISignalGO|ISignalAI|ISignalAO|ISignalEq|GetTrapData|ReadErrData|TPReadNum|TPReadFK|GetTime|ClkRead|Rand|fRandomGenerator|PackRawBytes|UnPackRawBytes|ClearRawBytes|GetRawBytes)\b/i.test(body))return {t:'blocked',line,code:'unsupported-instruction',detail:body.split(/\s+/)[0]};
   match=body.match(/^(?:LOCAL\s+)?(VAR|PERS|CONST)\s+[A-Za-z_]\w*\s+([A-Za-z_]\w*)/);
   if(match)return {t:'nop',line,instruction:'DECL'};
@@ -494,7 +501,7 @@ function flattenNodes(nodes,routine,code){
       for(let index=0;index<node.branches.length;index++){
         const branch=node.branches[index];
         branchJumps.push(code.length);
-        code.push({op:'jumpIfNot',expr:branch.cond,line:node.line,target:null});
+        code.push({op:'jumpIfNot',expr:branch.cond,line:branch.line||node.line,target:null});
         flattenNodes(branch.body,routine,code);
         if(index<node.branches.length-1||node.elseBody){const jump={op:'jump',line:node.line,target:null};code.push(jump);endJumps.push(jump)}
       }
@@ -577,6 +584,11 @@ function compileProgram(report){
       legacyBaseMod={applied:missing,fileId:legacyFile.id,file:legacyFile.name,provenance:compatibility.provenance};
     }
   }
+  const height=compatibility?.heightFile;
+  if(legacyBaseMod&&height?.routines?.[0]?.legacy?.textSha256==='22839f094a653f31f4bc9538f0e1d5d252d5654afb819a872c79cb29e0687ee3'&&!routines.has('name:T_ROB1:duqu_zaomian_gaodu')){
+    compileFile(height,new Set(['duqu_zaomian_gaodu']));
+    legacyBaseMod.heightSource=height.routines[0].legacy;
+  }
   return {routines,globals,frames,signalTypes,sourceHash:report.sha256,legacyBaseMod};
 }
 function collectLocalDefaults(lines,definition){
@@ -596,7 +608,7 @@ function collectLocalDefaults(lines,definition){
 }
 const compileCache=new Map();
 function programFor(report){
-  const key=String(report.sha256||'')+':'+(report.simulationCompatibility?.provenance?.assembledSourceSha256||'native');
+  const key=String(report.sha256||'')+':'+(report.simulationCompatibility?.provenance?.assembledSourceSha256||'native')+':'+(report.simulationCompatibility?.heightFile?.routines?.[0]?.legacy?.textSha256||'');
   if(compileCache.has(key))return compileCache.get(key);
   const program=compileProgram(report);compileCache.set(key,program);
   if(compileCache.size>6)compileCache.delete(compileCache.keys().next().value);
@@ -621,6 +633,9 @@ function lookupVariable(env,name){
   if(frame?.optionalArguments?.[key]===false)throw new Blocked('optional-absent','未提供可选参数 '+name+'，请先用 Present 检查');
   if(frame&&Object.prototype.hasOwnProperty.call(frame.locals,key))return frame.locals[key];
   if(env.globals&&Object.prototype.hasOwnProperty.call(env.globals,key))return env.globals[key];
+  if(key==='gi256_271_robot_zuoye_lei_bie'&&env.signals[key]===undefined&&env.program.routines.get(frame?.routineId)?.fileId==='legacy:height-20250929'){
+    throw new Blocked('job-input','请提供作业类别 GI256_271_robot_zuoye_lei_bie');
+  }
   if(env.program.signalTypes[key]!==undefined)return env.signals[key]!==undefined?env.signals[key]:0;
   if(Object.prototype.hasOwnProperty.call(env.signals,key))return env.signals[key];
   const mode={op_undef:0,op_auto:1,op_man_prog:2,op_man_test:3};if(Object.prototype.hasOwnProperty.call(mode,key))return mode[key];
@@ -751,7 +766,7 @@ function evalCall(node,env){
   }
   if(upper==='CDATE')return new Date(env.state?.epochMs||Date.now()).toISOString().slice(0,10);
   if(upper==='DIM'){let v=args[0];for(let i=1;i<num(args[1]);i++)v=v?.items?.[0];return v?.items?.length||0}
-  if(upper==='DUQU1'&&env.state?.cell){const raw=num(args[0]),signed=raw>32767?raw-65536:raw;env.events.push({type:'substitution',routine:'duqu1',message:'受保护配方转换：离线有符号模拟值 '+signed});return signed}
+  if(upper==='DUQU1'&&env.state?.cell&&(!env.state.verification||(env.program.legacyBaseMod&&!env.program.routines.has('name:'+env.task+':duqu1')))){const raw=num(args[0]),signed=raw>32767?raw-65536:raw;env.events.push({type:'substitution',routine:'duqu1',message:'受保护配方转换：离线有符号模拟值 '+signed});return signed}
   if(upper==='NUMTOSTR')return num(args[0]).toFixed(Math.max(0,Math.min(15,num(args[1])||0)));
   if(upper==='VALTOSTR')return String(args[0]);
   if(upper==='CLKREAD'){const c=args[0];return (c?.elapsed||0)+(c?.running?(env.state?.virtualTime||0)-c.started:0)}
@@ -802,6 +817,7 @@ function evalCall(node,env){
   if(upper==='NUM')return num(args[0]);
   const user=env.program.routines.get('name:'+env.task+':'+node.name.toLowerCase());
   if(user)return evalFunction(user,args,named,env,node.args,node.named);
+  if(env.state?.verification&&['DUQU1','MIDPOSCAL'].includes(upper))throw new Blocked('protected-function','当前备份中找不到 '+node.name+' 的可读源码，已停在调用行');
   throw new Blocked('unsupported-function','未实现的函数 '+node.name);
 }
 function posOf(value){return value&&Array.isArray(value.pos)?value.pos:[0,0,0]}
@@ -952,8 +968,16 @@ function coerceVariableValue(type,value){
   if(Array.isArray(value)){const numbers=value.map(Number);if(numbers.every(Number.isFinite))return {kind:'array',items:numbers}}
   return undefined;
 }
-function createSimulation(report,{routine='',signals={},parameters={},joints=null,variables={},automation=null,toolType='tool-640',operatingMode=automation?1:2}={}){
-  let program;try{program=programFor(report)}catch(error){return {error:{code:error instanceof Blocked?error.code:'compile',message:error.message}}}
+// The selected backup is the only program source unless the user explicitly
+// selected the matched author copy. programFor caches those variants separately.
+function executionProgram(report,authorSource,verification){
+  // Preview keeps the original transition fallback and local height substitute.
+  if(!verification)return programFor(report.simulationCompatibility?{...report,simulationCompatibility:{...report.simulationCompatibility,heightFile:null}}:report);
+  return programFor(authorSource||!report.simulationCompatibility?report:{...report,simulationCompatibility:null});
+}
+function createSimulation(report,{routine='',signals={},parameters={},joints=null,variables={},automation=null,executionMode='preview',diagnosticFeed=false,toolType='tool-640',operatingMode=automation?1:2}={}){
+  const verification=executionMode==='verify'||executionMode==='diagnose';
+  let program;try{program=executionProgram(report,automation?.authorSource===true,verification)}catch(error){return {error:{code:error instanceof Blocked?error.code:'compile',message:error.message}}}
   const entry=findRoutine(program,routine);
   if(!entry)return {error:{code:'unknown-routine',message:'未找到指定例程'}};
   if(entry.kind!=='PROC')return {error:{code:'not-proc',message:'只能从 PROC 开始仿真'}};
@@ -977,17 +1001,55 @@ function createSimulation(report,{routine='',signals={},parameters={},joints=nul
   const locals={},optionalArguments={};for(const parameter of entry.parameters){const key=parameter.name.toLowerCase(),present=Object.prototype.hasOwnProperty.call(suppliedParameters,key);locals[key]=present?suppliedParameters[key]:defaultValue(parameter.type,null);if(parameter.optional)optionalArguments[key]=present}
   for(const [key,item] of Object.entries(entry.localDefaults||{}))if(!(key in locals))locals[key]=cloneValue(item.value);
   const state={epochMs:Date.now(),virtualTime:0,schema:SIM_SCHEMA,sourceHash:report.sha256,task,entryId:entry.id,robotJoints:initialJoints.slice(),stack:[{routineId:entry.id,pc:0,locals,optionalArguments,robotJoints:initialJoints.slice()}],globals:stateGlobals,signals:normalizeSignals(signals),solveCache:{},pendingSolve:null,wait:null,forState:{},testState:{},traps:{},toolType:toolType==='tool-700'?'tool-700':'tool-640',operatingMode};
-  if(program.legacyBaseMod)state.legacyBaseMod={applied:program.legacyBaseMod.applied,fileId:program.legacyBaseMod.fileId,sources:program.legacyBaseMod.provenance.routines.map(item=>({name:item.name,file:item.file,lineStart:item.moduleLineStart,lineEnd:item.moduleLineEnd,sha256:item.textSha256})),sourcePackageSha256:program.legacyBaseMod.provenance.packageSha256,note:'BaseMod 受保护；guodu/guodu_SAFE/MidPosCal 按 2025-09-29 同程序未加密源码执行，逐字节一致性未确认'};
+  state.verification=verification;
+  if(executionMode==='diagnose'){
+    state.diagnosis=true;
+    state.diagnosticFeed=diagnosticFeed===true;
+    state.signals={};
+  }
+  state.authorSource=verification&&!!program.legacyBaseMod;
+  if(program.legacyBaseMod)state.legacyBaseMod={heightSource:program.legacyBaseMod.heightSource,applied:program.legacyBaseMod.applied,fileId:program.legacyBaseMod.fileId,sources:program.legacyBaseMod.provenance.routines.map(item=>({name:item.name,file:item.file,lineStart:item.moduleLineStart,lineEnd:item.moduleLineEnd,sha256:item.textSha256})),sourcePackageSha256:program.legacyBaseMod.provenance.packageSha256,note:'BaseMod 受保护；guodu/guodu_SAFE/MidPosCal 按 2025-09-29 同程序未加密源码执行，逐字节一致性未确认'};
   try{state.cell=createCell(report,automation);if(state.cell)seedCell(state)}catch(error){return {error:{code:'automation-invalid',message:error.message}}}
+  if(state.diagnosis){
+    try{applyDiagnosticInputs(state,program,normalizeSignals(signals))}
+    catch(error){return {error:{code:error.code,message:error.message}}}
+  }
   return {state,stop:{type:'ready',line:entry.startLine,routine:entry.name},legacyBaseMod:program.legacyBaseMod||null};
 }
 function cloneValue(value){return value==null?value:JSON.parse(JSON.stringify(value))}
+// Diagnostic inputs are a reversible overlay on seeded and simulated values.
+function applyDiagnosticInputs(state,program,supplied){
+  const saved=state.inputDefaults??={};
+  for(const [name,value] of Object.entries(saved)){
+    if(Object.hasOwn(supplied,name))continue;
+    if(value===null)delete state.signals[name];
+    else state.signals[name]=value;
+    delete saved[name];
+  }
+  for(const [name,value] of Object.entries(supplied)){
+    const type=program.signalTypes[name]||name.match(/^(di|gi|ai)/i)?.[0].toUpperCase();
+    if(!['DI','GI','AI'].includes(type))continue;
+    if((type==='DI'&&value!==0&&value!==1)||(type==='GI'&&!Number.isInteger(value)))throw new Blocked('signal-invalid','模拟输入值无效 '+name);
+    if(!Object.hasOwn(saved,name))saved[name]=state.signals[name]??null;
+    state.signals[name]=value;
+  }
+  return new Set(Object.keys(saved));
+}
+function diagnosticFeedEnabled(state){
+  return state.diagnosis===true&&state.diagnosticFeed===true;
+}
 // Offline automation-only empty-bucket return. The real controller does not execute this injection;
 // it only calls a routine that already exists in the backup (GoFeedCnv2), preserving source and ZIP.
 function requestCellAutoFeed(state,env,routine){
   const cell=state.cell;
-  if(!cell||cell.complete||cell.receiving||cell.autoFeedInjected)return false;
-  if(!state.signals.do22_boji_zz_dk||!cellBucketEmpty(cell))return false;
+  if(state.verification){
+    if(!diagnosticFeedEnabled(state))return false;
+    // With device feedback disabled, only an explicit empty signal can trigger a return.
+    const empty=state.signals.di20_boqi_wuliao===1;
+    if(!empty)state.diagnosticFeedLatched=false;
+    if(!empty||state.diagnosticFeedLatched||cell?.complete||cell?.receiving||state.signals.do99_bopi_zhuangliao)return false;
+  }else if(!cell||cell.complete||cell.receiving||cell.autoFeedInjected||!cellBucketEmpty(cell))return false;
+  if(!state.signals.do22_boji_zz_dk)return false;
   if(!/^JS_pd1$/i.test(String(routine?.name||'')))return false;
   if(env.frames.some(frame=>frame.autoFeedRoutine))return false;
   const feed=[...env.program.routines.values()].find(item=>/^gofeedcnv2$/i.test(item.name));
@@ -996,7 +1058,8 @@ function requestCellAutoFeed(state,env,routine){
   for(const [key,item] of Object.entries(feed.localDefaults||{}))locals[key]=cloneValue(item.value);
   const frame={routineId:feed.id,pc:0,locals,robotJoints:(env.frames.at(-1)?.robotJoints||REFERENCE_JOINTS).slice(),autoFeedRoutine:feed.id};
   env.frames.push(frame);
-  cell.autoFeedInjected=true;
+  if(state.verification)state.diagnosticFeedLatched=true;
+  else cell.autoFeedInjected=true;
   env.events.push({type:'cell',stage:'空斗自动返回接料',autoFeed:true,line:frame.pc});
   return true;
 }
@@ -1018,25 +1081,29 @@ function validateState(state,sourceHash){
 function stopWith(stop,routine){return routine?{fileId:routine.fileId,routine:routine.name,...stop}:stop}
 function needsFor(error){
   const message=String(error.message||'');
+  if(error.code==='job-input')return [{kind:'signal',name:'GI256_271_robot_zuoye_lei_bie',type:'GI',reason:'作者源码按 1 或 2 分支，其他值执行 Stop'}];
   if(error.code==='unknown-variable'){const name=(message.match(/未声明变量\s*(\S+)/)||[])[1]||'';return [{kind:'input',name,type:'variable',reason:message}]}
   if(error.code==='motion-target')return [{kind:'input',name:'target',type:'robtarget',reason:message}];
   if(error.code==='unknown-frame'){const name=(message.match(/未找到\S*\s+(\S+)/)||[])[1]||'';return [{kind:'input',name,type:'tool/wobj',reason:message}]}
   if(error.code==='var-parameter')return [{kind:'input',name:'VAR',type:'parameter',reason:message}];
   return null;
 }
-function advanceSimulation(report,{state,signals={},solve=null,solveResult=null,maxSteps=MAX_STEPS,stopOnMotion=true,elapsed=0}={}){
+function advanceSimulation(report,{state,signals={},solve=null,solveResult=null,maxSteps=MAX_STEPS,stopOnMotion=true,elapsed=0,manualFeedback=false,operatorKey}={}){
   solveResult=solveResult??solve;
   if(!state||typeof state!=='object')throw new Blocked('state-invalid','缺少仿真状态');
   const limit=maxSteps===undefined||maxSteps===null?MAX_STEPS:Number(maxSteps);
   if(!Number.isInteger(limit)||limit<1||limit>MAX_STEPS)throw new Blocked('max-steps-invalid','maxSteps 必须是 1 到 '+MAX_STEPS+' 的整数');
   stopOnMotion=stopOnMotion!==false;
-  const program=programFor(report);
   validateState(state,report.sha256);
+  if(state.authorSource&&state.legacyBaseMod?.heightSource?.textSha256!==report.simulationCompatibility?.heightFile?.routines?.[0]?.legacy?.textSha256)throw new Blocked('state-stale','测高源码已更新，请重新开始');
+  if(state.verification&&((!diagnosticFeedEnabled(state)&&state.stack.some(frame=>frame.autoFeedRoutine))||state.legacyBaseMod&&!state.authorSource))throw new Blocked('state-stale','预演来源已更新，请重新开始');
+  const program=executionProgram(report,state.authorSource===true,state.verification);
   if(Object.keys(state.syntheticRoutines||{}).length)throw new Blocked('state-stale','模拟过渡已停用，请重新开始以读取原程序');
   if(!Number.isFinite(Number(elapsed))||Number(elapsed)<0||Number(elapsed)>60)throw new Blocked('time-invalid','模拟时间增量应为 0–60 秒');
   state.virtualTime=(state.virtualTime||0)+Number(elapsed);
   if(state.cell){try{createCell(report,{profile:state.cell.profile,targetHeight:state.cell.targetHeight,barrel:state.cell.barrel})}catch(error){throw new Blocked('automation-invalid',error.message)}}
   const env={state,program,task:state.task,frames:state.stack,signals:state.signals,solveCache:state.solveCache,events:[],forState:state.forState,testState:state.testState,globals:state.globals,globalMeta:program.globals[state.task]||{},motionConfig:report.motionConfig,jointLimits:axisLimits(report)};
+  if(state.wait?.kind==='height-key')env.operatorKey=operatorKey;
   const topRoutine=()=>program.routines.get(state.stack[state.stack.length-1].routineId);
   if(state.pendingSolve){
     if(!solveResult)return {state,events:[],stop:stopWith({type:'robot-solve',request:state.pendingSolve.request,line:state.pendingSolve.line,instruction:state.pendingSolve.instruction||null},topRoutine())};
@@ -1063,7 +1130,24 @@ function advanceSimulation(report,{state,signals={},solve=null,solveResult=null,
     const keys=Object.keys(state.solveCache);if(keys.length>MAX_SOLVE_CACHE)for(const key of keys.slice(0,keys.length-MAX_SOLVE_CACHE))delete state.solveCache[key];
     state.pendingSolve=null;
   }
-  Object.assign(state.signals,normalizeSignals(signals));
+  const supplied=normalizeSignals(signals);
+  if(state.diagnosis)env.feedbackOverrides=applyDiagnosticInputs(state,program,supplied);
+  else{
+    Object.assign(state.signals,supplied);
+    env.feedbackOverrides=manualFeedback===true?new Set(Object.keys(supplied).filter(name=>/^(DI|GI|AI)$/.test(program.signalTypes[name]||'')||name==='di177_zaomian_celiang_ok')):null;
+  }
+  // A call may already have changed the active frame by the time a single
+  // step returns. Keep the executed line separate from the new cursor.
+  let executed=null;
+  function stepLocation(){
+    if(!executed)return {};
+    for(let i=state.stack.length-1;i>=0;i--){
+      const frame=state.stack[i],routine=program.routines.get(frame.routineId);
+      const next=routine?.instructions[frame.pc];
+      if(next?.line)return {...executed,next:stopWith({line:next.line},routine)};
+    }
+    return executed;
+  }
   let steps=0,motions=0;
   while(steps++<limit){
     if(env.events.length>=MAX_EVENTS)return {state,events:env.events,stop:stopWith({type:'limit',code:'events-limit',message:'单次返回事件过多，可继续'},topRoutine())};
@@ -1075,12 +1159,12 @@ function advanceSimulation(report,{state,signals={},solve=null,solveResult=null,
     if(frame.pc>=routine.instructions.length){
       if(env.frames.length===1)return {state,events:env.events,stop:stopWith({type:'end',reason:'end',line:routine.endLine},routine)};
       for(const binding of frame.varBindings||[])writeBack(env,binding.frameIndex,binding.name,frame.locals[binding.localKey]);
-      env.frames.pop();continue;
+      env.frames.pop();
+      if(limit===1)steps--; // returning from a finished frame isn't a source step
+      continue;
     }
-    updateCell(state,env.events);
-    // 离线自动模式：空斗仍在铺料路径中时，及时调用程序已有的 GoFeedCnv2 安全接料例程。
-    // 只用于 automation 仿真；不修改 ZIP/程序源码，也不代表现场 PLC 已有此调度。
-    if(requestCellAutoFeed(state,env,routine))continue;
+    updateCell(state,env.events,env.feedbackOverrides);
+    if(requestCellAutoFeed(state,env,routine)){if(limit===1)steps--;continue;}
     const instruction=routine.instructions[frame.pc];
     const instructionName=instruction.node&&instruction.node.instruction?instruction.node.instruction:instruction.op;
     // 每次最多执行一段运动：下一条运动必须先返回给前端，避免 pc 越过前端未处理的运动。
@@ -1089,10 +1173,21 @@ function advanceSimulation(report,{state,signals={},solve=null,solveResult=null,
     try{result=executeInstruction(instruction,env,frame,routine,state)}
     catch(error){
       if(error instanceof SolveNeeded){state.pendingSolve={request:error.request,key:error.key,line:instruction.line,routine:routine.name,fileId:routine.fileId,instruction:instructionName};return {state,events:env.events,stop:stopWith({type:'robot-solve',request:error.request,line:instruction.line},routine)}}
-      if(error instanceof Blocked){const needs=needsFor(error);return {state,events:env.events,stop:stopWith({type:'blocked',code:error.code,message:error.message,line:instruction.line,...(needs?{needs}:{})},routine)}}
+      if(error instanceof Blocked){
+        const needs=needsFor(error);
+        const reason=error.code==='job-input'?{type:'wait',kind:'job'}:{type:'blocked'};
+        return {state,events:env.events,stop:stopWith({...reason,code:error.code,message:error.message,line:instruction.line,...(needs?{needs}:{})},routine)};
+      }
       throw error;
     }
+    if(routine.fileId==='legacy:height-20250929'&&instruction.line&&instruction.op!=='jump'){
+      const target=instruction.node?.target?.name;
+      const value=target&&!instruction.node.target.segments.length?env.globals[target.toLowerCase()]:null;
+      env.events.push({type:'height-step',fileId:routine.fileId,routine:routine.name,line:instruction.line,op:instruction.op,
+       ...(typeof value==='number'||typeof value==='boolean'?{target:target.toLowerCase(),value}:{}),waiting:result==='stop'});
+    }
     if(result==='stop')return {state,events:env.events,stop:stopWith(state.stop,routine)};
+    if(limit===1)executed=stopWith({line:instruction.line,instruction:instructionName},routine);
     if(result==='jumped')continue;
     if(result==='pop'){
       if(env.frames.length===1)return {state,events:env.events,stop:stopWith({type:'end',reason:'return',line:instruction.line},routine)};
@@ -1107,10 +1202,10 @@ function advanceSimulation(report,{state,signals={},solve=null,solveResult=null,
       // through every short motion request. Never evict during a solve retry.
       const completedKeys=Object.keys(state.solveCache);
       for(const key of completedKeys.slice(0,-16))delete state.solveCache[key];
-      if(stopOnMotion)return {state,events:env.events,stop:stopWith({type:'yield',reason:'motion',line:instruction.line,instruction:instructionName},routine)};
+      if(stopOnMotion)return {state,events:env.events,stop:stopWith({type:'yield',reason:'motion',line:instruction.line,instruction:instructionName,...stepLocation()},routine)};
     }
   }
-  return {state,events:env.events,stop:stopWith({type:'limit',code:'step-limit',message:'单次执行步数达到上限，可继续'},topRoutine())};
+  return {state,events:env.events,stop:stopWith({type:'limit',code:'step-limit',message:'单次执行步数达到上限，可继续',...stepLocation()},topRoutine())};
 }
 function executeInstruction(instruction,env,frame,routine,state){
   const node=instruction.node||{};
@@ -1135,6 +1230,18 @@ function executeInstruction(instruction,env,frame,routine,state){
     case 'assign':assignPath(env,node.target,evalExpression(node.expr,env));return null;
     case 'motion':return executeMotion(node,env,frame,state,routine);
     case 'io':applyIo(env,node);return null;
+    case 'heightKey':{
+      if(!/^zaomian_gaodu_TP2$/i.test(routine.name))throw new Blocked('unsupported-instruction','TPReadFK');
+      if(!node.keys.includes(env.operatorKey)){
+        state.wait={kind:'height-key',line:node.line};
+        state.stop={type:'wait',kind:'height-key',line:node.line,keys:node.keys,
+          message:'测高差值异常，等待示教器按键'};
+        return 'stop';
+      }
+      assignVariable(env,'gaodu_a2',env.operatorKey);
+      env.events.push({type:'operator-key',line:node.line,routine:routine.name,value:env.operatorKey});
+      env.operatorKey=undefined;state.wait=null;return null;
+    }
     case 'wait':return executeWait(node,env,frame,state);
     case 'pulse':env.events.push({type:'io',signal:node.name,value:1,pulse:num(evalExpression(node.seconds,env)),line:node.line});state.signals[node.name.toLowerCase()]=0;return null;
     case 'trigger':env.events.push({type:'trigger',fileId:routine.fileId,routine:routine.name,line:node.line,name:node.name});return null;
@@ -1200,9 +1307,27 @@ function executeMotion(node,env,frame,state,routine){
   const toolName=toolArg&&toolArg.raw?((toolArg.raw.match(/^([A-Za-z_]\w*)/)||[])[1]||'tool0'):'tool0';
   const wobjName=toolArg&&toolArg.wobjName?toolArg.wobjName:'wobj0';
   const tool=frameValue(env,toolName,'tool'),wobj=frameValue(env,wobjName,'wobj');
-  let speed=args[1]?describeArg(args[1]):'';
-  try{const value=evalExpression(args[1].expr,env);if(value?.kind==='speeddata')speed={ref:speed,tcp:value.v_tcp,orientation:value.v_ori}}catch{}
-  speed={...(typeof speed==='object'?speed:{ref:speed}),...state.motionSettings};
+  let speed;
+  if(!state.verification){
+    speed=args[1]?describeArg(args[1]):'';
+    try{const value=evalExpression(args[1].expr,env);if(value?.kind==='speeddata')speed={ref:speed,tcp:value.v_tcp,orientation:value.v_ori}}catch{}
+    speed={...(typeof speed==='object'?speed:{ref:speed}),...state.motionSettings};
+  }else{
+    const ref=describeArg(args[1]);
+    let data;
+    try{data=evalExpression(args[1].expr,env)}catch(error){
+      if(!(error instanceof Blocked)||!/^v\d+(?:\.\d+)?$/i.test(ref))throw error;
+    }
+    speed={ref,...state.motionSettings};
+    if(data?.kind==='speeddata'){
+      speed.tcp=data.v_tcp;speed.orientation=data.v_ori;
+    }else if(data?.kind==='array'&&data.items.length===4){
+      [speed.tcp,speed.orientation]=data.items;
+    }else if(!/^v\d+(?:\.\d+)?$/i.test(ref)||!(Number(ref.slice(1))>0)){
+      throw new Blocked('motion-speed','无法解析程序速度 '+ref);
+    }
+    if('tcp' in speed&&![speed.tcp,speed.orientation].every(v=>Number.isFinite(v)&&v>0))throw new Blocked('motion-speed','运动速度必须为正数');
+  }
   const zone=describeArg(args[trigger?3:2]),code=(instruction+' '+args.map(arg=>String(arg.raw||describeArg(arg))).join(',')+';').slice(0,4000);
   const flags=String(targetArg.raw||'');
   if(/\\PDispOn|\\PDispOff|\\EOffsOn|\\CorrCon|\\CorrDiscon/i.test(flags))throw new Blocked('unsupported-flag','本版本不支持 ProgDisp/EOffs/Corr 标志');
@@ -1216,7 +1341,7 @@ function executeMotion(node,env,frame,state,routine){
     if(to.some((q,i)=>q<env.jointLimits[i][0]||q>env.jointLimits[i][1]))throw new Blocked('joint-limit','MoveAbsJ 超出当前备份/型号轴限位');
     syncRobotJoints(env,state,to);
     const tag=potPathKind(routine.name,routine.file);
-    const event={type:'motion',fileId:routine.fileId,file:routine.file,code,routine:routine.name,line:node.line,instruction:'MoveAbsJ',trigger:trigger?describeArg(args[2]):null,from,to,joints:to,pose:null,speed,zone,tool:toolName,wobj:wobjName};
+    const event={type:'motion',fileId:routine.fileId,file:routine.file,code,routine:routine.name,line:node.line,instruction:'MoveAbsJ',toolPose:poseOfFrame(tool),trigger:trigger?describeArg(args[2]):null,from,to,joints:to,pose:null,speed,zone,tool:toolName,wobj:wobjName};
     if(routine.legacy){event.sourceFile=routine.legacy.sourceFile;event.sourceLine=routine.legacy.sourceLineStart+(node.line-routine.startLine);}
     const report=jointReport(from,to,'MoveAbsJ');if(report){event.jointDelta=report.delta;if(report.warning)event.branchWarning=report.warning}
     attachPotTelemetry(state,event,tag);
@@ -1227,7 +1352,7 @@ function executeMotion(node,env,frame,state,routine){
   if(!isRT(target))throw new Blocked('motion-target',instruction+' 需要 robtarget');
   const wobjPose=poseOfFrame(wobj),toolPose=poseOfFrame(tool);
   const tcpBase=poseMul(wobjPose,{pos:target.pos,quat:target.quat});let surfaceFollow=null;
-  if(state.cell&&/^MoveL|^MoveJ/i.test(instruction)){
+  if(!state.verification&&state.cell&&/^(MoveL|MoveJ)/i.test(instruction)){
     const raw=String(targetArg.raw||''),approach=/pBarrelAppr_[LR]\b/i.test(raw);
     if(/nDisZOffs\b/i.test(raw)||approach){
       const pot=state.globals[state.cell.barrel==='right'?'wobjbarrelr':'wobjbarrell'];
@@ -1244,7 +1369,7 @@ function executeMotion(node,env,frame,state,routine){
   const joints=/^(MoveJ|TriggJ)$/i.test(instruction)?normalizeJointTurns(solvedJoints,from,env.jointLimits):solvedJoints;
   syncRobotJoints(env,state,joints);
   const tag=potPathKind(routine.name,routine.file);
-  const event={type:'motion',fileId:routine.fileId,file:routine.file,code,routine:routine.name,line:node.line,instruction,trigger:trigger?describeArg(args[2]):null,from,to:joints,joints,pose:{pos:target.pos,quat:target.quat},flange:{pos:flange.pos,quat:flange.quat},toolPose:{pos:toolPose.pos,quat:toolPose.quat},wobjPose:{pos:wobjPose.pos,quat:wobjPose.quat},straight:/^MoveL|^TriggL/i.test(instruction),tcpBase,surfaceFollow, target:{pos:target.pos,quat:target.quat},speed,zone,tool:toolName,wobj:wobjName};
+  const event={type:'motion',fileId:routine.fileId,file:routine.file,code,routine:routine.name,line:node.line,instruction,trigger:trigger?describeArg(args[2]):null,from,to:joints,joints,pose:{pos:target.pos,quat:target.quat},flange:{pos:flange.pos,quat:flange.quat},toolPose:{pos:toolPose.pos,quat:toolPose.quat},wobjPose:{pos:wobjPose.pos,quat:wobjPose.quat},straight:/^MoveL|^TriggL/i.test(instruction),tcpBase,surfaceFollow,target:{pos:target.pos,quat:target.quat},speed,zone,tool:toolName,wobj:wobjName};
   if(routine.legacy){event.sourceFile=routine.legacy.sourceFile;event.sourceLine=routine.legacy.sourceLineStart+(node.line-routine.startLine);}
   const report=jointReport(from,joints,instruction);if(report){event.jointDelta=report.delta;if(report.warning)event.branchWarning=report.warning}
   attachPotTelemetry(state,event,tag);
@@ -1260,11 +1385,70 @@ function describeArg(arg){
   const parsed=arg.expr;if(parsed&&parsed.type==='var'&&!parsed.segments.length)return parsed.name;
   return raw.slice(0,60);
 }
+const reverseWaitComparison={'=':'=','<>':'<>','<':'>','>':'<','<=':'>=','>=':'<='};
+const negateWaitComparison={'=':'<>','<>':'=','<':'>=','>':'<=','<=':'>','>=':'<'};
+function waitSignal(env,name,operator,expected,fallbackType){
+  const key=name.toLowerCase(),current=env.signals[key];
+  return {kind:'signal',name,type:env.program.signalTypes[key]||fallbackType||'',current:current??0,defaulted:current==null,
+    ...(operator?{operator,expected}:{})};
+}
+function inspectWaitUntil(expression,env){
+  const needs=new Map(),frame=env.frames.at(-1);
+  let incomplete=false;
+  // The actual condition already ran. Inspect only scalar expressions with no
+  // calls or indexed paths so a diagnostic cannot execute RAPID a second time.
+  function isPure(node){
+    if(['number','bool','string'].includes(node.type))return true;
+    if(node.type==='var')return !node.segments.length;
+    if(node.type==='unary')return isPure(node.value);
+    return node.type==='binary'&&isPure(node.left)&&isPure(node.right);
+  }
+  function valueOf(node){
+    if(!isPure(node))return undefined;
+    try{return evalExpression(node,env)}catch(error){if(!(error instanceof Blocked))throw error}
+  }
+  function signalName(node){
+    if(node.type!=='var'||node.segments.length)return null;
+    const key=node.name.toLowerCase();
+    if(Object.hasOwn(frame?.locals||{},key)||Object.hasOwn(env.globals,key))return null;
+    return Object.hasOwn(env.program.signalTypes,key)||Object.hasOwn(env.signals,key)?node.name:null;
+  }
+  function add(name,operator,expected){
+    const key=name.toLowerCase(),previous=needs.get(key);
+    if(previous&&(previous.operator!==operator||previous.expected!==expected)){operator=undefined;expected=undefined;}
+    needs.set(key,waitSignal(env,previous?.name||name,operator,expected));
+  }
+  function visit(node,wanted){
+    const value=valueOf(node);
+    if(value!==undefined&&boolValue(value)===wanted)return;
+    if(node.type==='unary'&&node.op==='NOT'){visit(node.value,!wanted);return}
+    if(node.type==='binary'&&(node.op==='AND'||node.op==='OR')){
+      visit(node.left,wanted);visit(node.right,wanted);return;
+    }
+    if(node.type==='binary'&&Object.hasOwn(reverseWaitComparison,node.op)){
+      const left=signalName(node.left),right=signalName(node.right),operator=wanted?node.op:negateWaitComparison[node.op];
+      if(left||right){
+        const target=!(left&&right)?valueOf(left?node.right:node.left):undefined;
+        const known=Number.isFinite(target)||typeof target==='boolean';
+        if(left)add(left,known?operator:undefined,known?Number(target):undefined);
+        if(right)add(right,known?reverseWaitComparison[operator]:undefined,known?Number(target):undefined);
+        if(!known)incomplete=true;
+        return;
+      }
+    }
+    const signal=signalName(node);
+    if(signal){add(signal,wanted?'<>':'=',0);return}
+    incomplete=true;
+  }
+  visit(expression,true);
+  return {needs:[...needs.values()],diagnosticPartial:incomplete};
+}
 function executeWait(node,env,frame,state){
   if(node.timeout){const now=state.virtualTime||0;if(state.wait?.line===node.line&&state.wait.since!==undefined&&now-state.wait.since>=num(evalExpression(node.timeout,env))){state.wait=null;if(node.timeFlag){assignVariable(env,node.timeFlag,true);return null}throw new Blocked('wait-timeout','等待超时')}if(node.timeFlag)assignVariable(env,node.timeFlag,false)}
   if(node.kind==='time'){
     if(state.wait&&state.wait.kind==='time'&&state.wait.line===node.line){consumeCellPause(state,state.wait.seconds);state.virtualTime=(state.virtualTime||0)+state.wait.seconds;state.wait=null;return null}
     const seconds=num(evalExpression(node.seconds,env));
+    if(!Number.isFinite(seconds)||seconds<0)throw new Blocked('wait-time','WaitTime 等待时间无效');
     state.wait={kind:'time',line:node.line,seconds};
     state.stop={type:'wait',kind:'time',line:node.line,seconds,message:'等待 '+seconds+' 秒（模拟时间）'};
     return 'stop';
@@ -1272,14 +1456,17 @@ function executeWait(node,env,frame,state){
   if(node.kind==='until'){
     if(boolValue(evalExpression(node.expr,env))){state.wait=null;return null}
     state.wait={kind:'until',line:node.line,since:state.wait?.line===node.line?state.wait.since:(state.virtualTime||0)};
-    const cameraWait=Math.min(...[state.cell?.infrared?.moveReadyAt,state.cell?.sensors?.height?.readyAt,state.cell?.sensors?.temperature?.readyAt].map(t=>t-(state.virtualTime||0)).filter(t=>t>0),Infinity);
-    state.stop={type:'wait',kind:'until',line:node.line,...(state.cell?.receiving&&!state.signals.di103_boqi_liao_man?{autoSeconds:Math.max(.01,state.cell.readyAt-(state.virtualTime||0))}:Number.isFinite(cameraWait)?{autoSeconds:cameraWait}:{}),message:'等待条件成立'};
+    const measuring=env.program.routines.get(frame.routineId)?.fileId==='legacy:height-20250929'&&node.timeout;
+    const deadline=measuring?num(evalExpression(node.timeout,env))-(state.virtualTime-state.wait.since):Infinity;
+    const cameraWait=measuring?Math.min(deadline,env.feedbackOverrides?.has('di177_zaomian_celiang_ok')?Infinity:
+      state.cell?.sensors?.height?.readyAt>state.virtualTime?state.cell.sensors.height.readyAt-state.virtualTime:Infinity):Math.min(...[state.cell?.infrared?.moveReadyAt,state.cell?.sensors?.height?.readyAt,state.cell?.sensors?.temperature?.readyAt].map(t=>t-(state.virtualTime||0)).filter(t=>t>0),Infinity);
+    state.stop={type:'wait',kind:'until',line:node.line,...(!measuring&&state.cell?.receiving&&!state.signals.di103_boqi_liao_man?{autoSeconds:Math.max(.01,state.cell.readyAt-(state.virtualTime||0))}:Number.isFinite(cameraWait)?{autoSeconds:cameraWait}:{}),...inspectWaitUntil(node.expr,env),message:'等待条件成立'};
     return 'stop';
   }
   const name=node.signal,expected=num(evalExpression(node.value,env)),current=Number(state.signals[name.toLowerCase()]??0);
   if(current===expected){state.wait=null;return null}
   state.wait={kind:node.kind,line:node.line,signal:name,expected,since:state.wait?.line===node.line?state.wait.since:(state.virtualTime||0)};
-  state.stop={type:'wait',kind:node.kind,line:node.line,signal:name,expected,current,message:'等待 '+name+' = '+expected};
+  state.stop={type:'wait',kind:node.kind,line:node.line,signal:name,expected,current,needs:[waitSignal(env,name,'=',expected,node.kind.slice(4).toUpperCase())],message:'等待 '+name+' = '+expected};
   return 'stop';
 }
 function describeLegacyArguments(routine,a){
@@ -1302,7 +1489,9 @@ function describeLegacyArguments(routine,a){
 function executeCall(node,env,frame,state){
   const routine=env.program.routines.get('name:'+env.task+':'+node.name.toLowerCase());
   if(!routine){
-    if(state.cell)return executeCellExternal(node,env,frame,state);
+    if(!state.verification&&state.cell)return executeCellExternal(node,env,frame,state);
+    if(!state.authorSource&&['duqu1','duqu_zaomian_gaodu','guodu','guodu_safe','midposcal'].includes(node.name.toLowerCase()))throw new Blocked('protected-motion','当前备份中找不到 '+node.name+' 的可读源码，已停在调用行');
+    if(node.name.toLowerCase()==='duqu_zaomian_gaodu')throw new Blocked('protected-motion','缺少匹配的测高源码，请重新加载备份');
     throw new Blocked('unknown-routine','未找到例程 '+node.name);
   }
   const a=routineCallArguments(node.args,env);
@@ -1319,14 +1508,18 @@ function executeCall(node,env,frame,state){
 function executeCellExternal(node,env,frame,state){
  const key=node.name.toLowerCase();
  if(key==='duqu_zaomian_gaodu'){
-  if(!state.signals.do178_duqu_zaomian_gaodu){state.signals.do178_duqu_zaomian_gaodu=1;updateCell(state,env.events)}
-  if(!state.signals.di177_zaomian_celiang_ok){state.stop={type:'wait',kind:'sensor',line:node.line,autoSeconds:Math.max(.01,(state.cell.sensors?.height?.readyAt||0)-(state.virtualTime||0)),message:'等待 DS77pro 模拟测高'};return 'stop'}
+  const readySignal='di177_zaomian_celiang_ok';
+  if(!state.signals.do178_duqu_zaomian_gaodu){state.signals.do178_duqu_zaomian_gaodu=1;updateCell(state,env.events,env.feedbackOverrides)}
+  if(!state.signals[readySignal]){
+   state.stop={type:'wait',kind:'sensor',line:node.line,autoSeconds:Math.max(.01,(state.cell.sensors?.height?.readyAt||0)-(state.virtualTime||0)),needs:[waitSignal(env,readySignal,'=',1,'DI')],message:'等待 DS77pro 模拟测高'};
+   return 'stop';
+  }
   const reading=readSurfaceFeedback(state);
-  state.cell.sensors.height.valueMm=reading.measured;state.signals.do178_duqu_zaomian_gaodu=0;updateCell(state,env.events);
+  state.cell.sensors.height.valueMm=reading.measured;state.signals.do178_duqu_zaomian_gaodu=0;updateCell(state,env.events,env.feedbackOverrides);
   env.events.push({type:'substitution',routine:node.name,line:node.line,message:'受保护读料面：虚拟局部测量 '+reading.measured.toFixed(1)+' mm，历史补偿 '+reading.compensation+' mm，nDisZOffs='+reading.offset.toFixed(1)+' mm（离线替代）'});return null;
  }
  if(['guodu','guodu_safe'].includes(key))throw new Blocked('protected-motion','BaseMod 中的 '+node.name+' 受保护，未读取到原过渡轨迹；已停止，保留当前姿态，不执行猜测的转圈/出入锅动作');
  throw new Blocked('unknown-routine','未找到例程 '+node.name);
 }
 
-module.exports={SIM_SCHEMA,createSimulation,advanceSimulation,Blocked,parseExpression,programFor,quatMul,poseMul,poseInv,quatToMat,matToQuat,requestCellAutoFeed};
+module.exports={requestCellAutoFeed,SIM_SCHEMA,createSimulation,advanceSimulation,Blocked,parseExpression,programFor,quatMul,poseMul,poseInv,quatToMat,matToQuat};

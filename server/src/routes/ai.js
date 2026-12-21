@@ -13,6 +13,7 @@ const {text:maintenanceText}=require('../maintenance-records');
 const {createInquiry}=require('./inquiry');
 const {followUpKind,parseInquiry}=require('../inquiry-intent');
 const {WORKSHOPS,partsReadScope}=require('../workshop-scope');
+const {PRICE_SQL}=require('../inventory-price');
 const {
   citationLabel,
   conversationQuery,
@@ -65,7 +66,7 @@ async function retrieveEvidence(user, question) {
               COALESCE(NULLIF(i.warehouse,''),'未配置') AS warehouseArea,
               COALESCE(NULLIF(i.location,''),NULLIF(i.location_note,''),'未配置') AS location,
               i.quantity,COALESCE(NULLIF(TRIM(i.unit_override),''),NULLIF(TRIM(p.unit),''),'未标单位') AS unit,
-              COALESCE(i.price_override,p.price) AS unitPrice
+              ${PRICE_SQL} AS unitPrice
        FROM inventory i INNER JOIN parts p ON p.id=i.part_id LEFT JOIN workshops ws ON ws.code=i.workshop_code
        WHERE COALESCE(i.active,1)=1 AND COALESCE(p.active,1)=1 AND (${tokens.map(() => "CONCAT_WS(' ',p.code,p.name,p.spec,p.part_type,p.usage_description,p.remark) LIKE ?").join(' OR ')})
        ${stockWorkshop ? "AND COALESCE(i.workshop_code,'raw_grain')=?" : ''}

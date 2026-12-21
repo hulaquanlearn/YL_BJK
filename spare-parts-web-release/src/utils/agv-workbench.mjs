@@ -48,3 +48,27 @@ export function advanceExplosion(current,target,delta){
  return to>from?Math.min(to,from+step):Math.max(to,from-step)
 }
 
+// The orbit centre can move when panning or opening a drawer. Keep the
+// near plane outside the closed bays, even when looking up from below.
+// Box bounds are in vehicle coordinates, excluding open forks and mast.
+export function keepAgvCameraOutside(camera,target,family){
+ const eye=camera.position
+ const margin=camera.near*Math.hypot(1,Math.tan(camera.fov*Math.PI/360)*Math.hypot(1,camera.aspect))+.012
+ function clearBay(x0,x1,y0,y1,width){
+  if(eye.x<=x0-margin||eye.x>=x1+margin||eye.y<=y0-margin||eye.y>=y1+margin||Math.abs(eye.z)>=width+margin)return
+  const back=eye.clone().sub(target).normalize()
+  if(!back.lengthSq())return
+  const exit=(v,d,lo,hi)=>d===0?Infinity:((d>0?hi+margin:lo-margin)-v)/d
+  const distance=Math.min(exit(eye.x,back.x,x0,x1),exit(eye.y,back.y,y0,y1),exit(eye.z,back.z,-width,width))
+  eye.addScaledVector(back,distance+.0001)
+ }
+ if(family==='latent')clearBay(-.684,.686,.015,.459,.360)
+ else{
+  const lowerBay=()=>clearBay(-1.30,.15,.125,1.084,.521)
+  lowerBay()
+  clearBay(-.95,-.53,1.084,1.574,.471)
+  // Backing downwards out of the console can enter the hood.
+  lowerBay()
+ }
+}
+

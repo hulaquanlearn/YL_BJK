@@ -9,7 +9,7 @@ import {fileURLToPath} from 'node:url'
 const root=fileURLToPath(new URL('../',import.meta.url))
 const java=path.join(process.env.JAVA_HOME||path.join(root,'.local/jdk21/jdk-21.0.12.1+1'),'bin')
 const source=fs.readFileSync(path.join(root,'app/src/main/java/cn/digitalworkbench/mobile/NativeIcons.java'),'utf8')
-const expected={'/inventory':'inventory','/movements':'movement','/replenishment':'cart','/warehouse-3d':'layers','/inventory-count':'camera','/check':'check','/robot-program':'robot','/knowledge':'book','/intelligent-inquiry':'inquiry','/fire-inspection':'fire','/maintenance-records':'maintenance','/professional-inspection':'inspection','/agv-vehicles':'agv','/control-passwords':'password','/account':'person'}
+const expected={'/inventory':'inventory','/movements':'movement','/replenishment':'cart','/tool-ledger':'toolbox','/warehouse-3d':'layers','/inventory-count':'camera','/check':'check','/robot-program':'robot','/knowledge':'book','/intelligent-inquiry':'inquiry','/fire-inspection':'fire','/repair-orders':'repair','/maintenance-records':'maintenance','/professional-inspection':'inspection','/agv-vehicles':'agv','/control-passwords':'password','/account':'person'}
 const hiddenRoutes=['/statistics','/model-library','/data-quality']
 test('actual Java route mappings are semantic, unique, query-safe and have distinct vector assets',()=>{
  const scratch=fs.mkdtempSync(path.join(os.tmpdir(),'native-icons-'))
@@ -44,8 +44,8 @@ test('explicit route icons match the native catalog and all entry surfaces use t
  const appInfo=fs.readFileSync(path.join(root,'app/src/main/java/cn/digitalworkbench/mobile/AppInfo.java'),'utf8')
  const updater=fs.readFileSync(path.join(root,'app/src/main/java/cn/digitalworkbench/mobile/AppUpdater.java'),'utf8')
  assert.match(appInfo,/UPDATE_ENTRY\s*=\s*"检查更新与下载"/)
- assert.match(home,/setting\(AppInfo\.UPDATE_ENTRY,"refresh",updateSummary,actions::updates\)/)
- assert.doesNotMatch(home,/setting\("(?:下载 App|检查更新)",/)
+ assert.match(home,/option\(group\(body,"应用"\),"refresh",AppInfo\.UPDATE_ENTRY,[^;]*actions::updates\)/)
+ assert.doesNotMatch(home,/(?:setting|option)\([^;]*?"(?:下载 App|检查更新)",/)
  assert.match(updater,/AppDownload\.show\(activity\)/)
 })
 test('native visual-review fixture covers the current catalog once without retired or web-only entries',()=>{

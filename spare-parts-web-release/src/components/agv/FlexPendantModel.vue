@@ -2,6 +2,7 @@
   <section class="flexpendant-model" aria-label="ABB原始FlexPendant三维示教器">
     <div class="flexpendant-view-tools">
       <button type="button" :disabled="loading || Boolean(failure)" @click="resetView">恢复正面视图</button>
+      <button type="button" :disabled="loading || Boolean(failure)" :aria-pressed="joystickOpen" @click="cancelJog();joystickOpen=!joystickOpen">辅助操作</button>
       <button type="button" :aria-pressed="annotationsOpen" :disabled="loading || Boolean(failure)" @click="toggleAnnotations">按键标注</button>
       <button v-if="step?.emergency" type="button" @click="activate('reset-emergency')">复位急停</button>
       <span class="pendant-view-hint">拖动旋转 · 滚轮或双指缩放</span>
@@ -39,12 +40,13 @@ import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 import {pendantKeys,pendantKeyAt,pendantSurfacePoint} from '../../utils/abb-pendant-controls.mjs'
 import {pendantHardware} from '../../utils/abb-guide.mjs'
 import {drawPendantScreen} from '../../utils/abb-pendant-screen.mjs'
+import {finishPendant} from '../../utils/abb-pendant-details.mjs'
 import {createPendantEnableKey} from '../../utils/abb-pendant-enable.mjs'
 
 const props=defineProps({title:String,step:Object,status:String})
 const emit=defineEmits(['action','jog','control','inspect'])
 const host=ref(),loading=ref(true),loadingProgress=ref('正在连接示教器…'),failure=ref('')
-const projectedKeys=ref([]),projectedScreen=ref([]),joystickPanel=ref(null),stickMarker=ref(null),joystickOpen=ref(true)
+const projectedKeys=ref([]),projectedScreen=ref([]),joystickPanel=ref(null),stickMarker=ref(null),joystickOpen=ref(false)
 const annotationsOpen=ref(false),activeNote=ref('emergency')
 const hardNote=id=>pendantHardware.find(item=>item.id===id)
 const hardwareNotes=[
@@ -71,7 +73,7 @@ const stickCenter=new THREE.Vector3(.1093,0,.046),stickRadius=.022
 const stickPoint=(x=0,y=0)=>stickCenter.clone().add(new THREE.Vector3(x,y,0))
 const pointStyle=({x,y})=>({left:x+'px',top:y+'px'})
 
-function toggleAnnotations(){annotationsOpen.value=!annotationsOpen.value;if(annotationsOpen.value)showNote(activeNote.value)}
+function toggleAnnotations(){annotationsOpen.value=!annotationsOpen.value;if(annotationsOpen.value){openJoystick();showNote(activeNote.value)}}
 function showNote(id){activeNote.value=id}
 function openJoystick(){releaseDirection();joystickOpen.value=true}
 function joystickDirection(direction){emit('jog',{directions:direction.vector,remote:true})}
@@ -110,6 +112,7 @@ function buildAnchors(){
  anchors.push({id:'emergency',label:'急停按钮',index:13,p:new THREE.Vector3(.104,.088,.014),radius:.009})
  screenCorners=[[0,0],[1,0],[0,1],[1,1]].map(([u,v])=>pendantSurfacePoint(screenMesh,u,v))
  frontFrame=[
+  new THREE.Vector3(-.158,-.094,.02),new THREE.Vector3(.152,.109,.05),
   ...screenCorners.filter(Boolean),...anchors.flatMap(({p,edges})=>edges||[p]),
   new THREE.Vector3(.136,.108,.022), stickPoint(.034),stickPoint(0,-.043)
  ]
@@ -188,12 +191,12 @@ function resetView(){
  controls.enableDamping=false;controls.update()
  const center=new THREE.Box3().setFromPoints(frontFrame).getCenter(new THREE.Vector3())
  const vertical=Math.tan(THREE.MathUtils.degToRad(camera.fov)/2)*.94,horizontal=vertical*camera.aspect
- // Fit the LCD and operable controls, allowing the surrounding bezel to crop.
+ // Keep the entire shell and cable gland visible at every aspect ratio.
  const distance=Math.max(...frontFrame.map(point=>point.z-center.z+Math.max(
   Math.abs(point.x-center.x)/horizontal,Math.abs(point.y-center.y)/vertical
  )))
  camera.up.set(0,1,0);camera.position.copy(center).add(new THREE.Vector3(0,0,distance));controls.target.copy(center);controls.update();controls.enableDamping=true
- joystickOpen.value=true;needsRender=true;layoutDirty=true
+ needsRender=true;layoutDirty=true
 }
 function resize(){
  const width=host.value?.clientWidth,height=host.value?.clientHeight
@@ -282,6 +285,14 @@ onMounted(async()=>{
   scene.add(root)
   root.traverse(mesh=>{if(!mesh.isMesh)return;meshes.push(mesh);if(mesh.material.name==='CAD-material-7')screenMesh=mesh})
   if(!screenMesh)throw Error('示教器屏幕缺失')
+  const panel=meshes.find(mesh=>mesh.userData.cadMaterial===6)
+  for(const mesh of meshes){
+   const material=mesh.material,id=mesh.userData.cadMaterial
+   if(id===2)material.color.setHex(0x747679)
+   if(id===1||id===4)material.color.setHex(0x27292b)
+   if(id===6){material.toneMapped=false;material.map.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy())}
+  }
+  if(panel)meshes.push(finishPendant(root,panel))
   enableKey=createPendantEnableKey(root);meshes.push(enableKey.key)
   screenTexture=new THREE.CanvasTexture(screenCanvas);screenTexture.colorSpace=THREE.SRGBColorSpace;screenTexture.flipY=false
   screenTexture.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy())

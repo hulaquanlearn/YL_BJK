@@ -20,6 +20,8 @@ function fixture(records, { shared = false, quRows = [], physicalRows = [shelfSt
     async beginTransaction() {}, async commit() { state.committed = true; },
     async rollback() { state.rolledBack = true; }, release() {},
     async query(sql, args) {
+      if (sql==='SAVEPOINT ledger_row') {state.saveAt=state.writes.length;return []}
+      if (sql==='ROLLBACK TO SAVEPOINT ledger_row') {state.writes.length=state.saveAt;state.skipped=true;return []}
       if (sql.startsWith('SELECT id,name,spec')) return [masterExists ? [{ id: 10, name: '电机', spec: 'M1', part_type: '质保件' }] : []];
       if (sql.includes('SELECT COUNT(*)')) return [[{ total: shared ? 1 : 0 }]];
       if (sql.startsWith('SELECT id FROM parts')) return [[{ id: 10 }]];
@@ -45,7 +47,7 @@ function fixture(records, { shared = false, quRows = [], physicalRows = [shelfSt
     duplicateLocationErrors, duplicateMaterialCodeErrors, quLedgerErrors,
     crypto: require('node:crypto')
   });
-  return { state, run: (role = 'admin', workshopCode = 'raw_grain') => handler({ file: { buffer: Buffer.alloc(0) }, body: { workshopCode }, user: { id: 1, role, displayName: '测试' } }, { json(value) { state.result = value; } }) };
+  return { state, run: (role = 'admin', workshopCode = 'raw_grain', mode='overwrite') => handler({ file: { buffer: Buffer.alloc(0) }, body: { workshopCode,mode }, user: { id: 1, role, displayName: '测试' } }, { json(value) { state.result = value; } }) };
 }
 const row = locationCode => ({
   sourceRow: 2, materialCode: 'P1', materialDesc: '电机', spec: 'M1', partType: '质保件', totalStock: 5,
@@ -117,11 +119,9 @@ test('ledger import defaults to the account workshop and rejects missing admin o
   assert.equal(denied.state.writes.length, 0);
 });
 
-test('a shelf occupied after preflight causes the import to roll back', async () => {
+test('a shelf occupied after preflight rolls back only its row', async () => {
   const f = fixture([row('011102')], { occupying: [{ id: 99 }] });
-  await assert.rejects(f.run(), { status: 409 });
-  assert.equal(f.state.rolledBack, true);
-  assert.equal(f.state.committed, false);
+  await f.run();assert.equal(f.state.result.data.skipped,1);assert.equal(f.state.skipped,true);assert.equal(f.state.committed,true);assert.equal(f.state.writes.length,0);
   assert.equal(stockUpdates(f.state).length, 0);
   assert.equal(stockInserts(f.state).length, 0);
   assert.equal(stockMovements(f.state).length, 0);
@@ -143,8 +143,7 @@ test('workshop import preserves shared master data and refuses conflicting descr
   assert.equal(valid.state.writes.filter(w => /INSERT INTO parts\s/.test(w.sql)).length, 0);
   assert.equal(valid.state.committed, true);
   const conflict = fixture([{ ...row('011101'), materialDesc: '不同物料' }], { shared: true });
-  await assert.rejects(conflict.run('raw_grain'), error => error.status === 403);
-  assert.equal(conflict.state.committed, false); assert.equal(conflict.state.rolledBack, true);
+  await conflict.run('raw_grain');assert.equal(conflict.state.skipped,true);assert.equal(conflict.state.writes.length,0);assert.match(conflict.state.result.data.errors[0].reason,/主信息不一致/);
 });
 
 test('a single free-text location can be renamed while keeping its stock ID', async () => {
@@ -170,9 +169,7 @@ test('multiple stock rows require exactly one existing location and area resolve
     { ...row(null), warehouseAreaName: '' }
   ]) {
     const ambiguous = fixture([item], { physicalRows });
-    await assert.rejects(ambiguous.run(), { status: 409 });
-    assert.equal(ambiguous.state.committed, false);
-    assert.equal(ambiguous.state.rolledBack, true);
+    await ambiguous.run();assert.equal(ambiguous.state.skipped,true);assert.equal(ambiguous.state.writes.length,0);assert.equal(ambiguous.state.result.data.skipped,1);
     assert.equal(stockInserts(ambiguous.state).length, 0);
     assert.equal(stockUpdates(ambiguous.state).length, 0);
   }
@@ -184,11 +181,21 @@ test('Qu import reuses the item ID regardless of legacy warehouse and keeps blan
   await f.run('qu_making','qu_making');
   assert.equal(f.state.committed,true);
   const stock=f.state.writes.find(w=>w.sql.startsWith('UPDATE inventory'));
-  assert.deepEqual(stock.args,[null,4,null,null,null,8]);
+  assert.deepEqual(stock.args,[null,4,null,null,null,false,8]);
+  assert.match(stock.sql,/price_is_explicit=IF\(\?,1,price_is_explicit\)/);
   assert.ok(f.state.writes.every(w=>!w.sql.includes('INTO warehouses')&&!w.sql.includes('INTO inventory')&&!w.sql.includes('INTO stock_movements')));
   const ambiguous=fixture([item],{quRows:[{id:8,quantity:4},{id:9,quantity:1}]});
-  await assert.rejects(ambiguous.run('qu_making','qu_making'),{status:409});
-  assert.equal(ambiguous.state.rolledBack,true);
+  await ambiguous.run('qu_making','qu_making');
+  assert.equal(ambiguous.state.skipped,true);assert.equal(ambiguous.state.writes.length,0);
+});
+
+test('importing an explicit zero updates only the targeted stock price and leaves the shared fallback alone', async () => {
+  const f = fixture([{ ...row('011101'), price: 0 }]);
+  await f.run();
+  const [stock] = stockUpdates(f.state);
+  assert.deepEqual(stock.args.slice(-4), [0, true, 8, 'raw_grain']);
+  const masters = f.state.writes.find(write => write.sql.startsWith('INSERT INTO parts'));
+  assert.doesNotMatch(masters.sql.split('ON DUPLICATE KEY UPDATE')[1], /\bprice=/);
 });
 
 test('Qu import updates the same stock ID when a new text location is supplied', async () => {
@@ -200,4 +207,19 @@ test('Qu import updates the same stock ID when a new text location is supplied',
   assert.equal(f.state.result.data.updated, 1);
   assert.equal(stockInserts(f.state).length, 0);
   assert.equal(stockMovements(f.state).length, 0);
+});
+
+test('add mode refuses an existing code even if a master appears after preview',async()=>{
+  const f=fixture([row('011102')]);
+  await f.run('admin','raw_grain','add');
+  assert.equal(f.state.result.data.skipped,1);
+  assert.equal(f.state.writes.length,0);
+});
+test('mixed file writes the unique row once and excludes every duplicate occurrence',async()=>{
+  const f=fixture([row('011101'),{...row('011102'),sourceRow:3},{...row('011103'),sourceRow:4,materialCode:'OK'}],{physicalRows:[],masterExists:false});
+  await f.run('admin','raw_grain','add');
+  assert.equal(f.state.result.data.skipped,2);
+  assert.equal(f.state.result.data.inserted,1);
+  assert.equal(stockInserts(f.state).length,1);
+  assert.equal(stockMovements(f.state).length,1);
 });

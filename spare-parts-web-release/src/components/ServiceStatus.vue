@@ -1,5 +1,5 @@
 <template>
-  <span class="service-status" :class="`is-${state}`" role="status" aria-live="polite" :title="`服务连接状态：${label}`"><i class="service-status-dot" aria-hidden="true"></i>{{ label }}</span>
+  <span v-if="state==='offline'" class="service-status" :class="`is-${state}`" role="status" aria-live="polite" :title="`服务连接状态：${label}`"><i class="service-status-dot" aria-hidden="true"></i>{{ label }}</span>
 </template>
 <script setup>
 import { computed } from 'vue'

@@ -27,7 +27,7 @@
             <el-button>盘点操作<el-icon class="el-icon--right" aria-hidden="true"><ArrowDown /></el-icon></el-button>
             <template #dropdown>
               <el-dropdown-menu>
-                <el-dropdown-item command="record">填写实盘</el-dropdown-item>
+                <el-dropdown-item v-if="canRecord" command="record">填写实盘</el-dropdown-item>
                 <el-dropdown-item command="month" :disabled="Boolean(exporting)">导出月表</el-dropdown-item>
               </el-dropdown-menu>
             </template>
@@ -57,7 +57,7 @@
       <p v-if="detailLoading" class="icm-detail-message" role="status">正在读取盘点明细…</p>
       <el-alert v-else-if="detailError" :title="detailError" type="error" :closable="false"><el-button @click="viewDetail(detailTarget)">重试</el-button></el-alert>
       <template v-else-if="detail">
-        <header class="icm-detail-heading"><strong>{{ detail.inventoryNo || '盘点记录' }}</strong><el-tag :type="completed(detail)?'success':'info'">{{ statusLabel(detail) }}</el-tag></header>
+        <header class="icm-detail-heading"><strong>{{ detail.inventoryNo || '盘点记录' }}</strong><el-tag :type="completed(detail)?'success':'info'">{{ statusLabel(detail) }}</el-tag><router-link v-if="detail.hasAdjustmentMovements && detail.inventoryNo && detail.workshopCode" :to="movementLink(detail)">查看调整流水</router-link></header>
         <dl class="icm-detail-meta"><div><dt>日期</dt><dd>{{ detail.inventoryDate || '未记录' }}</dd></div><div><dt>车间</dt><dd>{{ workshopName(detail.workshopCode) }}</dd></div><div><dt>盘点人</dt><dd>{{ detail.inventoryUser || '未记录' }}</dd></div><div><dt>记录时间</dt><dd>{{ formatTime(detail.createTime) }}</dd></div></dl>
         <p v-if="detail.inventoryRemark&&detail.inventoryRemark!=='无说明'" class="icm-remark">{{ detail.inventoryRemark }}</p>
         <div class="icm-detail-summary"><strong>共 {{ detailCount.rows.length }} 项</strong><span v-if="detailGains" class="icm-gain">盘盈 {{ detailGains }} 项</span><span v-if="detailLosses" class="icm-loss">盘亏 {{ detailLosses }} 项</span><span v-if="detailCount.unverifiedCount" class="icm-pending">待核实 {{ detailCount.unverifiedCount }} 项</span><span v-if="detailCount.rows.length&&!detailCount.differenceCount&&!detailCount.unverifiedCount" class="icm-normal">账实一致</span></div>
@@ -77,6 +77,7 @@
                 <div v-if="item.row.differenceReason || item.status==='difference'" class="icm-difference-reason"><dt>差异原因</dt><dd>{{ item.row.differenceReason || '未记录' }}</dd></div>
               </template>
             </dl>
+            <el-button v-if="hasPhoto(item.row)" link type="primary" @click="viewPhoto(item.row)">查看照片</el-button>
           </article>
           <el-empty v-if="!filteredDetailItems.length" :description="detailCount.rows.length?'没有符合条件的明细':'此记录未保存盘点明细'" />
         </div>
@@ -90,6 +91,9 @@
           <el-table-column v-if="quDetail" label="订购值" align="right" width="92"><template #default="{row}">{{ quantityText(row.row.reorderPoint ?? null,row.unit) }}</template></el-table-column>
           <el-table-column v-if="quDetail" label="差异原因" min-width="164"><template #default="{row}"><span class="icm-reason-text">{{ row.row.differenceReason || (row.status==='difference' ? '未记录' : '—') }}</span></template></el-table-column>
           <el-table-column label="结果" width="92" align="center"><template #default="{row}"><span :class="resultClass(row)">{{ resultLabel(row) }}</span></template></el-table-column>
+          <el-table-column v-if="photoIds.size" label="照片" width="90" align="center"><template #default="{row}">
+            <el-button v-if="hasPhoto(row.row)" link type="primary" @click="viewPhoto(row.row)">查看</el-button>
+          </template></el-table-column>
         </el-table>
         <el-button v-if="filteredDetailItems.length>detailItemLimit" class="icm-show-more" @click="detailItemLimit+=60">继续显示（剩余 {{ filteredDetailItems.length-detailItemLimit }} 项）</el-button>
       </template>
@@ -97,6 +101,11 @@
         <el-button v-if="quDetail && detailCount.rows.length" :loading="exporting==='order'" :disabled="exporting==='month'" @click="exportDetail"><el-icon><Download /></el-icon>导出 Excel</el-button>
         <el-button @click="detailVisible=false">关闭</el-button>
       </template>
+    </el-dialog>
+    <el-dialog v-model="photoVisible" title="盘点照片" width="min(660px, 94vw)" append-to-body @close="closePhoto">
+      <p v-if="photoLoading" role="status">正在读取照片…</p>
+      <el-alert v-else-if="photoError" :title="photoError" type="error" :closable="false" />
+      <img v-else-if="photoUrl" :src="photoUrl" alt="盘点照片" style="display:block;max-width:100%;max-height:65vh;margin:auto;object-fit:contain" />
     </el-dialog>
 
     <el-dialog v-model="monthlyOpen" title="导出制曲月表" width="min(380px, 94vw)" :close-on-click-modal="false" align-center @close="cancelExport('month')">
@@ -122,6 +131,8 @@ import AppInventoryOrders from '../app/AppInventoryOrders.vue'
 import { isAppSurface } from '../app/surface.mjs'
 import { useAppPullRefresh } from '../app/pull-refresh.mjs'
 import { getInventoryOrder, getInventoryOrders } from '../api'
+import { canReadFeature } from '../utils/feature-access.mjs'
+import { getInventoryCountPhoto } from '../api/inventory-count-photos'
 import { exportInventoryOrder, exportInventoryOrderMonth } from '../api-inventory-count-export.js'
 import { getToken, getUser, userWorkshopCode } from '../auth'
 import { boundedPage, createListViewState, listViewFingerprint } from '../utils/list-view-state.mjs'
@@ -130,6 +141,7 @@ import { downloadRecordWorkbook, maintenanceDay } from '../utils/maintenance-rec
 
 const route=useRoute(),router=useRouter(),currentUser=getUser(),initialToken=getToken()
 const isAdmin=currentUser?.role==='admin'
+const canRecord=canReadFeature(currentUser,'/inventory-count')
 const canUseQuOrders=isAdmin||userWorkshopCode()==='qu_making'
 const quEntry={path:'/inventory-count',query:{workshopCode:'qu_making'}}
 const media=window.matchMedia('(max-width:760px)'),small=ref(media.matches)
@@ -137,17 +149,46 @@ const compact=computed(()=>isAppSurface()||small.value)
 const workshopOptions=[{code:'raw_grain',name:'原粮车间'},{code:'qu_making',name:'制曲车间'},{code:'brewing',name:'酿酒车间'}]
 const validStatus=value=>['已完成','历史未生效'].includes(value)?value:''
 const validWorkshop=value=>workshopOptions.some(item=>item.code===value)?value:''
-const query=reactive({status:validStatus(route.query.status),workshopCode:isAdmin?validWorkshop(route.query.workshopCode):userWorkshopCode(),date:'',page:1,pageSize:20})
+const linkedOrderNo = typeof route.query.orderNo === 'string' ? route.query.orderNo.trim().slice(0,100) : ''
+const query=reactive({status:validStatus(route.query.status),workshopCode:isAdmin?validWorkshop(route.query.workshopCode):userWorkshopCode(),orderNo:linkedOrderNo,date:'',page:1,pageSize:20})
+let openLinkedOrder = Boolean(linkedOrderNo)
 const viewState=createListViewState({view:'check',user:currentUser,scope:{...route.query},queryKeys:Object.keys(query)})
 const restoredState=viewState.read()
 if(restoredState){const saved=restoredState.query;Object.assign(query,{status:validStatus(saved.status),workshopCode:isAdmin?validWorkshop(saved.workshopCode):userWorkshopCode(),date:typeof saved.date==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(saved.date)?saved.date:'',page:boundedPage(saved.page),pageSize:[20,50,100].includes(saved.pageSize)?saved.pageSize:20})}
 let restoreScroll=restoredState?.scrollTop??null,orderRequest=0,detailRequest=0,disposed=false
 const active=()=>!disposed&&getToken()===initialToken&&listViewFingerprint(getUser())===listViewFingerprint(currentUser)
 const loading=ref(false),loadError=ref(''),list=ref([]),orderTotal=ref(0)
-const hasOrderFilters=computed(()=>Boolean(query.status||query.date||query.workshopCode!==(isAdmin?'':userWorkshopCode())))
+const hasOrderFilters=computed(()=>Boolean(query.status||query.date||query.orderNo||query.workshopCode!==(isAdmin?'':userWorkshopCode())))
 const showQuRecordActions=computed(()=>canUseQuOrders&&query.workshopCode==='qu_making')
 const records=computed(()=>list.value.map(row=>{const count=inventoryCountSummary(row);return {...row,count,gains:count.rows.filter(item=>item.status==='difference'&&item.actual>item.snapshot).length,losses:count.rows.filter(item=>item.status==='difference'&&item.actual<item.snapshot).length}}))
 const detailVisible=ref(false),detail=ref(null),detailLoading=ref(false),detailError=ref(''),detailTarget=ref(null)
+const photoVisible=ref(false),photoUrl=ref(''),photoLoading=ref(false),photoError=ref('')
+const photoIds=computed(()=>new Set(detail.value?.photoInventoryIds || []))
+const hasPhoto=row=>photoIds.value.has(String(inventoryCountItemId(row)))
+let photoRequest
+function closePhoto() {
+  photoRequest?.abort()
+  photoRequest=undefined
+  if(photoUrl.value) URL.revokeObjectURL(photoUrl.value)
+  photoUrl.value=photoError.value=''
+  photoLoading.value=photoVisible.value=false
+}
+async function viewPhoto(row) {
+  const id=detail.value?._id
+  if(!id || !hasPhoto(row))return
+  closePhoto()
+  const request=new AbortController()
+  photoRequest=request
+  photoLoading.value=photoVisible.value=true
+  try {
+    const image=await getInventoryCountPhoto(id,inventoryCountItemId(row),request.signal)
+    if(photoRequest===request)photoUrl.value=URL.createObjectURL(image)
+  } catch {
+    if(photoRequest===request)photoError.value='照片无法读取'
+  } finally {
+    if(photoRequest===request)photoLoading.value=false
+  }
+}
 const quDetail=computed(()=>detail.value?.workshopCode==='qu_making')
 const monthlyOpen=ref(false),exportMonth=ref(''),exporting=ref('')
 let exportController
@@ -176,10 +217,13 @@ function setStatus(value){query.status=validStatus(value);return searchOrders()}
 function setDate(value){query.date=value||'';return searchOrders()}
 function setWorkshop(value){query.workshopCode=isAdmin?validWorkshop(value):userWorkshopCode();return searchOrders()}
 function setPage(value){query.page=boundedPage(value);return load()}
-function resetFilters(){Object.assign(query,{status:'',date:'',workshopCode:isAdmin?'':userWorkshopCode()});router.replace({query:{}});return searchOrders()}
+function resetFilters(){openLinkedOrder=false;Object.assign(query,{status:'',date:'',orderNo:'',workshopCode:isAdmin?'':userWorkshopCode()});router.replace({query:{}});return searchOrders()}
+function movementLink(order) {
+  return { path:'/movements', query:{ scope:'1', workshopCode:order.workshopCode, type:'inventory_adjustment', orderNo:order.inventoryNo } }
+}
 function runQuRecordAction(action){
   if(!showQuRecordActions.value)return
-  if(action==='record')return router.push(quEntry)
+  if(action==='record'&&canRecord)return router.push(quEntry)
   if(action==='month')openMonthExport()
 }
 function openMonthExport(){
@@ -225,6 +269,10 @@ async function load(){
     const lastPage=Math.max(1,Math.ceil(orderTotal.value/query.pageSize))
     if(query.page>lastPage){query.page=lastPage;return load()}
     if(!list.value.length&&orderTotal.value>0)loadError.value='记录数量与列表暂未同步，请重试。'
+    if (openLinkedOrder && orderTotal.value === 1 && list.value[0]?.inventoryNo === query.orderNo) {
+      openLinkedOrder = false
+      void viewDetail(list.value[0])
+    }
     if(restoreScroll!==null){await nextTick();if(active()&&request===orderRequest){window.scrollTo(0,restoreScroll);restoreScroll=null}}
   }catch(error){if(active()&&request===orderRequest){list.value=[];orderTotal.value=0;loadError.value=error.response?.data?.msg||'盘点记录读取失败，请重试。'}}
   finally{if(request===orderRequest)loading.value=false}
@@ -237,14 +285,14 @@ async function viewDetail(row){
   catch(error){if(active()&&request===detailRequest)detailError.value=error.response?.data?.msg||'盘点明细读取失败，请重试。'}
   finally{if(request===detailRequest)detailLoading.value=false}
 }
-function closeDetail(){cancelExport('order');detailRequest++;detail.value=null;detailLoading.value=false;detailError.value=''}
+function closeDetail(){cancelExport('order');closePhoto();detailRequest++;detail.value=null;detailLoading.value=false;detailError.value=''}
 function rememberView(){if(active())viewState.save({query:{...query},scrollTop:window.scrollY})}
 function resize(){small.value=media.matches}
-function sessionChanged(){if(active())return;disposed=true;orderRequest++;detailRequest++;exportController?.abort();list.value=[];orderTotal.value=0;detail.value=null;detailTarget.value=null;detailVisible.value=false;monthlyOpen.value=false;router.replace('/portal')}
+function sessionChanged(){if(active())return;closePhoto();disposed=true;orderRequest++;detailRequest++;exportController?.abort();list.value=[];orderTotal.value=0;detail.value=null;detailTarget.value=null;detailVisible.value=false;monthlyOpen.value=false;router.replace('/portal')}
 onBeforeRouteLeave(()=>{rememberView()})
 useAppPullRefresh(load,{blocked:()=>loading.value||detailVisible.value||exporting.value})
 onMounted(()=>{media.addEventListener('change',resize);window.addEventListener('auth-changed',sessionChanged);void load()})
-onBeforeUnmount(()=>{rememberView();disposed=true;orderRequest++;detailRequest++;exportController?.abort();media.removeEventListener('change',resize);window.removeEventListener('auth-changed',sessionChanged)})
+onBeforeUnmount(()=>{closePhoto();rememberView();disposed=true;orderRequest++;detailRequest++;exportController?.abort();media.removeEventListener('change',resize);window.removeEventListener('auth-changed',sessionChanged)})
 </script>
 
 <style scoped>

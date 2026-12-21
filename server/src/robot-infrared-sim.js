@@ -1,5 +1,5 @@
 'use strict';
-const {surfaceHeightAt}=require('./robot-deposit-state');
+const {surfaceHeightAt,readSurfaceFeedback}=require('./robot-deposit-state');
 
 // A geometric deficit proxy drives the offline camera result. No radiometric
 // temperatures are invented; EIO region/angle/receive bits keep source semantics.
@@ -47,7 +47,7 @@ function updateCameraMeasurements(state,set,events){
  for(const [key,request,feedback] of [['height',s.do178_duqu_zaomian_gaodu?'height':'','di177_zaomian_celiang_ok'],['temperature',s.do181_duqu_robot_wendu?'robot':s.do182_duqu_zaomian_wendu?'surface':'','di179_wendu_xieru_ok']]){
   const sensor=sensors[key];if(!request){sensor.active=false;sensor.request='';sensor.ready=false;set(feedback,0);continue}
   if(!sensor.active||sensor.request!==request){sensor.active=true;sensor.request=request;sensor.ready=false;sensor.readyAt=now+.2}
-  if(!sensor.ready&&now>=sensor.readyAt){sensor.ready=true;sensor.count++;if(key==='height'){sensor.valueMm=surfaceHeightAt(c,0,0);set('gi192_207_zaomian_gaodu1',Math.round(sensor.valueMm))}events.push({type:'cell',stage:key==='height'?'DS77pro 模拟测高':'AT20 模拟测温握手（无真实温度值）',simulated:true})}
+  if(!sensor.ready&&now>=sensor.readyAt){sensor.ready=true;sensor.count++;if(key==='height'&&!state.verification){sensor.valueMm=surfaceHeightAt(c,0,0);set('gi192_207_zaomian_gaodu1',Math.round(sensor.valueMm))}else if(key==='height'){c.surfaceMeasurement=readSurfaceFeedback(state);set('gi192_207_zaomian_gaodu1',Math.round(c.surfaceMeasurement.measured));sensor.valueMm=s.gi192_207_zaomian_gaodu1}events.push({type:'cell',stage:key==='height'?'DS77pro 模拟测高':'AT20 模拟测温握手（无真实温度值）',simulated:true})}
   set(feedback,Number(sensor.ready));
  }
 }

@@ -6,10 +6,14 @@
       <span>{{ loading ? '正在加载模型…' : error || (needsReview ? '已绑定模型，外形待核对' : '尚未绑定模型') }}</span><button v-if="error && rendererReady" type="button" @click="loadModel">重试</button>
     </div>
     <template v-if="ready && !objectOnly">
-      <svg v-if="labelsVisible" class="model-callouts" :viewBox="`0 0 ${viewWidth} ${viewHeight}`" aria-hidden="true"><g v-for="label in callouts" :key="label.id" :class="{selected:selected===label.id}"><path :d="label.path"/><circle :cx="label.anchorX" :cy="label.anchorY" r="3"/></g></svg>
+      <svg v-if="labelsVisible" class="model-callouts" :viewBox="`0 0 ${viewWidth} ${viewHeight}`" aria-hidden="true"><g v-for="label in callouts" :key="label.id" :class="{selected:selected===label.id}"><path :d="label.path"/><circle :cx="label.anchorX" :cy="label.anchorY" :r="selected===label.id?4:3"/></g></svg>
       <template v-if="labelsVisible"><button v-for="label in callouts" :key="label.id" type="button" class="model-label" :class="{selected:selected===label.id}" :style="{left:`${label.x}px`,top:`${label.y}px`}" :aria-pressed="selected===label.id" @click="selectPart(label.id)">{{ label.name }}</button></template>
       <el-dropdown v-if="labelsVisible && overflowParts.length" class="annotation-overflow" trigger="click" @command="selectPart"><button type="button" aria-label="更多模型标注">更多标注 <el-icon><ArrowDown /></el-icon></button><template #dropdown><el-dropdown-menu><el-dropdown-item v-for="part in overflowParts" :key="part.id" :command="part.id">{{ part.name }}</el-dropdown-item></el-dropdown-menu></template></el-dropdown>
-      <span class="preview-gesture">拖动旋转 · 双指 / 滚轮缩放</span>
+      <span class="preview-gesture">{{ scrollFriendly ? '拖动旋转' : '拖动旋转 · 双指 / 滚轮缩放' }}</span>
+      <div v-if="scrollFriendly" class="model-zoom-controls" role="group" aria-label="三维模型缩放">
+        <button type="button" aria-label="缩小模型" @click="adjustZoom(1.25)">−</button>
+        <button type="button" aria-label="放大模型" @click="adjustZoom(.8)">+</button>
+      </div>
       <span class="selection-status" role="status">{{ selectionText }}</span>
       <div v-if="showObservationDetails && selectedPart" class="observation-description"><strong>{{ selectedPart.name }}</strong><p>{{ selectedPart.description }}</p></div>
     </template>
@@ -30,7 +34,8 @@ import {createShowroom,createShowroomBackground,showroomPalette} from '../utils/
 import {modelObservationParts,normalizeShowroomModel,modelReview} from '../utils/model-observation.mjs'
 import {layoutModelCallouts} from '../utils/model-callout-layout.mjs'
 import {modelMeshInventory} from '../utils/model-mesh-inventory.mjs'
-const props=defineProps({modelUrl:{type:String,default:''},title:{type:String,default:''},frontRotationY:{type:Number,default:0},initialAngle:{type:Number,default:0},height:{type:String,default:'380px'},showObservationDetails:{type:Boolean,default:true},objectOnly:Boolean,allowUnreviewed:Boolean,inspectMeshes:Boolean,selectedMeshId:{type:String,default:''}})
+import {createSelectedMeshTint} from '../utils/model-part-materials.mjs'
+const props=defineProps({modelUrl:{type:String,default:''},title:{type:String,default:''},frontRotationY:{type:Number,default:0},initialAngle:{type:Number,default:0},height:{type:String,default:'380px'},showObservationDetails:{type:Boolean,default:true},objectOnly:Boolean,scrollFriendly:Boolean,allowUnreviewed:Boolean,inspectMeshes:Boolean,selectedMeshId:{type:String,default:''}})
 const needsReview=computed(()=>{const review=modelReview(props.modelUrl);return !props.allowUnreviewed && (review?.status==='reference' || Boolean(review?.requiresReview))})
 const emit=defineEmits(['observe','mesh-inventory'])
 const host=ref(null),surface=ref(null),loading=ref(false),error=ref(''),rendererReady=ref(false),ready=ref(false)
@@ -40,6 +45,7 @@ const wholeObservation={id:'whole',name:'整体外观',description:'拖动旋转
 const selectedPart=computed(()=>parts.value.find(p=>p.id===selected.value))
 watch([selected,parts],()=>{const part=selectedPart.value;emit('observe',part?{id:part.id,name:part.name,description:part.description}:wholeObservation)})
 const loader=new GLTFLoader(),raycaster=new THREE.Raycaster(),pointer=new THREE.Vector2()
+const selectionTint=createSelectedMeshTint(new THREE.Color(showroomPalette.outline))
 
 let scene,camera,renderer,controls,resizeObserver,animationFrame=0,currentModel,modelRoot,composer,outline,environmentTarget,backgroundTexture,stage,loadToken=0,meshes=[],pointerStart,destroyed=false
 function disposeObject(object){
@@ -50,6 +56,7 @@ function disposeObject(object){
 function clearModel(){
   ready.value=false;selected.value='';parts.value=[];callouts.value=[];overflowParts.value=[];meshes=[]
   emit('mesh-inventory',[])
+  selectionTint.dispose()
   if(outline)outline.selectedObjects=[]
   if(currentModel){scene?.remove(currentModel);disposeObject(currentModel)}
   currentModel=null;modelRoot=null;requestRender()
@@ -82,10 +89,15 @@ async function loadModel(){
     clearModel();error.value='模型加载失败，请检查文件或重新尝试';console.warn('模型查看失败',cause?.message)
   }finally{if(token===loadToken)loading.value=false;requestRender()}
 }
+function highlightMeshes(objects){
+  selectionTint.select(objects)
+  outline.selectedObjects=objects
+  requestRender()
+}
 function selectPart(id){
   selected.value=selected.value===id?'':id
   const part=parts.value.find(p=>p.id===selected.value)
-  outline.selectedObjects=selected.value?part?.objects||meshes:[];requestRender()
+  highlightMeshes(selected.value?part?.objects||meshes:[])
 }
 function updateInspectionParts(){
   const inventory=modelMeshInventory(meshes)
@@ -96,7 +108,7 @@ function updateInspectionParts(){
 function selectMesh(id){
   if(!props.inspectMeshes||!outline)return
   const part=parts.value.find(part=>part.id===id)
-  selected.value=part?.id||'';outline.selectedObjects=part?.objects||[];requestRender()
+  selected.value=part?.id||'';highlightMeshes(part?.objects||[])
 }
 watch(()=>props.selectedMeshId,selectMesh)
 watch(()=>props.inspectMeshes,()=>{if(currentModel){updateInspectionParts();selectMesh(props.selectedMeshId);requestRender()}})
@@ -131,6 +143,13 @@ function updateCallouts(){
 }
 function render(){animationFrame=0;if(destroyed||document.hidden||!composer||!controls)return;controls.update();updateCallouts();composer.render()}
 function requestRender(){if(!animationFrame&&composer&&controls&&!destroyed&&!document.hidden)animationFrame=requestAnimationFrame(render)}
+function adjustZoom(scale){
+  if(!ready.value||!controls)return
+  const distance=controls.getDistance()
+  const targetDistance=THREE.MathUtils.clamp(distance*scale,controls.minDistance,controls.maxDistance)
+  camera.position.sub(controls.target).multiplyScalar(targetDistance/distance).add(controls.target)
+  controls.update()
+}
 function onPointerDown(event){pointerStart=[event.clientX,event.clientY]}
 function onPointerUp(event){
   if(props.objectOnly)return
@@ -139,7 +158,7 @@ function onPointerUp(event){
   pointer.set((event.clientX-bounds.left)/bounds.width*2-1,-(event.clientY-bounds.top)/bounds.height*2+1);raycaster.setFromCamera(pointer,camera)
   const hit=raycaster.intersectObjects(meshes,false)[0]
   if(hit)selectPart(parts.value.find(p=>p.objects.includes(hit.object))?.id||'whole')
-  else{selected.value='';outline.selectedObjects=[];requestRender()}
+  else{selected.value='';highlightMeshes([])}
 }
 onMounted(()=>{
   try{
@@ -149,13 +168,13 @@ onMounted(()=>{
     camera=new THREE.PerspectiveCamera(36,1,.05,120);renderer=new THREE.WebGLRenderer({antialias:true,alpha:props.objectOnly})
     renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,window.matchMedia('(max-width:700px)').matches?1.25:1.75));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=.92
     renderer.shadowMap.enabled=!props.objectOnly;renderer.shadowMap.type=THREE.PCFSoftShadowMap
-    renderer.domElement.setAttribute('role','img');renderer.domElement.setAttribute('aria-label','可旋转缩放并点击选择的备件三维模型');surface.value.appendChild(renderer.domElement)
+    renderer.domElement.setAttribute('role','img');renderer.domElement.setAttribute('aria-label',props.objectOnly?'可旋转缩放的备件三维模型':'可旋转缩放并点击选择的备件三维模型');surface.value.appendChild(renderer.domElement)
     const environment=new RoomEnvironment(),pmrem=new THREE.PMREMGenerator(renderer)
     environmentTarget=pmrem.fromScene(environment,.04);scene.environment=environmentTarget.texture;scene.environmentIntensity=.5;environment.dispose();pmrem.dispose()
     if(!props.objectOnly){stage=createShowroom(THREE);scene.add(stage)}
     scene.add(new THREE.HemisphereLight(0xffffff,0x4a5562,1.05))
     for(const[x,y,z,strength]of[[3,6,5,2.3],[-4,2,2,.75],[-3,3,-4,.85]]){const light=new THREE.DirectionalLight(0xffffff,strength);light.position.set(x,y,z);if(strength===2.3&&!props.objectOnly){light.castShadow=true;light.shadow.mapSize.set(1024,1024);Object.assign(light.shadow.camera,{left:-5,right:5,top:5,bottom:-5,near:.1,far:25});light.shadow.bias=-.0005}scene.add(light)}
-    controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.enablePan=false;controls.minDistance=props.objectOnly?4.8:6;controls.maxDistance=22;controls.maxPolarAngle=props.objectOnly?Math.PI:Math.PI*.49;controls.addEventListener('change',requestRender)
+    controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.enablePan=false;controls.enableZoom=!props.scrollFriendly;controls.minDistance=props.objectOnly?4.8:6;controls.maxDistance=22;controls.maxPolarAngle=props.objectOnly?Math.PI:Math.PI*.49;controls.addEventListener('change',requestRender)
     composer=new EffectComposer(renderer);composer.addPass(new RenderPass(scene,camera));outline=new OutlinePass(new THREE.Vector2(1,1),scene,camera);outline.edgeStrength=4;outline.edgeGlow=.55;outline.edgeThickness=2;outline.visibleEdgeColor.set(showroomPalette.outline);outline.hiddenEdgeColor.set(showroomPalette.hiddenOutline);composer.addPass(outline);composer.addPass(new OutputPass())
     renderer.domElement.addEventListener('pointerdown',onPointerDown);renderer.domElement.addEventListener('pointerup',onPointerUp);document.addEventListener('visibilitychange',requestRender)
     resizeObserver=new ResizeObserver(resize);resizeObserver.observe(surface.value);rendererReady.value=true;resetView();resize();loadModel()
@@ -165,7 +184,7 @@ watch(()=>props.modelUrl,loadModel)
 watch(()=>props.allowUnreviewed,loadModel)
 watch(()=>props.frontRotationY,()=>{
   if(!modelRoot||!currentModel)return
-  currentModel.remove(modelRoot);scene.remove(currentModel);currentModel=normalizeShowroomModel(THREE,modelRoot,props.frontRotationY,props.objectOnly?null:-2.60);scene.add(currentModel);selected.value='';outline.selectedObjects=[];resetView()
+  currentModel.remove(modelRoot);scene.remove(currentModel);currentModel=normalizeShowroomModel(THREE,modelRoot,props.frontRotationY,props.objectOnly?null:-2.60);scene.add(currentModel);selected.value='';highlightMeshes([]);resetView()
 })
 onBeforeUnmount(()=>{
   destroyed=true;loadToken++;cancelAnimationFrame(animationFrame);resizeObserver?.disconnect();renderer?.domElement.removeEventListener('pointerdown',onPointerDown);renderer?.domElement.removeEventListener('pointerup',onPointerUp);document.removeEventListener('visibilitychange',requestRender)
@@ -173,7 +192,7 @@ onBeforeUnmount(()=>{
 })
 </script>
 <style scoped>
-.model-preview{position:relative;isolation:isolate;overflow:hidden;width:100%;min-height:300px;border:1px solid #ccd7e1;border-radius:14px;background:#f3f6f9;color:#2c4358}
+.model-preview{--annotation-active-accent:#407f5b;position:relative;isolation:isolate;overflow:hidden;width:100%;min-height:var(--part-preview-min-height,300px);border:1px solid #ccd7e1;border-radius:14px;background:#f3f6f9;color:#2c4358}
 .model-surface{position:absolute;inset:0}
 .model-surface :deep(canvas){display:block;width:100%;height:100%;touch-action:none}
 .model-caption{position:absolute;left:16px;top:14px;max-width:calc(100% - 40px);font-size:12px;line-height:1.5;color:#52697d;pointer-events:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -181,13 +200,16 @@ onBeforeUnmount(()=>{
 .preview-message.is-error{color:#934320}
 .preview-message button,.model-label{font:inherit;cursor:pointer;color:#36566f;border:1px solid #9db2c3;background:#fffffff0;border-radius:6px}
 .preview-gesture{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);padding:3px 8px;border-radius:4px;background:#ffffffdf;white-space:nowrap;font-size:11px;color:#52697d;pointer-events:none}
+.model-zoom-controls{position:absolute;left:12px;bottom:12px;display:flex;gap:4px}
+.model-zoom-controls button{width:32px;height:32px;padding:0;border:1px solid #9db2c3;border-radius:6px;background:#fff;color:#36566f;font:inherit;font-size:17px;cursor:pointer}
+.model-zoom-controls button:focus-visible{outline:2px solid #336581;outline-offset:2px}
 .model-callouts{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
 .model-callouts path{fill:none;stroke:#607f96;stroke-width:1;opacity:.85}
 .model-callouts circle{fill:#527992;stroke:#f8fbfd;stroke-width:2}
-.model-callouts .selected path{stroke:#336581;stroke-width:1.7}
-.model-callouts .selected circle{fill:#336581}
+.model-callouts .selected path{stroke:var(--annotation-active-accent);stroke-width:2;opacity:1}
+.model-callouts .selected circle{fill:var(--annotation-active-accent);stroke:#eefbf1}
 .model-label{position:absolute;width:74px;min-height:34px;padding:4px 5px;line-height:1.5;text-align:center;font-size:12px}
-.model-label.selected{color:#244c68;border-color:#537f9c;background:#e1edf6f5}
+.model-label.selected{color:#245740;border-color:var(--annotation-active-accent);background:#e4f5e9}
 .selection-status{position:absolute;right:12px;bottom:42px;padding:3px 6px;border-radius:4px;background:#ffffffdf;color:#36566f;font-size:11px;pointer-events:none}
 .model-label:focus-visible{outline:2px solid #336581;outline-offset:3px}
 @media(pointer:coarse){

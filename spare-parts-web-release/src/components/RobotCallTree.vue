@@ -1,7 +1,6 @@
 <template>
   <section class="robot-call-tree" aria-label="程序调用关系">
     <header class="call-tree-heading"><div><h3>程序调用</h3><p>{{ graph.statistics.tasks }} 个任务 · {{ graph.statistics.modules }} 个模块 · {{ graph.statistics.routines }} 个例程</p></div><div class="call-tree-tools"><el-input v-model="search" clearable aria-label="搜索程序调用" placeholder="搜索例程、模块或已保存说明" /><el-button size="small" @click="expandAll">全部展开</el-button><el-button size="small" @click="collapseAll">全部折叠</el-button></div></header>
-    <p class="call-tree-note">按任务、模块查看调用，主要功能取自已保存分析。这里只显示已解析的静态关系，不代表完整执行顺序。</p>
     <div v-if="graph.tasks.length" class="call-tree-layout">
       <nav class="program-hierarchy" aria-label="任务与模块调用树">
         <section v-for="task in filtered" :key="task.id" class="call-task">
@@ -14,7 +13,21 @@
       </nav>
       <article v-if="selectedNode" class="routine-relations" aria-label="当前例程调用关系">
         <header class="routine-heading"><div><span>{{ selectedNode.taskName }} / {{ selectedNode.moduleName }}</span><h4>{{ selectedNode.kind }} {{ selectedNode.name }}</h4><small>{{ selectedNode.startLine }}–{{ selectedNode.endLine }} 行<span v-if="selectedNode.local"> · 模块内部例程</span></small></div><el-button size="small" @click="locate(selectedNode.ref)">定位源码</el-button></header>
-        <section class="routine-purpose"><h5>主要功能 <small>{{ descriptionLabel(selectedNode.description) }}</small></h5><p>{{ selectedNode.description.text }}</p><div v-if="selectedNode.description.refs.length" class="call-evidence"><button v-for="ref in selectedNode.description.refs" :key="ref.fileId+':'+ref.startLine+':'+ref.endLine" type="button" @click="locate(ref)">说明依据 {{ ref.startLine }}–{{ ref.endLine }} 行</button></div></section>
+        <section class="routine-facts">
+          <h5>源码解析</h5>
+          <p v-if="!operationGroups.length" class="call-empty">未识别到运动、等待或设备指令</p>
+          <details v-for="group in operationGroups" :key="selectedNode.id+':'+group.key" :open="group.key==='stop'||group.key==='wait'" class="routine-operation">
+            <summary>{{group.label}} <span>{{group.items.length}} 处</span></summary>
+            <button v-for="item in group.items" :key="item.ref.startLine" type="button" class="routine-operation-line" @click="locate(item.ref)">
+              <span class="operation-line-number">{{item.ref.startLine}} 行</span>
+              <span><strong>{{item.label}}</strong><code>{{item.code}}</code></span>
+            </button>
+          </details>
+        </section>
+        <details v-if="selectedNode.description.source!=='none'" class="routine-purpose">
+          <summary>{{ descriptionLabel(selectedNode.description) }}</summary>
+          <p>{{ selectedNode.description.text }}</p><div v-if="selectedNode.description.refs.length" class="call-evidence"><button v-for="ref in selectedNode.description.refs" :key="ref.fileId+':'+ref.startLine+':'+ref.endLine" type="button" @click="locate(ref)">说明依据 {{ ref.startLine }}–{{ ref.endLine }} 行</button></div>
+        </details>
         <section class="relation-group"><h5>调用了什么 <span>{{ resolvedCallGroups.length }} 个例程 · {{ resolvedCalls.length }} 次调用</span></h5><p v-if="!resolvedCalls.length" class="call-empty">尚未解析到确定的程序例程调用</p><article v-for="call in resolvedCallGroups" :key="call.id" class="call-edge"><header><button type="button" class="call-target" @click="locate(graph.byId.get(call.targetId).ref)">{{ qualifiedName(graph.byId.get(call.targetId)) }}</button><span class="call-status">{{ callStatus(call) }}</span></header><details v-if="call.count>1" class="call-site-list"><summary>全部 {{ call.count }} 处调用位置</summary><button v-for="(site,index) in call.sites" :key="index" type="button" @click="locate(site.ref)">{{ site.line }} 行</button></details><p v-if="call.cyclic" class="cycle-note">{{ call.recursive?'自调用':'循环引用' }}：使用定位或查看关系，不重复展开。</p><div class="call-edge-actions"><button type="button" @click="locate(call.ref)">调用位置 · {{ call.line }} 行</button><button type="button" @click="selectRoutine(call.targetId)">查看此例程关系</button></div></article><details v-if="unresolvedCalls.length" class="unresolved-call-group"><summary>指令、动态与待核调用 · {{ unresolvedCalls.length }}</summary><article v-for="call in unresolvedCallGroups" :key="call.id" class="call-edge" :class="call.status"><header><strong>{{ call.name }}</strong><span class="call-status">{{ callStatus(call) }}</span></header><p>{{ call.reason }}</p><details v-if="call.count>1" class="call-site-list"><summary>全部 {{ call.count }} 处调用位置</summary><button v-for="(site,index) in call.sites" :key="index" type="button" @click="locate(site.ref)">{{ site.line }} 行</button></details><div class="call-edge-actions"><button type="button" @click="locate(call.ref)">调用位置 · {{ call.line }} 行</button></div><details v-if="call.candidateIds.length" class="ambiguous-candidates"><summary>候选定义（不代表已确认调用）</summary><button v-for="id in call.candidateIds" :key="id" type="button" @click="locate(graph.byId.get(id).ref)">{{ qualifiedName(graph.byId.get(id)) }} · {{ graph.byId.get(id).startLine }} 行</button></details></article></details></section>
         <section class="relation-group"><h5>被谁调用 <span>{{ selectedNode.calledBy.length }}</span></h5><p v-if="!selectedNode.calledBy.length" class="call-empty">备份中未解析到确定调用方；可能是主入口、事件入口或外部调用。</p><article v-for="(caller,index) in callerGroups" :key="caller.sourceId+':'+caller.line+':'+index" class="call-edge"><header><button type="button" class="call-target" @click="locate(caller.ref)">{{ qualifiedName(graph.byId.get(caller.sourceId)) }}</button><span v-if="caller.cyclic" class="call-status">循环引用</span></header><details v-if="caller.count>1" class="call-site-list"><summary>全部 {{ caller.count }} 处调用位置</summary><button v-for="(site,index) in caller.sites" :key="index" type="button" @click="locate(site.ref)">{{ site.line }} 行</button></details><div class="call-edge-actions"><button type="button" @click="locate(caller.ref)">调用位置 · {{ caller.line }} 行</button><button type="button" @click="selectRoutine(caller.sourceId)">查看调用方关系</button></div></article></section>
       </article>
@@ -32,6 +45,10 @@ const props=defineProps({files:{type:Array,default:()=>[]},selectedFileId:{type:
 const emit=defineEmits(['locate']),search=ref(''),selectedId=ref(''),openTasks=ref(new Set()),openModules=ref(new Set()),limits=ref({})
 const graph=computed(()=>buildRobotCallTree(props.files,{annotations:props.annotations,overview:props.overview,analysis:props.analysis,reports:props.reports,sourceHash:props.sourceHash}))
 const filtered=computed(()=>filterRobotCallTree(graph.value,search.value)),selectedNode=computed(()=>graph.value.byId.get(selectedId.value)||null)
+const operationLabels={stop:'暂停点',wait:'等待条件',motion:'运动指令',calculation:'位置与关节计算',io:'信号输出',control:'跳转与错误处理',display:'示教器显示'}
+const operationGroups=computed(()=>Object.entries(operationLabels).map(([key,label])=>({
+ key,label,items:selectedNode.value?.operations.filter(item=>item.category===key)||[]
+})).filter(group=>group.items.length))
 const resolvedCalls=computed(()=>selectedNode.value?.calls.filter(call=>call.status==='resolved')||[]),unresolvedCalls=computed(()=>selectedNode.value?.calls.filter(call=>call.status!=='resolved')||[])
 const resolvedCallGroups=computed(()=>groupRobotCallSites(resolvedCalls.value)),unresolvedCallGroups=computed(()=>groupRobotCallSites(unresolvedCalls.value)),callerGroups=computed(()=>groupRobotCallSites(selectedNode.value?.calledBy||[],true))
 function revealNode(node){if(!node)return;openTasks.value=new Set([...openTasks.value,node.taskId]);openModules.value=new Set([...openModules.value,node.moduleId])}
@@ -51,10 +68,16 @@ function showMore(id){limits.value={...limits.value,[id]:routineLimit(id)+100}}
 function locate(ref){const target=robotRoutineReference(ref);if(target)emit('locate',target)}
 function qualifiedName(node){return node?node.moduleName+' / '+node.name:'未解析例程'}
 function callStatus(call){return call.status==='resolved'?(call.cyclic?'循环引用':'已定位定义'):call.status==='ambiguous'?'同名待核':call.status==='dynamic'?'动态调用':'外部 / 未解析'}
-function descriptionLabel(description){return description.source==='none'?'未生成说明':description.source==='annotation'?'部分行内说明':description.partial?'部分已保存分析':'已保存分析'}
+function descriptionLabel(description){return description.source==='annotation'?'行内注释':description.partial?'部分已保存分析':'已保存分析'}
 </script>
 
 <style scoped>
+.routine-facts{margin:16px 0}.routine-facts h5{margin:0 0 6px;font-size:14px}.routine-facts .call-empty{margin-left:0}
+.routine-operation{border-top:1px solid var(--line,#dfe7ee);padding:6px 0}.routine-operation:last-child{border-bottom:1px solid var(--line,#dfe7ee)}
+.routine-operation summary,.routine-purpose summary{cursor:pointer;padding:4px 0;font-weight:600}
+.routine-operation summary span{font-size:11px;color:var(--muted,#586b7d);font-weight:400;margin-left:6px}
+.routine-operation-line{display:grid;grid-template-columns:5em minmax(0,1fr);gap:8px;width:100%;padding:6px 8px;text-align:left;color:inherit;font:inherit;border:0;border-radius:4px;background:transparent;cursor:pointer}
+.routine-operation-line:hover{background:var(--brand-soft,#edf8f7)}.operation-line-number{color:var(--brand,#087f78);font-size:12px}.routine-operation-line code{display:block;overflow-wrap:anywhere;white-space:pre-wrap;font-size:12px}
 .robot-call-tree{min-width:0;color:var(--text,#283b50);font-size:13px;line-height:1.7;padding:16px 18px 24px}
 .call-tree-heading,.call-tree-tools,.routine-heading,.call-edge>header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .call-tree-heading h3{font-size:17px;margin:0}.call-tree-heading p{font-size:12px;color:var(--muted,#718194);margin:5px 0 0}.call-tree-tools{justify-content:flex-start;gap:8px}.call-tree-tools>.el-input{width:245px}.call-tree-tools .el-button+.el-button{margin:0}

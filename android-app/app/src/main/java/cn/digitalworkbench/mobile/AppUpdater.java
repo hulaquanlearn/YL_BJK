@@ -83,13 +83,13 @@ final class AppUpdater {
         LinearLayout body = new LinearLayout(activity); body.setOrientation(LinearLayout.VERTICAL); body.setPadding(dp(22), dp(12), dp(22), dp(18));
         LinearLayout header=new LinearLayout(activity);header.setGravity(Gravity.CENTER_VERTICAL);header.setPadding(dp(22),dp(8),dp(8),0);
         TextView appName=text(AppInfo.NAME,17);appName.setTypeface(null,android.graphics.Typeface.BOLD);header.addView(appName,new LinearLayout.LayoutParams(0,-2,1));
-        ImageButton dismiss=new ImageButton(activity);dismiss.setImageResource(R.drawable.ic_lucide_x);dismiss.setColorFilter(0xff788594);dismiss.setPadding(dp(12),dp(12),dp(12),dp(12));dismiss.setBackgroundResource(android.R.drawable.list_selector_background);dismiss.setContentDescription("关闭更新窗口");dismiss.setTag("update-close");dismiss.setOnClickListener(v->{if(panel!=null)panel.dismiss();});header.addView(dismiss,new LinearLayout.LayoutParams(dp(44),dp(44)));
-        TextView versionText=text("当前版本 "+version(activity),12);versionText.setTextColor(0xff788594);add(body,versionText,6);
+        ImageButton dismiss=new ImageButton(activity);dismiss.setImageResource(R.drawable.ic_lucide_x);dismiss.setColorFilter(NativeHome.MUTED);dismiss.setPadding(dp(12),dp(12),dp(12),dp(12));dismiss.setBackgroundResource(android.R.drawable.list_selector_background);dismiss.setContentDescription("关闭更新窗口");dismiss.setTag("update-close");dismiss.setOnClickListener(v->{if(panel!=null)panel.dismiss();});header.addView(dismiss,new LinearLayout.LayoutParams(dp(44),dp(44)));
+        TextView versionText=text("当前版本 "+version(activity),13);versionText.setTextColor(NativeHome.MUTED);add(body,versionText,6);
         statusText = text(message, 15); statusText.setTag("update-status");statusText.setPadding(dp(12),dp(12),dp(12),dp(12));android.graphics.drawable.GradientDrawable statusSurface=new android.graphics.drawable.GradientDrawable();statusSurface.setColor(0xfff3f5f8);statusSurface.setCornerRadius(dp(10));statusText.setBackground(statusSurface);statusText.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE); add(body, statusText, 16);
         progress = new ProgressBar(activity, null, android.R.attr.progressBarStyleHorizontal); progress.setMax(100); progress.setTag("update-progress"); add(body, progress, 8);
         releaseText = text("", 14); add(body, releaseText, 12);
         primary = new Button(activity); primary.setTag("update-primary"); styleButton(primary,true); primary.setOnClickListener(v -> { if ("ready".equals(state)) install(); else check(origin, true); }); add(body, primary, 14);
-        cacheRow=new LinearLayout(activity);cacheRow.setGravity(Gravity.CENTER_VERTICAL);cacheText = text("", 12); cacheText.setTextColor(0xff788594);cacheText.setTag("update-cache-size");cacheRow.addView(cacheText,new LinearLayout.LayoutParams(0,-2,1));
+        cacheRow=new LinearLayout(activity);cacheRow.setGravity(Gravity.CENTER_VERTICAL);cacheText = text("", 12); cacheText.setTextColor(NativeHome.MUTED);cacheText.setTag("update-cache-size");cacheRow.addView(cacheText,new LinearLayout.LayoutParams(0,-2,1));
         cleanup = new Button(activity); cleanup.setText("清理"); cleanup.setTag("update-cleanup");styleButton(cleanup,false);cleanup.setTextSize(12);cleanup.setOnClickListener(v -> clear());cacheRow.addView(cleanup,new LinearLayout.LayoutParams(dp(76),dp(44)));add(body,cacheRow,10);
         Button download = new Button(activity);
         download.setText("下载与分享 App");
@@ -97,12 +97,12 @@ final class AppUpdater {
         styleButton(download, false);
         download.setOnClickListener(v -> AppDownload.show(activity));
         add(body, download, 10);
-        LinearLayout links=new LinearLayout(activity);links.setGravity(Gravity.CENTER_VERTICAL);TextView privacy=text("隐私说明",12);privacy.setTextColor(0xff758297);privacy.setGravity(Gravity.CENTER);privacy.setMinHeight(dp(44));privacy.setOnClickListener(v->AppInfo.showPrivacy(activity,true));links.addView(privacy,new LinearLayout.LayoutParams(0,-2,1));TextView filing=AppInfo.filingLink(activity);filing.setText(AppInfo.FILING);filing.setTextSize(11);filing.setTag("update-filing");filing.setTextColor(0xff758297);links.addView(filing,new LinearLayout.LayoutParams(0,-2,2));add(body,links,10);
+        LinearLayout links=new LinearLayout(activity);links.setGravity(Gravity.CENTER_VERTICAL);TextView privacy=text("隐私说明",12);privacy.setTextColor(NativeHome.MUTED);privacy.setGravity(Gravity.CENTER);privacy.setMinHeight(dp(44));privacy.setOnClickListener(v->AppInfo.showPrivacy(activity,true));links.addView(privacy,new LinearLayout.LayoutParams(0,-2,1));TextView filing=AppInfo.filingLink(activity);filing.setText(AppInfo.FILING);filing.setTextSize(12);filing.setTag("update-filing");filing.setTextColor(NativeHome.MUTED);links.addView(filing,new LinearLayout.LayoutParams(0,-2,2));add(body,links,10);
         ScrollView scroll = new ScrollView(activity); scroll.addView(body);
         LinearLayout content=new LinearLayout(activity);content.setOrientation(LinearLayout.VERTICAL);content.addView(header);content.addView(scroll);
-        panel = new AlertDialog.Builder(activity).setView(content).create();
+        panel = new AppDialog.Builder(activity).setView(content).create();
         panel.setOnDismissListener(d -> { panel = null; statusText = null; cacheText = null; releaseText = null; primary = null; cleanup = null; progress = null; });
-        panel.show();android.graphics.drawable.GradientDrawable background=new android.graphics.drawable.GradientDrawable();background.setColor(android.graphics.Color.WHITE);background.setCornerRadius(dp(18));panel.getWindow().setBackgroundDrawable(background);render();
+        panel.show(); render();
         if (!busy && !"ready".equals(state)) check(server, true);
         return panel;
     }
@@ -288,7 +288,7 @@ final class AppUpdater {
                 JSONObject data = validateManifest(server, readJson(new FileInputStream(new File(directory, "verified.json")))); verify(new File(directory, "update.apk"), data); ensureCurrent(operation);
                 ui(operation, () -> { busy = false; state = "ready"; message = "新版本已下载，可在方便时安装。"; render();
                     if (!activity.getPackageManager().canRequestPackageInstalls()) {
-                        new AlertDialog.Builder(activity).setTitle("允许安装应用更新").setMessage("请在系统设置中允许数字记录工具安装应用更新，然后返回继续。")
+                        new AppDialog.Builder(activity).setTitle("允许安装应用更新").setMessage("请在系统设置中允许本应用安装更新。")
                             .setNegativeButton("稍后", null).setPositiveButton("前往设置", (d,w) -> {
                                 try { prefs.edit().putBoolean("waiting-install", true).putString("waiting-origin", server).apply(); activity.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + activity.getPackageName()))); }
                                 catch (RuntimeException error) { prefs.edit().remove("waiting-install").remove("waiting-origin").apply(); toast("无法打开设置，请在系统设置中允许安装应用"); }

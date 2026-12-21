@@ -7,7 +7,7 @@
       <router-link v-else-if="!home" class="mobile-icon-button" :to="accountTabTitle?'/account':'/portal'" :aria-label="accountTabTitle?'返回我的':'返回工作台'"><el-icon><ArrowLeft /></el-icon></router-link>
       <span v-else class="mobile-app-mark"><el-icon><Grid /></el-icon></span>
       <div class="mobile-app-title"><h1>{{ home ? '数字工作台' : knowledgeAssistantPage ? '知识问答' : accountTabTitle || route.meta.title }}</h1></div>
-      <div class="mobile-header-actions"><button v-if="route.path==='/account'" class="mobile-icon-button" type="button" aria-label="退出登录" @click="$emit('logout')"><el-icon><SwitchButton /></el-icon></button><button v-if="!home&&!knowledgeAssistantPage" class="mobile-icon-button" type="button" aria-label="打开功能目录" @click="catalogVisible = true"><el-icon><Menu /></el-icon></button><ServiceStatus v-if="home" :status="health" /><router-link v-if="home" to="/account" class="mobile-account-avatar" aria-label="个人中心">{{ initial }}</router-link></div>
+      <div class="mobile-header-actions"><MessageBell v-if="route.path!=='/messages'" /><button v-if="route.path==='/account'" class="mobile-icon-button" type="button" aria-label="退出登录" @click="$emit('logout')"><el-icon><SwitchButton /></el-icon></button><button v-if="!knowledgeAssistantPage" class="mobile-icon-button" type="button" aria-label="打开功能目录" @click="catalogVisible = true"><el-icon><Menu /></el-icon></button><ServiceStatus v-if="home" :status="health" /><router-link v-if="home" to="/account" class="mobile-account-avatar" aria-label="个人中心"><ProfileAvatar :user="user" /></router-link></div>
     </header>
     <div v-if="enabled && activeRefresh" class="app-pull-status" :class="{'is-refreshing':pull.refreshing}" :style="{height:pull.distance+'px'}" role="status" aria-live="polite">
       <span v-if="pull.distance"><el-icon v-if="pull.refreshing" class="is-loading"><Refresh /></el-icon><span v-else aria-hidden="true">↓</span>{{pull.refreshing?'正在刷新…':pull.ready?'松开刷新':'下拉刷新'}}</span>
@@ -16,10 +16,10 @@
     <main v-if="enabled && home" class="mobile-home-content">
       <el-input v-model="search" class="mobile-feature-search" placeholder="查找功能，例如库存、消防" clearable aria-label="查找业务功能"><template #prefix><el-icon><Search /></el-icon></template></el-input>
       <section v-for="group in filteredModules" :key="group.id" class="mobile-feature-group" :class="group.id">
-        <div class="mobile-group-heading"><span class="mobile-group-icon"><el-icon><component :is="group.icon" /></el-icon></span><div><h2>{{ group.title }}</h2><p>{{ group.description }}</p></div><span class="mobile-group-count">{{ group.links.length }}</span></div>
+        <div class="mobile-group-heading"><span class="mobile-group-icon"><el-icon><component :is="group.icon" /></el-icon></span><div><h2>{{ group.title }}</h2></div></div>
         <div class="mobile-feature-grid">
           <template v-for="link in group.links" :key="link.path">
-            <button v-if="link.disabled" type="button" class="is-locked" aria-disabled="true" @click="showAccessHint(link)"><el-icon><component :is="link.icon" /></el-icon><span>{{ link.label }}</span><el-icon><Lock /></el-icon></button>
+            <button v-if="link.disabled" type="button" class="is-locked" :aria-label="link.label+'，查看权限'" @click="showAccessHint(link)"><el-icon><component :is="link.icon" /></el-icon><span>{{ link.label }}</span><el-icon><Lock /></el-icon></button>
             <router-link v-else :to="link.path"><el-icon><component :is="link.icon" /></el-icon><span>{{ link.label }}</span><el-icon><ArrowRight /></el-icon></router-link>
           </template>
         </div>
@@ -34,8 +34,7 @@
     <nav v-if="enabled && !nativeAndroid && (home || route.path==='/account')" class="mobile-bottom-nav" aria-label="App 主导航">
       <router-link to="/portal" :class="{ 'is-active': home }"><el-icon><Grid /></el-icon><span>首页</span></router-link>
       <template v-for="group in catalogGroups" :key="group.id">
-        <button v-if="group.path==='/portal'" type="button" aria-disabled="true" @click="showAccessHint(group.links[0])"><el-icon><component :is="group.icon" /></el-icon><span>{{ groupLabels[group.id] }}</span></button>
-        <router-link v-else :to="group.path" :class="{ 'is-active': currentGroup?.id === group.id }"><el-icon><component :is="group.icon" /></el-icon><span>{{ groupLabels[group.id] }}</span></router-link>
+        <router-link v-if="group.path!=='/portal'" :to="group.path" :class="{ 'is-active': currentGroup?.id === group.id }"><el-icon><component :is="group.icon" /></el-icon><span>{{ groupLabels[group.id] }}</span></router-link>
       </template>
       <router-link to="/account" :class="{ 'is-active': route.path === '/account' }"><el-icon><User /></el-icon><span>我的</span></router-link>
     </nav>
@@ -45,7 +44,7 @@
         <h3>{{ group.title }}</h3>
         <div class="mobile-feature-grid">
           <template v-for="link in group.links" :key="link.path">
-            <button v-if="link.disabled" type="button" class="is-locked" aria-disabled="true" @click="showAccessHint(link)"><el-icon><component :is="link.icon" /></el-icon><span>{{ link.label }}</span><el-icon><Lock /></el-icon></button>
+            <button v-if="link.disabled" type="button" class="is-locked" :aria-label="link.label+'，查看权限'" @click="showAccessHint(link)"><el-icon><component :is="link.icon" /></el-icon><span>{{ link.label }}</span><el-icon><Lock /></el-icon></button>
             <router-link v-else :to="link.path" @click="catalogVisible=false"><el-icon><component :is="link.icon" /></el-icon><span>{{ link.label }}</span><el-icon><ArrowRight /></el-icon></router-link>
           </template>
         </div>
@@ -56,9 +55,11 @@
 </template>
 
 <script setup>
+import ProfileAvatar from '../components/ProfileAvatar.vue'
+import MessageBell from '../components/MessageBell.vue'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { inventoryDetailBack, mobileAccountLinks, isKnowledgeAssistantPage, returnFromKnowledgeAssistant } from '../utils/mobile-workspace.mjs'
 import ServiceStatus from '../components/ServiceStatus.vue'
 import { provideAppPullRefresh, useAppPullGesture } from './pull-refresh.mjs'
@@ -68,12 +69,19 @@ const route=useRoute(),router=useRouter(),search=ref(''),catalogVisible=ref(fals
 const canReturnToPart=computed(()=>inventoryDetailBack(route,router.options.history.state))
 const knowledgeAssistantPage=computed(()=>isKnowledgeAssistantPage(route))
 const home=computed(()=>Boolean(route.meta.portal))
-const initial=computed(()=>(props.user?.displayName||props.user?.username||'用').slice(0,1))
 const catalogGroups=computed(()=>props.modules)
 const accountLinks=computed(()=>mobileAccountLinks(props.user))
 const groupLabels={spare:'备件',engineering:'智能',work:'工作'}
-const currentGroup=computed(()=>props.modules.find(group=>group.links.some(link=>link.path===route.path)))
-const filteredModules=computed(()=>catalogGroups.value.map(group=>({...group,links:group.links.filter(link=>!search.value.trim()||`${group.title} ${link.label}`.includes(search.value.trim()))})).filter(group=>group.links.length))
+const repairPages = ['/repair-orders','/maintenance-records']
+const currentGroup = computed(() => props.modules.find(group => group.links.some(link =>
+  link.path === route.path || repairPages.includes(link.path) && repairPages.includes(route.path)
+)))
+const filteredModules=computed(()=>{
+  const query=search.value.trim()
+  return catalogGroups.value.map(group=>({...group,links:group.links.filter(link=>
+    !query || `${group.title} ${link.label}`.includes(query)
+  )})).filter(group=>group.links.length)
+})
 const nativeBuild=Number(navigator.userAgent.match(/DigitalWorkbenchAndroid\/[^\s]*android\.(\d+)/)?.[1])
 const nativeAndroid=/DigitalWorkbenchAndroid\//.test(navigator.userAgent)
 const legacyNative=Boolean(nativeBuild&&nativeBuild<6)
@@ -90,7 +98,9 @@ watch([()=>props.enabled,activeRefresh],([enabled,refresh])=>{
   document.documentElement.classList.toggle('workbench-app-pull',Boolean(enabled&&refresh))
 },{flush:'sync'})
 onBeforeUnmount(()=>document.documentElement.classList.remove('workbench-app-pull'))
-function showAccessHint(link){ElMessage.warning({message:link?.accessHint||'当前账号未获此功能使用权限。',duration:4200,grouping:true})}
+function showAccessHint(link){
+  void ElMessageBox.alert((link.accessHint || '按车间和岗位授权。')+'请联系管理员。',link.label,{confirmButtonText:'知道了'}).catch(()=>{})
+}
 function closeCatalog(done){catalogVisible.value=false;done()}
 watch(()=>route.fullPath,()=>{catalogVisible.value=false})
 watch(()=>props.enabled,enabled=>{if(!enabled)catalogVisible.value=false})
@@ -101,3 +111,4 @@ watch(()=>props.enabled,enabled=>{if(!enabled)catalogVisible.value=false})
 <style src="../mobile-spare.css"></style>
 <style src="../app-polish.css"></style>
 <style src="./app-layout.css"></style>
+<style src="./overlays.css"></style>

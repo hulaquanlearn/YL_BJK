@@ -44,8 +44,17 @@ export function resolvePartLocation(part = {}) {
   }
 }
 
+export function hasFixedShelfLocation(part) {
+  if (!part || part.locationType === 'free_text') return false
+  const { shelf, position, layer, location } = resolvePartLocation(part)
+  return Number.isInteger(shelf) && shelf > 0
+    && (position === '1' || position === '2')
+    && Number.isInteger(layer) && layer >= 1 && layer <= COMMON_SHELF_LEVELS
+    && Number.isInteger(location) && location > 0
+}
+
 export function partBelongsToShelf(part, shelfNo) {
-  return Number(resolvePartLocation(part).shelf) === Number(shelfNo)
+  return hasFixedShelfLocation(part) && resolvePartLocation(part).shelf === Number(shelfNo)
 }
 
 export function slotLocalX(width, slots, slot) {
@@ -82,13 +91,13 @@ export function slotCapacityForLocation(shelf = {}, part = {}, observedParts = [
   return Math.max(configured, observed, Number(location.location) || 0, 1)
 }
 
-export function layerLocalY(height, levels, layer) {
+export function layerLocalY(height, levels, layer, workshopCode) {
   const safeHeight = Math.max(Number(height) || 0, 0)
   const safeLevels = Math.max(Number(levels) || 1, 1)
   const safeLayer = Math.min(Math.max(Number(layer) || 1, 1), safeLevels)
   const boardCenter = safeLevels === 1
     ? 0.16
-    : 0.16 + (safeHeight - 0.32) * (safeLayer - 1) / (safeLevels - 1)
+    : 0.16 + (safeHeight - 0.32) * (workshopCode === 'raw_grain' ? safeLevels - safeLayer : safeLayer - 1) / (safeLevels - 1)
   return boardCenter + 0.04
 }
 

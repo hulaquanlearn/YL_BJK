@@ -8,7 +8,7 @@
   <el-dialog v-model="visible" title="新增货区" width="min(480px, 94vw)" class="ledger-entry-dialog warehouse-area-dialog" append-to-body>
     <p class="area-workshop">所属车间：{{ workshopName }}</p>
     <el-form label-position="top" @submit.prevent="save"><el-form-item label="货区名称" required><el-input v-model="name" maxlength="100" show-word-limit placeholder="例如：五粮工段备件库" @keyup.enter="save" /></el-form-item></el-form>
-    <p class="area-help">创建后自动选中此货区，同一车间的已有名称会直接复用。</p>
+    <p class="area-help">同车间有同名货区时直接复用。</p>
     <template #footer><el-button :disabled="saving" @click="visible=false">取消</el-button><el-button type="primary" :loading="saving" :disabled="!name.trim()" @click="save">创建并选中</el-button></template>
   </el-dialog>
 </template>

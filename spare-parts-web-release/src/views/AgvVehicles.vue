@@ -57,7 +57,7 @@ function measure(){
     const viewport=window.visualViewport
     const stageTop=toolbar.value.getBoundingClientRect().bottom+window.scrollY+12
     const viewportHeight=viewport?.height||window.innerHeight
-    viewerHeight.value=Math.max(600,Math.floor(viewportHeight-stageTop-8))+'px'
+    viewerHeight.value=Math.max(360,Math.floor(viewportHeight-stageTop-26))+'px'
   })
 }
 onMounted(()=>{observer=new ResizeObserver(measure);observer.observe(toolbar.value);window.addEventListener('resize',measure);window.visualViewport?.addEventListener('resize',measure);measure()})

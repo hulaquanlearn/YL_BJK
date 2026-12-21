@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import vm from 'node:vm'
 import realAxios from 'axios'
-import {ref,computed} from 'vue'
+import {ref,computed,defineAsyncComponent} from 'vue'
 const pending=()=>{let resolve,reject;const promise=new Promise((a,b)=>{resolve=a;reject=b});return {promise,resolve,reject}}
 const tick=()=>new Promise(resolve=>setImmediate(resolve))
 function transport({viewer=false}={}){
@@ -30,7 +30,7 @@ for(const next of ['B',''])test('pending route verification cannot restore a pre
 function accountSubject(){
  let token='A',user={id:1,role:'admin',username:'account-A',displayName:'Alice'},unmount;const profile=pending(),password=pending(),effects=[],events=new Map()
  const source=fs.readFileSync(new URL('../src/views/Account.vue',import.meta.url),'utf8').match(/<script setup>([\s\S]*?)<\/script>/)[1].replace(/^import .+$/gm,'')
- const context=vm.createContext({ref,computed,watch(){},isAppSurface:()=>false,useRoute:()=>({query:{}}),useRouter:()=>({replace:path=>effects.push({path})}),ElMessage:{success:msg=>effects.push({msg}),warning(){}},getToken:()=>token,getUser:()=>user,setSession:(t,u)=>{effects.push({set:true});token=t;user=u},clearSession:()=>{effects.push({logout:true});token=''},updateMyProfile:()=>profile.promise,changePassword:()=>password.promise,getMe:async()=>({data:{user}}),onMounted:fn=>{},onBeforeUnmount:fn=>{unmount=fn},onBeforeRouteLeave(){},onBeforeRouteUpdate(){},staffPositionLabel:()=>'',window:{addEventListener:(n,fn)=>events.set(n,fn),removeEventListener(){}}})
+ const context=vm.createContext({ref,computed,defineAsyncComponent,watch(){},isAppSurface:()=>false,useRoute:()=>({query:{}}),useRouter:()=>({replace:path=>effects.push({path})}),ElMessage:{success:msg=>effects.push({msg}),warning(){}},getToken:()=>token,getUser:()=>user,setSession:(t,u)=>{effects.push({set:true});token=t;user=u},clearSession:()=>{effects.push({logout:true});token=''},updateMyProfile:()=>profile.promise,changePassword:()=>password.promise,getMe:async()=>({data:{user}}),onMounted:fn=>{},onBeforeUnmount:fn=>{unmount=fn},onBeforeRouteLeave(){},onBeforeRouteUpdate(){},staffPositionLabel:()=>'',window:{addEventListener:(n,fn)=>events.set(n,fn),removeEventListener(){}}})
  vm.runInContext(source+'\nthis.state={saveProfile,savePassword,sessionChanged,user,displayName,passwords,saving,changingPassword};',context)
  return {s:context.state,profile,password,effects,switch(){token='B';user={id:2,role:'viewer',username:'account-B',displayName:'Bob'};context.state.sessionChanged()},token:()=>token,unmount:()=>unmount()}
 }

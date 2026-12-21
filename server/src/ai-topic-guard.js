@@ -25,6 +25,10 @@ function hasDomainTopic(value) {
   return DOMAIN_PATTERN.test(String(value || ''));
 }
 
+function isHardOffTopic(value) {
+  return HARD_OFF_TOPIC_PATTERN.test(String(value || ''));
+}
+
 function isAllowedConversation(messages) {
   const safeMessages = Array.isArray(messages) ? messages : [];
   const lastUserIndex = safeMessages.map(item => item?.role).lastIndexOf('user');
@@ -33,7 +37,7 @@ function isAllowedConversation(messages) {
   const current = String(safeMessages[lastUserIndex]?.content || '').trim();
   if (!current) return false;
   if (isGreeting(current)) return true;
-  if (HARD_OFF_TOPIC_PATTERN.test(current)) return false;
+  if (isHardOffTopic(current)) return false;
   if (hasDomainTopic(current)) return true;
 
   const normalizedCurrent = normalizeSocialText(current);
@@ -49,6 +53,7 @@ function isAllowedConversation(messages) {
 module.exports = {
   RESTRICTED_ANSWER,
   hasDomainTopic,
+  isHardOffTopic,
   isAllowedConversation,
   isGreeting
 };

@@ -178,10 +178,10 @@ const previewInquiryInventory = {
     }
     return { areas: Object.keys(shelfMap), shelfMap: Object.fromEntries(Object.entries(shelfMap).map(([area, shelves]) => [area, [...shelves]])) };
   },
-  readPartsPage: async (filters, exact) => {
+  readInquiryParts: async (filters, exact) => {
     const rows = inquiryParts(filters, exact);
     if (filters.sort === 'stockAsc') rows.sort((a,b) => a.totalStock - b.totalStock);
-    return { rows: rows.slice(0, filters.pageSize).map(p => ({ ...p, id: p._id })), total: rows.length };
+    return rows.map(p => ({ ...p, id: p._id }));
   },
   inventoryMetrics: async (filters, exact) => summarizeInventory(inquiryParts(filters, exact)
     .map(p => ({ ...p, quantity: p.totalStock, safetyStock: p.safetyStock ?? p.reorderPoint })))

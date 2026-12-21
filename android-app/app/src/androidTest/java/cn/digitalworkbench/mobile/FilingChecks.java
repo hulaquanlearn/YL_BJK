@@ -152,21 +152,87 @@ final class FilingChecks {
             instrumentation.runOnMainSync(()->{
                 android.widget.LinearLayout root=new android.widget.LinearLayout(screen);root.setOrientation(1);root.setBackgroundColor(NativeHome.PAPER);root.setOnApplyWindowInsetsListener((v,insets)->{v.setPadding(insets.getSystemWindowInsetLeft(),insets.getSystemWindowInsetTop(),insets.getSystemWindowInsetRight(),insets.getSystemWindowInsetBottom());return insets;});
                 NativeHome home=new NativeHome(screen,sample,new NativeHome.Actions(){public void navigate(String p,String t){destination.set(p);}public void logout(){}});workspace.set(home);
-                android.widget.LinearLayout nav=NativeHome.navigation(screen,0,i->{});
+                android.widget.LinearLayout nav=NativeHome.navigation(screen,0,128,i->{});
                 root.addView(home,new android.widget.LinearLayout.LayoutParams(-1,0,1));root.addView(nav);screen.setContentView(root);
                 require(!contains(root,"连接设置"));require(!contains(root,"刷新功能目录"));
                 require(inGroup(home,"工作管理","消防点检"));require(countText(home,"消防点检")==1);
-                require(nav.getChildCount()==3);require(text(nav,"工作台")!=null);require(text(nav,"常用")!=null);require(text(nav,"我的")!=null);require(text(nav,"点检")==null);
+                require(nav.getChildCount()==4);
+                String[] order={"消息","工作台","常用","我的"};
+                for(int i=0;i<order.length;i++)require(text(nav.getChildAt(i),order[i])!=null);
+                require(text(nav.getChildAt(0),"99+")!=null);
+                require("消息，128 条未读".contentEquals(nav.getChildAt(0).getContentDescription()));
+                require(text(nav,"点检")==null);
                 clickEntry(home,"消防点检");require("/fire-inspection".equals(destination.get()));
             });screenshot("05-workspace-isolated");
             instrumentation.runOnMainSync(()->{
-                workspace.get().select(4);android.widget.LinearLayout parent=(android.widget.LinearLayout)workspace.get().getParent();parent.removeViewAt(1);parent.addView(NativeHome.navigation(screen,4,i->workspace.get().select(i)));
+                workspace.get().select(4);android.widget.LinearLayout parent=(android.widget.LinearLayout)workspace.get().getParent();parent.removeViewAt(1);parent.addView(NativeHome.navigation(screen,4,0,i->workspace.get().select(i)));
                 require(countText(workspace.get(),AppInfo.UPDATE_ENTRY)==1);require(contains(workspace.get(),"演示账号"));require(contains(workspace.get(),"界面验证"));
                 require(text(workspace.get(),"个人资料")!=null);require(text(workspace.get(),"关于与隐私")==null);require(text(workspace.get(),"退出登录")!=null);
             });
             require(text(workspace.get(),"消息提醒")==null);
             screenshot("06-profile-isolated");
-            JSONObject admin=new JSONObject().put("role","管理员界面验证").put("roleCode","admin");
+            JSONObject staff=new JSONObject().put("name","陈明").put("initial","陈").put("role","制曲车间维修员")
+                .put("accountId","fixture").put("roleCode","viewer").put("inbox",new JSONObject().put("canReadRepair",true));
+            instrumentation.runOnMainSync(()->{
+                NativeHome mine=new NativeHome(screen,staff,new NativeHome.Actions(){
+                    public void navigate(String path,String title){destination.set(path);}
+                    public void repairAlerts(){destination.set("alerts");}
+                    public void avatar(){destination.set("avatar");}
+                    public void logout(){destination.set("logout");}
+                });
+                mine.select(4);
+                android.widget.LinearLayout frame=(android.widget.LinearLayout)workspace.get().getParent();
+                frame.removeViewAt(0);
+                frame.addView(mine,0,new android.widget.LinearLayout.LayoutParams(-1,0,1));
+                workspace.set(mine);
+                require(countText(mine,"个人资料")==1);
+                require(text(mine,"平台用量")==null&&text(mine,"账号管理")==null&&text(mine,"系统管理")==null);
+                android.graphics.Bitmap input=android.graphics.Bitmap.createBitmap(800,400,android.graphics.Bitmap.Config.ARGB_8888);
+                input.eraseColor(android.graphics.Color.BLUE);
+                android.graphics.Bitmap square=ProfileAvatar.crop(input,6);
+                require(square.getWidth()==320&&square.getHeight()==320&&square.getPixel(160,160)==android.graphics.Color.BLUE);
+                mine.displayAvatar(square);require(!text(mine,"陈").isShown());
+                mine.displayAvatar(null);require(text(mine,"陈").getVisibility()==View.VISIBLE);
+                clickEntry(mine,"陈");require("avatar".equals(destination.get()));
+                clickEntry(mine,"陈明");require("/account?tab=profile".equals(destination.get()));
+                clickEntry(mine,"个人资料");require("/account?tab=profile".equals(destination.get()));
+                require(text(mine,"未开启")!=null);
+                clickEntry(mine,"工单通知");require("alerts".equals(destination.get()));
+                clickEntry(mine,"退出登录");require("logout".equals(destination.get()));
+                mine.select(0);mine.select(4);mine.refreshDutyStatus();
+                require(countText(mine,"工单通知")==1);
+            });
+            screenshot("06-profile-staff");
+            instrumentation.runOnMainSync(()->{
+                NativeHome mine=workspace.get();
+                View logout=text(mine,"退出登录");
+                ViewGroup frame=(ViewGroup)mine.getParent();
+                View nav=frame.getChildAt(1);
+                int[] loc=new int[2],bar=new int[2];
+                logout.getLocationOnScreen(loc);
+                nav.getLocationOnScreen(bar);
+                if(!mine.getChildAt(0).canScrollVertically(1)){
+                    int gap=bar[1]-loc[1]-logout.getHeight();
+                    require(gap>=0&&gap<=Math.round(32*mine.getResources().getDisplayMetrics().density));
+                }else{
+                    ((android.widget.ScrollView)mine.getChildAt(0)).scrollTo(0,Integer.MAX_VALUE/2);
+                    logout.getLocationOnScreen(loc);
+                    require(loc[1]+logout.getHeight()<=bar[1]&&loc[1]>0);
+                }
+            });
+            JSONObject admin=new JSONObject(staff.toString()).put("role","系统管理员").put("roleCode","admin");
+            instrumentation.runOnMainSync(()->{
+                android.widget.LinearLayout frame=(android.widget.LinearLayout)workspace.get().getParent();
+                NativeHome mine=new NativeHome(screen,admin,new NativeHome.Actions(){
+                    public void navigate(String p,String t){destination.set(p);}
+                    public void logout(){}
+                });
+                mine.select(4);
+                frame.removeViewAt(0);
+                frame.addView(mine,0,new android.widget.LinearLayout.LayoutParams(-1,0,1));
+                require(countText(mine,"平台用量")==1);
+            });
+            screenshot("06-profile-admin");
             JSONObject nonAdmin=new JSONObject().put("role","系统管理员").put("roleCode","raw_grain");
             JSONObject mixed=new JSONObject().put("roleCode","viewer").put("modules",new JSONArray().put(
                 new JSONObject().put("id","work").put("title","工作管理").put("path","/portal").put("links",new JSONArray()
@@ -183,7 +249,11 @@ final class FilingChecks {
                 clickEntry(systemAdmin,"账号管理");require(NativeHome.ACCOUNT_MANAGEMENT.equals(destination.get()));
                 NativeHome workshopAdmin=new NativeHome(screen,nonAdmin,actions);
                 workshopAdmin.select(4);
-                require(text(workshopAdmin,"平台用量")==null);require(text(workshopAdmin,"账号管理")==null);
+                screen.setContentView(workshopAdmin);
+                require(text(workshopAdmin,"工单通知")==null);
+                for(String label:new String[]{"账号管理","平台用量","系统管理"})require(text(workshopAdmin,label)==null);
+                require(NativeHome.accessHint(nonAdmin,android.net.Uri.parse(NativeHome.ACCOUNT_MANAGEMENT))!=null);
+                require(NativeHome.accessHint(admin,android.net.Uri.parse(NativeHome.ACCOUNT_MANAGEMENT))==null);
                 require(NativeHome.accessHint(nonAdmin,android.net.Uri.parse(NativeHome.PLATFORM_USAGE))!=null);
                 require(NativeHome.accessHint(admin,android.net.Uri.parse(NativeHome.PLATFORM_USAGE))==null);
                 NativeHome catalog=new NativeHome(screen,mixed,actions);
@@ -205,7 +275,7 @@ final class FilingChecks {
                 destination.set(null);clickEntry(home,"消防点检");require("/fire-inspection".equals(destination.get()));
                 NativeHome restricted=new NativeHome(screen,noFire,new NativeHome.Actions(){public void navigate(String p,String t){}public void logout(){}});
                 require(text(restricted,"消防点检")==null);require(text(restricted,"库存查询")!=null);
-                require(NativeHome.navigation(screen,0,i->{}).getChildCount()==3);
+                require(NativeHome.navigation(screen,0,0,i->{}).getChildCount()==4);
             });
             instrumentation.runOnMainSync(()->dialog.set(AppInfo.showPrivacy(screen,true)));
             instrumentation.runOnMainSync(()->dialog.get().getButton(AlertDialog.BUTTON_NEGATIVE).performClick());instrumentation.waitForIdleSync();require(!AppInfo.accepted(context));

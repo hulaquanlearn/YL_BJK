@@ -1,0 +1,200 @@
+/* Element Plus moves dialogs outside the page. Leave App sheets and full-screen readers alone. */
+body:not(.workbench-mobile) .el-overlay-dialog:has(> .el-dialog:not(.is-fullscreen, .model-review-dialog, .knowledge-assistant-dialog, .mr-reference-mobile, .agv-electrical-reader, .knowledge-file-reader)) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+body:not(.workbench-mobile) .el-overlay-dialog > .el-dialog:not(.is-fullscreen, .model-review-dialog, .knowledge-assistant-dialog, .mr-reference-mobile, .agv-electrical-reader, .knowledge-file-reader) {
+  --dialog-gutter: clamp(14px, 3vw, 22px);
+  display: flex;
+  flex-direction: column;
+  margin: auto !important;
+  padding: 0 !important;
+  max-height: calc(100vh - 36px);
+  max-height: calc(100dvh - 36px) !important;
+  max-width: calc(100vw - 28px);
+  border-radius: 14px !important;
+  box-shadow: 0 18px 54px #0b1d3633, 0 2px 8px #0b1d3614;
+  color: #20344c;
+  text-shadow: none;
+  & > .el-dialog__header {
+    position: relative;
+    flex: none;
+    padding: 15px 56px 15px var(--dialog-gutter) !important;
+    margin: 0 !important;
+    border-bottom: 1px solid #e5eaf1;
+  }
+  & > .el-dialog__header.is-hidden { display: none; }
+  & > .el-dialog__header .el-dialog__title {
+    color: #20344c;
+    font-size: 18px !important;
+    font-weight: 600;
+    line-height: 26px;
+  }
+  & > .el-dialog__header .el-dialog__headerbtn {
+    top: 6px;
+    right: 7px;
+    width: 44px;
+    height: 44px;
+    font-size: 19px;
+    border-radius: 8px;
+  }
+  & .el-dialog__headerbtn .el-dialog__close { color: #57687e; }
+  & .el-dialog__headerbtn:hover { background: #eff3f8; }
+  & > .el-dialog__body {
+    min-height: 0;
+    padding: 18px var(--dialog-gutter) !important;
+    overflow: auto;
+    overscroll-behavior: contain;
+    scroll-padding: 16px;
+    font-size: 14px;
+    line-height: 1.6;
+    color: #33465e;
+  }
+  & > .el-dialog__footer {
+    flex: none;
+    margin: 0 !important;
+    padding: 12px var(--dialog-gutter) !important;
+    border-top: 1px solid #e5eaf1;
+  }
+  & > .el-dialog__footer:empty { display: none; }
+  & > .el-dialog__footer .el-button:not(.is-link, .is-text) {
+    height: 36px;
+    min-width: 76px;
+    padding-inline: 16px;
+    font-size: 14px;
+    font-weight: 500;
+    border-radius: 7px;
+  }
+  & .el-form-item__label { color: #354861; font-size: 14px; }
+  & .el-dialog__body > p:first-child { margin-top: 0; }
+  & .el-dialog__body > p:last-child { margin-bottom: 0; }
+  &.inventory-detail-dialog > .el-dialog__header { padding-right: var(--dialog-gutter) !important; }
+  & .mr-detail-body { padding: 0; }
+  & :is(.mr-detail-meta, .mr-detail-attribution) { font-size: 13px; color: #51647b; }
+  & .mr-detail-body h3 { color: #51647b; font-size: 14px; }
+  &.inventory-detail-desktop > .el-dialog__body { padding: 0 !important; overflow: hidden; }
+  &.user-account-dialog .el-form-item { margin-bottom: 14px; }
+  &.user-account-dialog .el-form-item:last-child { margin-bottom: 4px; }
+  &.user-account-dialog small { color: #56687e; font-size: 13px; }
+  & .mr-detail-people { font-size: 14px; }
+  &.mr-form-dialog > .el-dialog__body { padding-bottom: 0 !important; scroll-padding-bottom: 84px; }
+  &.mr-form-dialog .mr-save {
+    position: sticky;
+    bottom: 0;
+    z-index: 4;
+    display: flex;
+    justify-content: flex-end;
+    padding: 12px 0;
+    background: white;
+    border-top: 1px solid #e5eaf1;
+  }
+  & .mr-save > .el-button { width: auto; min-width: 104px; height: 38px; }
+  &.stock-adjust-dialog .stock-adjust-quantity-row {
+    display: grid;
+    grid-template-columns: 4fr 5fr;
+    gap: 14px;
+    align-items: start;
+  }
+  & .stock-adjust-form .el-form-item { min-width: 0; margin-bottom: 14px; }
+  & .stock-adjust-form .el-segmented { width: 100%; }
+  & .stock-adjust-form :is(.el-segmented, .el-input-number, .el-input, .el-select__wrapper) { min-height: 36px; }
+  & .stock-adjust-form .field-hint { color: #53647b; font-size: 13px; line-height: 20px; margin-top: 4px; }
+  & > .el-dialog__body > p + .el-form > .el-form-item:only-child .el-input-number { width: 100%; }
+  &:has(.file-choice):not(:has(.import-count)) .el-dialog__footer .el-button--primary:disabled { display: none; }
+  & .column-picker .el-checkbox-group { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; }
+  &:has(.column-picker) { width: min(360px, 94vw); }
+  &:has(.std-empty) { max-width: min(580px, 94vw); }
+  & .import-preview .import-warning .cell { white-space: normal; overflow-wrap: anywhere; color: #964600; line-height: 1.55; }
+  & .import-preview p { margin: 6px 0; }
+  & .file-choice input, &.fire-dialog input[type=file] { max-width: 100%; font: inherit; }
+  & input[type=file]::file-selector-button {
+    padding: 8px 14px;
+    border: 1px solid #c9d5e4;
+    border-radius: 7px;
+    background: #fff;
+    color: #294662;
+    margin-right: 10px;
+    cursor: pointer;
+  }
+  &:has(.file-choice):not(:has(.import-count)), &.fire-dialog:has(input[type=file]):not(:has(.import-preview)) {
+    max-width: min(500px, 94vw);
+  }
+  &:has(.file-choice):not(:has(.import-count)) .file-choice {
+    display: grid;
+    justify-content: center;
+    padding: 24px 14px;
+    border: 1px dashed #aabdd4;
+    border-radius: 10px;
+    background: #f7fafe;
+    color: #254466;
+    font-weight: 500;
+    cursor: pointer;
+  }
+  & .file-choice:focus-within { outline: 2px solid var(--el-color-primary); }
+  &.ledger-entry-dialog .ledger-form { column-gap: 18px; }
+  &.ledger-entry-dialog .ledger-form :is(.el-form-item__label,.el-input,.el-select,.el-input-number,.el-input__wrapper,.el-select__wrapper) {
+    min-height: 36px;
+    height: 36px;
+    line-height: 36px;
+  }
+  &.ledger-entry-dialog :is(.el-input__inner,.el-select__selected-item,.el-radio__label,.el-button) { font-size: 14px; }
+  &.ledger-entry-dialog .el-button { height: 36px; padding-inline: 14px; }
+  &.ledger-entry-dialog .ledger-model-section { padding-top: 14px; }
+  &.ledger-entry-dialog :is(.ledger-model-section,.part-location-entry) h3 { font-size: 16px; margin-bottom: 8px; }
+  &.ledger-entry-dialog .el-radio__inner { width: 17px; height: 17px; }
+  &.ledger-entry-dialog .el-radio__inner:after { width: 7px; height: 7px; }
+}
+body:not(.workbench-mobile) .el-message-box {
+  border-radius: 14px;
+  padding: 20px 22px;
+  max-width: min(440px, calc(100vw - 28px));
+}
+body:not(.workbench-mobile) .el-message-box__content { line-height: 1.65; color: #354861; }
+body:not(.workbench-mobile) .el-message-box__btns .el-button { min-width: 76px; height: 36px; }
+@media (max-width: 480px) {
+  body:not(.workbench-mobile) .el-overlay-dialog .el-dialog.stock-adjust-dialog .stock-adjust-quantity-row { grid-template-columns: 1fr; gap: 0; }
+}
+
+/* Once a workbook is selected, leave the file name and remove action above the results. */
+body:not(.workbench-mobile) .el-dialog.ledger-entry-dialog:has(.import-workshop-form) .ledger-form-note {
+  margin: 0 0 12px;
+  color: #506079;
+  font-size: 14px;
+}
+body:not(.workbench-mobile) .el-dialog.ledger-entry-dialog:has(.import-preview) :is(.import-template-actions, .import-field-details, .ledger-upload .el-upload--text, .ledger-upload .el-upload:has(.el-upload-dragger)) {
+  display: none;
+}
+body:not(.workbench-mobile) .el-dialog.ledger-entry-dialog:has(.import-preview) .el-upload-list__item .el-icon--close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 24px;
+  width: 24px;
+  top: 0;
+}
+body:not(.workbench-mobile) .el-dialog.ledger-entry-dialog .import-preview.has-errors {
+  background: #fffbf4;
+  border-color: #eedfc8;
+}
+body:not(.workbench-mobile) .el-dialog.ledger-entry-dialog .import-preview-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  justify-content: space-between;
+}
+body:not(.workbench-mobile) .el-dialog.ledger-entry-dialog .import-preview-head .el-button {
+  color: #80420c;
+  background: #fff;
+  border-color: #d8b589;
+}
+
+body:not(.workbench-mobile) .el-dialog.ledger-entry-dialog .import-preview .el-table .cell {
+  white-space: normal !important;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+  -webkit-line-clamp: unset;
+}

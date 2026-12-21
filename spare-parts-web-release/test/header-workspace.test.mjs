@@ -17,7 +17,7 @@ async function renderPhone({ health = 'online', search = '', home = true, tab = 
   const props = { enabled: true, user, modules: mobileModules(user,{fullCatalog:true}), role: '系统管理员', health }
   const path = tab ? '/account' : assistant ? '/knowledge' : home ? '/portal' : '/inventory'
   const query = tab ? {tab} : assistant ? {assistant:'1'} : {}
-  const route = { path, fullPath: Object.keys(query).length ? path+'?'+new URLSearchParams(query) : path, query, meta: { portal: home && !tab && !assistant, title: assistant?'知识库':'库存总览' } }
+  const route = { path, fullPath: Object.keys(query).length ? path+'?'+new URLSearchParams(query) : path, query, meta: { portal: home && !tab && !assistant, title: assistant?'知识库':'备件总览' } }
   const component = { render: render(mobileSource), setup() {
     const context = {
       defineProps: () => props, defineEmits:()=>()=>{}, useRoute: () => route,
@@ -26,13 +26,14 @@ async function renderPhone({ health = 'online', search = '', home = true, tab = 
       computed: Vue.computed, ref: Vue.ref, watch: Vue.watch, onBeforeUnmount: Vue.onBeforeUnmount,
       navigator: { userAgent: 'Mozilla/5.0 iPhone Mobile' }
     }
-    vm.runInNewContext(script(mobileSource) + '\nglobalThis.state = {enabled:props.enabled,user:props.user,modules:props.modules,role:props.role,health:props.health,route,router,canReturnToPart,knowledgeAssistantPage,returnFromKnowledgeAssistant,search,catalogVisible,home,initial,accountLinks,currentGroup,catalogGroups,filteredModules,groupLabels,showAccessHint,legacyNative,nativeAndroid,closeCatalog,accountTabTitle,activeRefresh,pull,startPull,movePull,endPull,cancelPull}',context)
+    vm.runInNewContext(script(mobileSource) + '\nglobalThis.state = {enabled:props.enabled,user:props.user,modules:props.modules,role:props.role,health:props.health,route,router,canReturnToPart,knowledgeAssistantPage,returnFromKnowledgeAssistant,search,catalogVisible,home,accountLinks,currentGroup,catalogGroups,filteredModules,groupLabels,showAccessHint,legacyNative,nativeAndroid,closeCatalog,accountTabTitle,activeRefresh,pull,startPull,movePull,endPull,cancelPull}',context)
     context.state.search.value = search
     return context.state
   } }
   const app = Vue.createSSRApp(component)
   app.config.warnHandler = () => {}
   app.component('ServiceStatus', ServiceStatus)
+  app.component('ProfileAvatar', {props:['user'],setup:props=>()=>Vue.h('span',props.user?.displayName?.slice(0,1))})
   app.component('RouterLink', { props: ['to'], setup: (props, { slots }) => () => Vue.h('a', { href: props.to }, slots.default?.()) })
   app.component('ElInput', { setup: () => () => Vue.h('input') })
   app.component('ElEmpty', { props: ['description'], setup: props => () => Vue.h('p', props.description) })
@@ -64,14 +65,16 @@ test('desktop narrow windows remain the website while real narrow phones keep th
   assert.equal(mobileWorkspaceEnabled({ userAgent: 'DigitalWorkbenchAndroid/1.9.10-android.5', narrow: false }), true)
   assert.equal(mobileWorkspaceEnabled({ userAgent: 'DigitalWorkbenchAndroid/1.9.10-android.5', narrow: true, embedded: true }), false)
 })
-test('mobile home has one service status beside the avatar, with greeting and duplicate quick cards removed', async () => {
+test('mobile home shows one offline warning beside the avatar and no routine status or duplicate cards', async () => {
   const html = await renderPhone()
-  assert.equal((html.match(/class="service-status /g) || []).length, 1)
-  const header = html.match(/<header[\s\S]*?<\/header>/)[0]
-  assert.match(header, /mobile-header-actions[\s\S]*服务正常[\s\S]*mobile-account-avatar/)
+  assert.doesNotMatch(html, /class="service-status |服务正常/)
+  const offline = await renderPhone({ health: 'offline' })
+  assert.equal((offline.match(/class="service-status /g) || []).length, 1)
+  const header = offline.match(/<header[\s\S]*?<\/header>/)[0]
+  assert.match(header, /mobile-header-actions[\s\S]*服务异常[\s\S]*mobile-account-avatar/)
   assert.doesNotMatch(html, /你好|mobile-direct-actions|现场常用/)
   assert.match(html, /aria-label="查找业务功能"/)
-  for (const label of ['备件管理', '智能工作中心', '工作管理', '库存总览', '3D 库位', '维修记录']) assert.ok(html.includes(label), label)
+  for (const label of ['备件管理', '智能工作中心', '工作管理', '备件总览', '3D 库位', '维修管理']) assert.ok(html.includes(label), label)
   const homeContent = html.match(/<main[\s\S]*?<\/main>/)[0]
   assert.match(homeContent, /智能工作中心[\s\S]*?href="\/knowledge"[\s\S]*?href="\/intelligent-inquiry"[\s\S]*?智能问询/)
   assert.equal((homeContent.match(/href="\/inventory"/g) || []).length, 1)
@@ -79,29 +82,36 @@ test('mobile home has one service status beside the avatar, with greeting and du
 })
 test('feature search still filters business entries after removing shortcut cards', async () => {
   const html = await renderPhone({ search: '消防' })
-  assert.match(html, /消防点检/); assert.doesNotMatch(html, /href="\/inventory"[^>]*>[\s\S]*?库存总览/)
+  assert.match(html, /消防点检/); assert.doesNotMatch(html, /href="\/inventory"[^>]*>[\s\S]*?备件总览/)
   const noMatch = await renderPhone({ search: '不存在的功能' })
   assert.match(noMatch, /没有匹配的功能/)
 })
-test('phone shows locked feature controls without granting a link or showing admin panels', async () => {
-  const user = {id:2,role:'viewer',staffWorkshopCode:'raw_grain',staffPosition:'employee'}
+test('phone shows available and locked features and explains their permissions', async () => {
+  const user = {id:2,role:'viewer',staffWorkshopCode:'raw_grain',staffPosition:'employee',featurePermissions:{'maintenance-records':'deny','repair-orders':'deny'}}
   const html = await renderPhone({user})
-  assert.match(html, /<button[^>]+class="is-locked"[^>]+aria-disabled="true"[^>]*>.*?<span>维修记录<\/span>/)
-  assert.doesNotMatch(html, /href="\/maintenance-records"|href="\/account\?tab=/)
+  assert.match(html, /<button[^>]+class="is-locked"[^>]+aria-label="维修管理，查看权限"/)
+  assert.match(html, /aria-label="打开功能目录"/)
+  const results = await renderPhone({user,search:'维修管理'})
+  assert.match(results, /<button[^>]+class="is-locked"[^>]+aria-label="维修管理，查看权限"/)
+  assert.doesNotMatch(results, /href="\/maintenance-records"/)
+  assert.doesNotMatch(html, /href="\/maintenance-records"/)
+  assert.doesNotMatch(html, /href="\/account\?tab=(users|usage)"/)
+  assert.match(html, /href="\/account"/)
   assert.match(html, /href="\/intelligent-inquiry"/)
   assert.doesNotMatch(html, /href="\/knowledge"/)
   assert.match(html, /href="\/fire-inspection"/)
   const admin = await renderPhone()
-  assert.match(admin, /href="\/maintenance-records"/)
+  assert.match(admin, /href="\/repair-orders"/)
   assert.match(admin, /href="\/account\?tab=usage"/)
   assert.match(admin, /href="\/account\?tab=users"/)
 })
-test('service status preserves online, failure and preview states without an independent network request', async () => {
-  for (const [status, label] of [['online', '服务正常'], ['offline', '服务异常'], ['preview', '本地预览'], ['unknown', '正在连接']]) {
+test('service status only announces failures without an independent network request', async () => {
+  for (const status of ['online', 'offline', 'preview', 'checking', 'unknown']) {
     const app = Vue.createSSRApp({ render: () => Vue.h(ServiceStatus, { status }) })
     app.config.warnHandler = () => {}
     const html = await renderToString(app)
-    assert.match(html, /role="status"/); assert.ok(html.includes(label), label)
+    if (status === 'offline') assert.match(html, /role="status" aria-live="polite"[\s\S]*服务异常/)
+    else assert.doesNotMatch(html, /role="status"|服务正常|正在连接|本地预览|服务异常/, status)
   }
   assert.doesNotMatch(statusSource, /getHealth|fetch\(|setInterval/)
   const app = read('App.vue'), portal = read('views/Portal.vue')

@@ -1,4 +1,4 @@
--- 适用于 2026-12-03 已核验的 MySQL 8 spare_parts 数据库结构。
+-- 适用于 2026-12-20 清理后的 MySQL 8 spare_parts 数据库结构。
 -- 仅更新表和字段的 COMMENT，保留字段定义。执行前备份结构并核对当前库。
 -- 独立手工迁移。由部署人员明确选择 spare_parts 后执行。
 
@@ -9,7 +9,6 @@ ALTER TABLE `app_sessions`
   COMMENT = '网页、原生App及微信小程序共用的登录会话',
   MODIFY COLUMN `token_hash` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL COMMENT '登录令牌的 SHA-256 哈希',
   MODIFY COLUMN `expires_at` datetime DEFAULT NULL COMMENT '会话到期时间，原生App持久会话为空',
-  MODIFY COLUMN `last_used_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '历史最后使用时间字段，当前会话写入时采用默认时间',
   ALGORITHM=INPLACE, LOCK=NONE;
 
 ALTER TABLE `app_users`
@@ -102,39 +101,37 @@ ALTER TABLE `fire_imports`
   ALGORITHM=INPLACE, LOCK=NONE;
 
 ALTER TABLE `fire_issue_events`
-  COMMENT = '消防异常的登记、整改、复核和重开流水',
+  COMMENT = '消防异常登记与历史事件',
   MODIFY COLUMN `id` bigint unsigned NOT NULL AUTO_INCREMENT COMMENT '消防异常处理事件主键',
   MODIFY COLUMN `issue_id` bigint unsigned NOT NULL COMMENT '所属异常ID（fire_issues.id）',
   MODIFY COLUMN `actor_id` bigint unsigned NOT NULL COMMENT '事件操作人账号ID（app_users.id）',
   MODIFY COLUMN `actor_name` varchar(80) NOT NULL COMMENT '事件操作人显示名称快照',
-  MODIFY COLUMN `action` varchar(20) NOT NULL COMMENT '处理动作（opened=登记，resolve=提交整改，close=复核关闭，reopen=重开）',
-  MODIFY COLUMN `remark` varchar(2000) NOT NULL COMMENT '登记、整改或复核说明',
+  MODIFY COLUMN `action` varchar(20) NOT NULL COMMENT '事件类型（当前仅登记 opened）',
+  MODIFY COLUMN `remark` varchar(2000) NOT NULL COMMENT '登记说明或历史事件说明',
   MODIFY COLUMN `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '处理动作记录时间（UTC）',
   ALGORITHM=INPLACE, LOCK=NONE;
 
 ALTER TABLE `fire_issues`
-  COMMENT = '消防点检异常与当前整改状态',
+  COMMENT = '消防点检异常（只读）',
   MODIFY COLUMN `id` bigint unsigned NOT NULL AUTO_INCREMENT COMMENT '消防异常主键',
   MODIFY COLUMN `record_id` bigint unsigned NOT NULL COMMENT '产生该异常的点检记录ID（fire_records.id）',
   MODIFY COLUMN `point_id` bigint unsigned NOT NULL COMMENT '异常发生点位ID（fire_points.id）',
   MODIFY COLUMN `area_id` bigint unsigned NOT NULL COMMENT '发生异常时的消防区域ID（fire_areas.id）',
   MODIFY COLUMN `cycle_id` bigint unsigned NOT NULL COMMENT '所属点检周期ID（fire_cycles.id）',
-  MODIFY COLUMN `status` varchar(20) NOT NULL DEFAULT 'open' COMMENT '整改状态（open=待整改，resolved=待复核，closed=已关闭）',
+  MODIFY COLUMN `status` varchar(20) NOT NULL DEFAULT 'open' COMMENT '历史状态兼容值，当前仅登记异常',
   MODIFY COLUMN `remark` varchar(2000) NOT NULL COMMENT '点检登记的异常说明',
   MODIFY COLUMN `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '异常登记时间（UTC）',
-  MODIFY COLUMN `resolved_at` datetime DEFAULT NULL COMMENT '本轮提交整改的时间（UTC）',
-  MODIFY COLUMN `closed_at` datetime DEFAULT NULL COMMENT '本轮复核关闭的时间（UTC）',
   ALGORITHM=INPLACE, LOCK=NONE;
 
 ALTER TABLE `fire_photos`
-  COMMENT = '消防点检现场照片、整改照片及上传草稿',
+  COMMENT = '消防点检现场照片、历史附件及上传草稿',
   MODIFY COLUMN `id` bigint unsigned NOT NULL AUTO_INCREMENT COMMENT '消防照片主键',
   MODIFY COLUMN `point_id` bigint unsigned NOT NULL COMMENT '照片所属消防点位ID（fire_points.id）',
   MODIFY COLUMN `owner_id` bigint unsigned NOT NULL COMMENT '照片上传人账号ID（app_users.id）',
   MODIFY COLUMN `asset_id` bigint unsigned DEFAULT NULL COMMENT '照片对应的消防器材ID（fire_assets.id，可空）',
   MODIFY COLUMN `record_id` bigint unsigned DEFAULT NULL COMMENT '提交后关联的原始点检记录ID（fire_records.id，可空）',
-  MODIFY COLUMN `issue_id` bigint unsigned DEFAULT NULL COMMENT '用于整改时关联的消防异常ID（fire_issues.id，可空）',
-  MODIFY COLUMN `issue_event_id` bigint unsigned DEFAULT NULL COMMENT '使用该照片的整改处理事件ID（fire_issue_events.id，可空）',
+  MODIFY COLUMN `issue_id` bigint unsigned DEFAULT NULL COMMENT '历史附件关联的消防异常ID（fire_issues.id，可空）',
+  MODIFY COLUMN `issue_event_id` bigint unsigned DEFAULT NULL COMMENT '历史附件关联的事件ID（fire_issue_events.id，可空）',
   MODIFY COLUMN `image` mediumblob NOT NULL COMMENT '保存的照片二进制',
   MODIFY COLUMN `mime` varchar(50) NOT NULL COMMENT '保存照片的MIME类型',
   MODIFY COLUMN `filename` varchar(180) NOT NULL COMMENT '照片文件名',

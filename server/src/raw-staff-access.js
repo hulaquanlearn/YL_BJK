@@ -15,7 +15,7 @@ function enforceRawEmployeeAccess(req, _res, next) {
     if (['GET', 'HEAD'].includes(req.method) && /^\/knowledge(?:\/stats|\/\d+(?:\/revisions)?)?$/.test(req.path)) return next();
     if (req.method === 'PATCH' && /^\/knowledge\/[1-9]\d*\/fault-content$/.test(req.path)) return next();
   }
-  return next(new ApiError(403, '原粮车间员工仅可查看备件'));
+  return next(new ApiError(403, '当前岗位无权使用此功能'));
 }
 
 module.exports = { isRawEmployee, enforceRawEmployeeAccess };

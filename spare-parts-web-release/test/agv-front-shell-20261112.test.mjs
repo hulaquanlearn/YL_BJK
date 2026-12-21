@@ -8,7 +8,7 @@ for(const variant of ['old','new'])test(`${variant} front has a rolled shoulder,
  try{
   const skin=panel.getObjectByName('front-formed-u-shell');assert.ok(skin)
   const hit=(y,z,object=skin)=>new THREE.Raycaster(new THREE.Vector3(.8,y,z),new THREE.Vector3(-1,0,0),0,.22).intersectObject(object,true)[0]?.point.x
-  const face=hit(.30,0),shoulder=hit(.395,0),corner=hit(.30,.340)
+  const face=hit(.30,.18),shoulder=hit(.395,0),corner=hit(.30,.340)
   assert.ok(face>.664&&face<.666)
   assert.ok(shoulder<face-.014&&shoulder>face-.030,'broad top roll changes the actual surface, not just a decorative edge strip')
   assert.ok(corner<face-.017,'side cheeks wrap back in plan')

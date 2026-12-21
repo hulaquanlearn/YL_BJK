@@ -9,6 +9,8 @@ final class WorkbenchViewController: UIViewController, WKNavigationDelegate, WKU
     private var webView: WKWebView!
     private let progress = UIProgressView(progressViewStyle: .default)
     private let retryPanel = UIStackView()
+    private let retryLabel = UILabel()
+    private let retryButton = UIButton(type: .system)
     private var observations: [NSKeyValueObservation] = []
     private var downloadFiles: [ObjectIdentifier: URL] = [:]
 
@@ -22,6 +24,8 @@ final class WorkbenchViewController: UIViewController, WKNavigationDelegate, WKU
         webView = WKWebView(frame: .zero, configuration: config)
         webView.navigationDelegate = self
         webView.uiDelegate = self
+        webView.scrollView.keyboardDismissMode = .interactive
+        webView.scrollView.contentInsetAdjustmentBehavior = .never
         webView.allowsBackForwardNavigationGestures = true
         webView.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(webView)
@@ -31,8 +35,8 @@ final class WorkbenchViewController: UIViewController, WKNavigationDelegate, WKU
         NSLayoutConstraint.activate([
             webView.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
             webView.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor),
-            webView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            webView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            webView.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
+            webView.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
             progress.topAnchor.constraint(equalTo: webView.topAnchor),
             progress.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             progress.trailingAnchor.constraint(equalTo: view.trailingAnchor)
@@ -42,18 +46,14 @@ final class WorkbenchViewController: UIViewController, WKNavigationDelegate, WKU
         retryPanel.alignment = .center
         retryPanel.translatesAutoresizingMaskIntoConstraints = false
         retryPanel.backgroundColor = .systemBackground
-        let label = UILabel()
-        label.text = "暂时无法连接，请检查网络后重试。"
-        label.font = .preferredFont(forTextStyle: .body)
-        label.adjustsFontForContentSizeCategory = true
-        label.numberOfLines = 0
-        label.textAlignment = .center
-        retryPanel.addArrangedSubview(label)
-        let retry = UIButton(type: .system)
-        retry.setTitle("重新连接", for: .normal)
-        retry.addTarget(self, action: #selector(reconnect), for: .touchUpInside)
-        retry.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
-        retryPanel.addArrangedSubview(retry)
+        retryLabel.font = .preferredFont(forTextStyle: .body)
+        retryLabel.adjustsFontForContentSizeCategory = true
+        retryLabel.numberOfLines = 0
+        retryLabel.textAlignment = .center
+        retryPanel.addArrangedSubview(retryLabel)
+        retryButton.addTarget(self, action: #selector(reconnect), for: .touchUpInside)
+        retryButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
+        retryPanel.addArrangedSubview(retryButton)
         view.addSubview(retryPanel)
         NSLayoutConstraint.activate([
             retryPanel.centerXAnchor.constraint(equalTo: view.centerXAnchor),
@@ -100,12 +100,19 @@ final class WorkbenchViewController: UIViewController, WKNavigationDelegate, WKU
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { retryPanel.isHidden = true }
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
-        if (error as NSError).code != NSURLErrorCancelled { retryPanel.isHidden = false }
+        if (error as NSError).code != NSURLErrorCancelled { showRetry("暂时无法连接，请检查网络。", action: "重试") }
     }
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
-        if (error as NSError).code != NSURLErrorCancelled { retryPanel.isHidden = false }
+        if (error as NSError).code != NSURLErrorCancelled { showRetry("页面加载失败。", action: "重试") }
     }
-    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { retryPanel.isHidden = false }
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        showRetry("页面已关闭，重新打开后请核对未提交内容。", action: "重新打开")
+    }
+    private func showRetry(_ message: String, action: String) {
+        retryLabel.text = message
+        retryButton.setTitle(action, for: .normal)
+        retryPanel.isHidden = false
+    }
 
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
         if let url = action.request.url, isSameOrigin(url) { webView.load(action.request) }
@@ -113,14 +120,31 @@ final class WorkbenchViewController: UIViewController, WKNavigationDelegate, WKU
         return nil
     }
     func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping () -> Void) {
-        let alert = UIAlertController(title: "数字记录工具", message: message, preferredStyle: .alert)
+        guard viewIfLoaded?.window != nil, presentedViewController == nil else { completionHandler(); return }
+        let alert = UIAlertController(title: nil, message: message, preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: "确定", style: .default) { _ in completionHandler() })
         present(alert, animated: true)
     }
     func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (Bool) -> Void) {
-        let alert = UIAlertController(title: "请确认", message: message, preferredStyle: .alert)
+        guard viewIfLoaded?.window != nil, presentedViewController == nil else { completionHandler(false); return }
+        let alert = UIAlertController(title: nil, message: message, preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: "取消", style: .cancel) { _ in completionHandler(false) })
         alert.addAction(UIAlertAction(title: "确定", style: .default) { _ in completionHandler(true) })
+        present(alert, animated: true)
+    }
+
+    func webView(_ webView: WKWebView, runJavaScriptTextInputPanelWithPrompt prompt: String, defaultText: String?, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (String?) -> Void) {
+        guard viewIfLoaded?.window != nil, presentedViewController == nil else { completionHandler(nil); return }
+        let alert = UIAlertController(title: nil, message: prompt, preferredStyle: .alert)
+        alert.addTextField { field in
+            field.text = defaultText
+            field.font = .preferredFont(forTextStyle: .body)
+            field.adjustsFontForContentSizeCategory = true
+        }
+        alert.addAction(UIAlertAction(title: "取消", style: .cancel) { _ in completionHandler(nil) })
+        alert.addAction(UIAlertAction(title: "确定", style: .default) { [weak alert] _ in
+            completionHandler(alert?.textFields?.first?.text)
+        })
         present(alert, animated: true)
     }
 
@@ -149,7 +173,7 @@ final class WorkbenchViewController: UIViewController, WKNavigationDelegate, WKU
     }
     func download(_ download: WKDownload, didFailWithError error: Error, resumeData: Data?) {
         if let file = downloadFiles.removeValue(forKey: ObjectIdentifier(download)) { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
-        let alert = UIAlertController(title: "文件下载失败", message: "请返回业务页面重试。", preferredStyle: .alert)
+        let alert = UIAlertController(title: "文件下载失败", message: nil, preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: "关闭", style: .default))
         present(alert, animated: true)
     }

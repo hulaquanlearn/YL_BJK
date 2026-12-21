@@ -173,3 +173,5 @@
   opacity: 0.72;
   transform: scale(0.985);
 }
+
+.entry-locked { opacity: .68; }

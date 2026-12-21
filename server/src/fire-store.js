@@ -17,22 +17,17 @@ async function canPhotoPointAccess(db, access, pointId, currentArea) {
  if(access.canManage||access.areaIds.includes(Number(currentArea)))return true;
  if(!access.areaIds.length)return false;
  const pendingArgs=[pointId],pendingScope=scope(access,'cp.area_id',pendingArgs);
- const [[pending]]=await db.query(`SELECT cp.point_id FROM fire_cycle_points cp JOIN fire_cycles c ON c.id=cp.cycle_id WHERE cp.point_id=? AND c.status='open' AND ${pendingScope} AND (SELECT COUNT(*) FROM fire_record_assets ra WHERE ra.cycle_id=cp.cycle_id AND ra.point_id=cp.point_id)<JSON_LENGTH(cp.snapshot_json,'$.assets') LIMIT 1`,pendingArgs);
- if(pending)return true;
- const issueArgs=[pointId],issueScope=scope(access,'area_id',issueArgs);
- const [[issue]]=await db.query(`SELECT id FROM fire_issues WHERE point_id=? AND status<>'closed' AND ${issueScope} LIMIT 1`,issueArgs);
- return Boolean(issue);
+ const [[pending]]=await db.query(`SELECT cp.point_id FROM fire_cycle_points cp JOIN fire_cycles c ON c.id=cp.cycle_id WHERE cp.point_id=? AND c.status='open' AND c.inspection_month=DATE_FORMAT(UTC_TIMESTAMP()+INTERVAL 8 HOUR,'%Y-%m') AND ${pendingScope} AND (SELECT COUNT(*) FROM fire_record_assets ra WHERE ra.cycle_id=cp.cycle_id AND ra.point_id=cp.point_id)<JSON_LENGTH(cp.snapshot_json,'$.assets') LIMIT 1`,pendingArgs);
+ return Boolean(pending);
 }
-async function assertPhotoPointAccess(db,access,pointId,currentArea){if(!await canPhotoPointAccess(db,access,pointId,currentArea))F.fail(403,'没有该消防点位或历史待办的照片权限');}
+async function assertPhotoPointAccess(db,access,pointId,currentArea){if(!await canPhotoPointAccess(db,access,pointId,currentArea))F.fail(403,'没有该点位的点检照片权限');}
 async function assertPhotoAssetAccess(db,access,pointId,currentArea,assetId){
  const[[asset]]=await db.query('SELECT id,active FROM fire_assets WHERE id=? AND point_id=?',[assetId,pointId]);if(!asset)F.fail(400,'照片器材不属于该点位');
  if(access.canManage||Number(asset.active)===1&&access.areaIds.includes(Number(currentArea)))return;
  if(!access.areaIds.length)F.fail(403,'没有该消防器材的照片权限');
  const pendingArgs=[pointId,assetId,assetId],pendingScope=scope(access,'cp.area_id',pendingArgs);
- const[[pending]]=await db.query(`SELECT cp.point_id FROM fire_cycle_points cp JOIN fire_cycles c ON c.id=cp.cycle_id WHERE cp.point_id=? AND JSON_CONTAINS(cp.snapshot_json,JSON_OBJECT('id',?),'$.assets') AND NOT EXISTS (SELECT 1 FROM fire_record_assets ra WHERE ra.cycle_id=cp.cycle_id AND ra.asset_id=?) AND c.status='open' AND ${pendingScope} LIMIT 1`,pendingArgs);if(pending)return;
- const issueArgs=[pointId,assetId],issueScope=scope(access,'i.area_id',issueArgs);
- const[[issue]]=await db.query(`SELECT i.id FROM fire_issues i JOIN fire_records r ON r.id=i.record_id WHERE i.point_id=? AND JSON_CONTAINS(r.items_json,JSON_OBJECT('assetId',?)) AND i.status<>'closed' AND ${issueScope} LIMIT 1`,issueArgs);
- if(!issue)F.fail(403,'没有该器材的当前或历史待办照片权限');
+ const[[pending]]=await db.query(`SELECT cp.point_id FROM fire_cycle_points cp JOIN fire_cycles c ON c.id=cp.cycle_id WHERE cp.point_id=? AND JSON_CONTAINS(cp.snapshot_json,JSON_OBJECT('id',?),'$.assets') AND NOT EXISTS (SELECT 1 FROM fire_record_assets ra WHERE ra.cycle_id=cp.cycle_id AND ra.asset_id=?) AND c.status='open' AND c.inspection_month=DATE_FORMAT(UTC_TIMESTAMP()+INTERVAL 8 HOUR,'%Y-%m') AND ${pendingScope} LIMIT 1`,pendingArgs);
+ if(!pending)F.fail(403,'没有该器材的点检照片权限');
 }
 function inspectionPoint(point,mappings=[]){
  const byAsset=new Map(mappings.map(m=>[Number(m.asset_id??m.assetId??m),m])),assets=point.assets.map(a=>({...a,inspectionStatus:byAsset.has(Number(a.id))?'checked':'pending',inspectionResult:byAsset.get(Number(a.id))?.result||null,lastRecordId:byAsset.get(Number(a.id))?.record_id?Number(byAsset.get(Number(a.id)).record_id):null,lastCheckedBy:byAsset.get(Number(a.id))?.actor_name||'',lastCheckedAt:F.isoTime(byAsset.get(Number(a.id))?.actual_checked_at)}));
@@ -45,7 +40,6 @@ async function assetMappings(db,cycleId,pointId){
  WHERE ra.cycle_id=? AND ra.point_id=? ORDER BY ra.asset_id`,[cycleId,pointId]);
  return rows;
 }
-async function latestOpenCycle(db,access,pointId){const args=[pointId],[rows]=await db.query(`SELECT cp.cycle_id FROM fire_cycle_points cp JOIN fire_cycles c ON c.id=cp.cycle_id WHERE cp.point_id=? AND c.status='open' AND ${scope(access,'cp.area_id',args)} ORDER BY cp.cycle_id DESC LIMIT 1`,args);return rows.length?Number(rows[0].cycle_id):null;}
 async function record(db, recordId, { includeArchived = true } = {}) {
  const [[row]] = await db.query(`SELECT * FROM fire_records WHERE id=?${includeArchived ? '' : ' AND archived_at IS NULL'}`, [recordId]); if (!row) return null;
  const [photos] = await db.query('SELECT id,asset_id,mime,filename,created_at FROM fire_photos WHERE record_id=? ORDER BY id', [recordId]);
@@ -54,14 +48,14 @@ async function record(db, recordId, { includeArchived = true } = {}) {
 async function points(db, access, query = {}) {
  const args = []; let rows, cycle = null;
  if (query.cycleId) {
-  const cycleId = F.id(query.cycleId), [[c]] = await db.query('SELECT * FROM fire_cycles WHERE id=?', [cycleId]); if (!c) F.fail(404, '盘点周期不存在');
+  const cycleId = F.id(query.cycleId), [[c]] = await db.query('SELECT * FROM fire_cycles WHERE id=?', [cycleId]); if (!c) F.fail(404, '点检月份不存在');
   const issueArgs=[],issueScope=scope(access,'oi.area_id',issueArgs);
   const [cp] = await db.query(`SELECT cp.*,r.id AS record_id,r.result,r.actor_name,r.actual_checked_at,
    (SELECT JSON_ARRAYAGG(JSON_OBJECT('asset_id',ra.asset_id,'record_id',ar.id,'result',CASE WHEN ar.id IS NOT NULL THEN ra.result END,'actor_name',ar.actor_name,'actual_checked_at',ar.actual_checked_at))
     FROM fire_record_assets ra LEFT JOIN fire_records ar ON ar.id=ra.record_id AND ar.archived_at IS NULL
     WHERE ra.cycle_id=cp.cycle_id AND ra.point_id=cp.point_id) AS completed_asset_ids,
    (SELECT status FROM fire_issues i WHERE i.record_id=r.id LIMIT 1) AS issue_status,
-   (SELECT COUNT(*) FROM fire_issues oi WHERE oi.point_id=cp.point_id AND oi.status<>'closed' AND ${issueScope}) AS open_issue_count,
+   (SELECT COUNT(*) FROM fire_issues oi WHERE oi.point_id=cp.point_id AND oi.cycle_id=cp.cycle_id AND ${issueScope}) AS open_issue_count,
    (SELECT section_name FROM fire_points WHERE id=cp.point_id) AS current_section_name
    FROM fire_cycle_points cp LEFT JOIN fire_records r ON r.id=(SELECT MAX(rr.id) FROM fire_records rr WHERE rr.cycle_id=cp.cycle_id AND rr.point_id=cp.point_id AND rr.archived_at IS NULL)
    WHERE cp.cycle_id=? AND ${scope(access, 'cp.area_id', args)} ORDER BY cp.point_id`, [...issueArgs,cycleId, ...args]);
@@ -70,7 +64,7 @@ async function points(db, access, query = {}) {
   rows = cp.filter(p=>!cycle.automatic||(parseJson(p.snapshot_json,{}).assets||[]).length).map(p => ({ ...inspectionPoint(parseJson(p.snapshot_json, {}),parseJson(p.completed_asset_ids,[])), sectionName: parseJson(p.snapshot_json, {}).sectionName || p.current_section_name || '', recordId: p.record_id ? Number(p.record_id) : null, lastResult: p.result || null, hasIssue: Number(p.open_issue_count)>0, openIssueCount:Number(p.open_issue_count)||0, issueStatus: p.issue_status || null, lastCheckedAt: F.isoTime(p.actual_checked_at), lastCheckedBy: p.actor_name || '' }));
  } else {
   const issueArgs=[],issueScope=scope(access,'oi.area_id',issueArgs);
-  const [ps] = await db.query(`SELECT p.*,a.name AS area_name,(SELECT COUNT(*) FROM fire_issues oi WHERE oi.point_id=p.id AND oi.status<>'closed' AND ${issueScope}) AS open_issue_count FROM fire_points p JOIN fire_areas a ON a.id=p.area_id WHERE p.active=1 AND ${scope(access, 'p.area_id', args)} ORDER BY a.name,p.code`, [...issueArgs,...args]);
+  const [ps] = await db.query(`SELECT p.*,a.name AS area_name,(SELECT COUNT(*) FROM fire_issues oi WHERE oi.point_id=p.id AND ${issueScope}) AS open_issue_count FROM fire_points p JOIN fire_areas a ON a.id=p.area_id WHERE p.active=1 AND ${scope(access, 'p.area_id', args)} ORDER BY a.name,p.code`, [...issueArgs,...args]);
   const assetArgs = [], [as] = await db.query(`SELECT fa.* FROM fire_assets fa JOIN fire_points p ON p.id=fa.point_id WHERE fa.active=1 AND p.active=1 AND ${scope(access, 'p.area_id', assetArgs)} ORDER BY fa.id`, assetArgs);
   const grouped = new Map(); for (const a of as) { if (!grouped.has(Number(a.point_id))) grouped.set(Number(a.point_id), []); grouped.get(Number(a.point_id)).push(F.assetRow(a)); }
   rows = ps.map(p => ({ ...inspectionPoint(F.pointRow(p, grouped.get(Number(p.id)) || [])), hasIssue: Number(p.open_issue_count)>0, openIssueCount:Number(p.open_issue_count)||0, lastCheckedAt: null, lastCheckedBy: '' }));
@@ -96,13 +90,12 @@ async function savePoint(db, user, input, pointId = null, sourceKey = null) {
  }
  return activePoint(db, pointId);
 }
-async function bindPhotos(db, photoIds, userId, pointId, target, targetId, {assetId=null,assetIds=[]}={}) {
+async function bindPhotos(db, photoIds, userId, pointId, recordId, {assetId=null,assetIds=[]}={}) {
  const [rows] = await db.query(`SELECT id,owner_id,point_id,asset_id,record_id,issue_id,discarded_at FROM fire_photos WHERE id IN (${photoIds.map(() => '?').join(',')}) FOR UPDATE`, photoIds);
  if (rows.length !== photoIds.length || rows.some(p => Number(p.owner_id) !== Number(userId) || Number(p.point_id) !== Number(pointId) || p.record_id || p.issue_id || p.discarded_at)) F.fail(400, '照片必须是本人为该点位上传、尚未提交的现场照片');
- if(target==='record'&&rows.some(p=>assetId?Number(p.asset_id)!==Number(assetId):p.asset_id&&!assetIds.includes(Number(p.asset_id))))F.fail(400,assetId?'单件工单仅可使用为该件器材拍摄的照片':'不能将已检或其他器材照片关联本次工单');
- await db.query(`UPDATE fire_photos SET ${target === 'record' ? 'record_id' : 'issue_id'}=? WHERE id IN (${photoIds.map(() => '?').join(',')})`, [targetId,...photoIds]);
+ if(rows.some(p=>assetId?Number(p.asset_id)!==Number(assetId):p.asset_id&&!assetIds.includes(Number(p.asset_id))))F.fail(400,assetId?'单件工单仅可使用为该件器材拍摄的照片':'不能将已检或其他器材照片关联本次工单');
+ await db.query(`UPDATE fire_photos SET record_id=? WHERE id IN (${photoIds.map(() => '?').join(',')})`, [recordId,...photoIds]);
 }
-// Both manual and AI submissions use the same locking, ownership and immutable-history path.
 // recognition is server-generated evidence; callers never copy it from request JSON.
 async function submitRecord(db, user, pointId, cycleId, input, { recognition = null, now = new Date() } = {}) {
  const cp = await cyclePoint(db, cycleId, pointId, true), access = await F.loadFireAccess(user, db, { lock: true });
@@ -117,7 +110,7 @@ async function submitRecord(db, user, pointId, cycleId, input, { recognition = n
  const snapshot = inspectionPoint(cp.snapshot, await assetMappings(db, cycleId, pointId));
  const data = F.normalizeRecord(input, snapshot, now), actorName = F.text(user.displayName || user.username, 80);
  const [r] = await db.query('INSERT INTO fire_records(cycle_id,point_id,area_id,actor_id,actor_name,actual_checked_at,submitted_at,backfill_reason,result,remark,items_json,point_snapshot,request_id) VALUES(?,?,?,?,?,?,UTC_TIMESTAMP(),?,?,?,?,?,?)', [cycleId, pointId, cp.area_id, user.id, actorName, data.actualCheckedAt, data.backfillReason, data.result, data.remark, JSON.stringify(data.items), JSON.stringify({ ...cp.snapshot, submissionTargetAssetId: data.targetAssetId, ...(recognition ? { recognition, ...(recognition.confirmation ? { location: recognition.location } : {}) } : {}) }), data.requestId]);
- const recordId = Number(r.insertId); await bindPhotos(db, data.photoIds, user.id, pointId, 'record', recordId, { assetId: data.targetAssetId, assetIds: data.assetIds });
+ const recordId = Number(r.insertId); await bindPhotos(db, data.photoIds, user.id, pointId, recordId, { assetId: data.targetAssetId, assetIds: data.assetIds });
  for (const item of data.items) await db.query('INSERT INTO fire_record_assets(cycle_id,point_id,asset_id,record_id,result) VALUES(?,?,?,?,?)', [cycleId, pointId, item.assetId, recordId, item.result]);
  if (data.result === 'abnormal') {
   const description = data.remark || data.items.filter(i => i.result !== 'normal').map(i => `${i.assetSnapshot.code || i.assetSnapshot.name}：${i.remark}`).join('；');
@@ -141,4 +134,4 @@ function searchPoints(rows, query = {}) {
   return assets.length ? [{...p,matchedAssetIds:assets.map(a => a.id)}] : [];
  });
 }
-module.exports = { scope, activePoint, cyclePoint, canPhotoPointAccess, assertPhotoPointAccess, assertPhotoAssetAccess, inspectionPoint, assetMappings, latestOpenCycle, record, points, searchPoints, savePoint, bindPhotos, submitRecord };
+module.exports = { scope, activePoint, cyclePoint, canPhotoPointAccess, assertPhotoPointAccess, assertPhotoAssetAccess, inspectionPoint, assetMappings, record, points, searchPoints, savePoint, bindPhotos, submitRecord };

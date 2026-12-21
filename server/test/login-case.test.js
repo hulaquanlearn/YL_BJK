@@ -10,6 +10,13 @@ test('login preserves case and rejects differently cased account names before cr
    assert.deepEqual(args,[args[0],args[0]]);
    return [args[0]==='Zhang_01'?[user]:[]];
   }
+  if(sql.includes('FROM app_feature_permissions')){
+   assert.deepEqual(args,['role:viewer','account:1']);
+   return [[
+     {subject:'account:1',rules:{'inventory-count':'read'},entry_visibility:{inventory:'show'}},
+     {subject:'role:viewer',rules:JSON.stringify({knowledge:'deny','inventory-count':'edit'}),entry_visibility:JSON.stringify({inventory:'hide','tool-ledger':'hide'})}
+   ]];
+  }
   if(sql.startsWith('INSERT INTO app_sessions'))sessions++;
   return [{affectedRows:1}];
  };
@@ -20,5 +27,7 @@ test('login preserves case and rejects differently cased account names before cr
  const login=username=>fetch(`http://127.0.0.1:${server.address().port}/auth/login`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({username,password:'Test123'})});
  assert.equal((await login('zhang_01')).status,401);assert.equal((await login('ZHANG_01')).status,401);assert.equal(sessions,0);
  const ok=await login(' Zhang_01 ');assert.equal(ok.status,200);const account=(await ok.json()).data.user;assert.equal(account.username,'Zhang_01');assert.deepEqual(account.fireAccess,{canRead:false,canManage:false,areaIds:[]});assert.equal(sessions,1);
+ assert.deepEqual(account.featurePermissions,{knowledge:'deny','inventory-count':'read'});
+ assert.deepEqual(account.featureVisibility,{inventory:'show','tool-ledger':'hide'});
  assert.deepEqual(seen,['zhang_01','ZHANG_01','Zhang_01']);
 });

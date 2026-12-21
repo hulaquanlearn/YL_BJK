@@ -19,9 +19,18 @@ test('movement quantities support fractions without coercing blank, zero or exce
 const source=fs.readFileSync(new URL('../src/views/Inventory.vue',import.meta.url),'utf8')
 test('single and batch submit use validated decimal quantities and never submit an empty row',async()=>{
   const payloads=[],warnings=[],confirmations=[]
-  const s={parseStockQuantity,stockError:{value:''},movementReasonsLoading:{value:false},movementReasonsError:{value:''},stockPart:{value:{_id:'demo',unit:'米',totalStock:.6}},stockForm:{type:'out',quantity:.5,reasonCode:'other_out'},stockSubmitting:{value:false},stockVisible:{value:true},ElMessage:{warning:m=>warnings.push(m),success(){}},ElMessageBox:{confirm:async m=>confirmations.push(m)},updateStock:async(id,payload)=>payloads.push({id,payload}),load:async()=>{},loadDashboard:async()=>{},batchRows:{value:[{_id:'demo',unit:'米',totalStock:.6,quantity:null}]},batchForm:{type:'out',reasonCode:'other_out'},batchSubmitting:{value:false},batchVisible:{value:true},batchUpdateStock:async p=>payloads.push(p),clearSelection(){}}
+  const s={
+    parseStockQuantity,stockError:{value:''},movementReasonsLoading:{value:false},movementReasonsError:{value:''},
+    stockPart:{value:{_id:'demo',unit:'米',totalStock:.6}},stockForm:{type:'out',quantity:.5,reasonCode:'other_out'},
+    stockSubmitting:{value:false},stockVisible:{value:true},finishStock(){},
+    ElMessage:{warning:m=>warnings.push(m),success(){}},ElMessageBox:{confirm:async m=>confirmations.push(m)},
+    updateStock:async(id,payload)=>payloads.push({id,payload}),load:async()=>{},loadDashboard:async()=>{},
+    batchRows:{value:[{_id:'demo',unit:'米',totalStock:.6,quantity:null}]},batchForm:{type:'out',reasonCode:'other_out'},
+    batchSubmitting:{value:false},batchVisible:{value:true},batchSelectionToken:0,selectAllToken:0,
+    verifyFilteredSelection:async()=>true,batchUpdateStock:async p=>payloads.push(p),clearSelection(){}
+  }
   vm.createContext(s)
-  vm.runInContext(source.slice(source.indexOf('async function submitStock()'),source.indexOf('\nfunction openBatch()')),s)
+  vm.runInContext(source.slice(source.indexOf('async function submitStock()'),source.search(/\n(?:async )?function openBatch\(\)/)),s)
   vm.runInContext(source.slice(source.indexOf('async function submitBatch()'),source.indexOf('\nwatch(query,')),s)
   await s.submitStock();assert.equal(payloads[0].payload.quantity,.5);assert.match(confirmations[0],/0\.5 米/)
   await s.submitBatch();assert.equal(payloads.length,1);assert.match(warnings.at(-1),/数量/)

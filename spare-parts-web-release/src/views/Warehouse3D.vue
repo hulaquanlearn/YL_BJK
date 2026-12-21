@@ -12,7 +12,8 @@
           popper-class="warehouse-part-options"
           :remote-method="searchParts"
           :loading="partSearching"
-          placeholder="输入物料编码、名称、规格或六位库位码"
+          :no-data-text="quRoom ? '没有匹配的备件' : '本库房没有匹配的固定货位'"
+          :placeholder="quRoom ? '输入物料编码、名称或规格' : '输入物料编码、名称、规格或六位库位码'"
           style="width:100%"
           @change="choosePart"
           @clear="clearPart"
@@ -33,7 +34,7 @@
         </el-select>
         <strong v-else>{{ workshopOptions.find(item => item.code === workshopCode)?.name }}</strong>
       </div>
-      <div id="warehouse-area-filter" class="group-filter">
+      <div v-show="!quRoom" id="warehouse-area-filter" class="group-filter">
         <label>区域筛选</label>
         <div class="filter-chips">
           <button type="button" :class="{ active: activeGroup === '' }" @click="setGroup('')">全部</button>
@@ -50,7 +51,8 @@
       </div>
     </section>
 
-    <section ref="fullscreenArea" class="warehouse-workspace" :class="{ 'is-panel-collapsed': sidePanelCollapsed }">
+    <QuWarehouseRoom v-if="quRoom" />
+    <section v-show="!quRoom" ref="fullscreenArea" class="warehouse-workspace" :class="{ 'is-panel-collapsed': sidePanelCollapsed }">
       <article class="model-card panel">
         <div class="model-toolbar">
           <div class="model-title">
@@ -70,6 +72,7 @@
               reserve-keyword
               :remote-method="searchParts"
               :loading="partSearching"
+              no-data-text="本库房没有匹配的固定货位"
               placeholder="全屏搜索备件或库位码"
               @change="choosePart"
               @clear="clearPart"
@@ -124,7 +127,7 @@
             <strong>当前浏览器未启用 3D 图形</strong>
             <span>可切换“2D平面”或使用货架列表查看库位；也可更新微信或浏览器后重试。</span>
           </div>
-          <div v-if="partsLoading||modelsPreparing" class="model-stream-status" role="status">{{ partsLoading?'正在读取库存…':'正在展示模型 '+loadProgress.done+' / '+(loadProgress.total||0) }}</div><details class="stock-model-legend" :open="!nativeAndroid" aria-label="备件模型颜色说明"><summary>图例</summary><span><i class="normal"></i>库存正常</span><span><i class="low"></i>零库存 / 需要补充</span><span><i class="unconfigured"></i>订购点未配置</span><span>◇ 未绑定 / 外形待核对</span></details>
+          <div v-if="partsLoading||modelsPreparing" class="model-stream-status" role="status">{{ partsLoading?'正在读取库存…':'正在展示模型 '+loadProgress.done+' / '+(loadProgress.total||0) }}</div><details class="stock-model-legend" :open="!nativeAndroid" aria-label="备件模型颜色说明"><summary>图例</summary><span><i class="normal"></i>库存正常</span><span><i class="low"></i>零库存 / 需要补充</span><span><i class="unconfigured"></i>订购点未配置</span><span>◇ 模型占位</span></details>
         </div>
         <div v-show="displayMode==='2d'" class="two-stage">
           <div v-if="!appSurface && !embeddedMini && loadError" class="stage-error" role="alert"><el-icon><Warning /></el-icon><strong>库位加载未完成</strong><span>{{loadError}}</span><el-button @click="loadLayout">重新加载</el-button></div>
@@ -140,11 +143,16 @@
         <section v-if="stockDetailVisible" class="stock-detail-panel" v-loading="stockDetailLoading">
           <header><strong>备件详情</strong><el-button text aria-label="关闭备件详情" @click="stockDetailVisible=false"><el-icon><Close /></el-icon></el-button></header>
           <h3>{{ selectedPart?.materialDesc }}</h3><div class="stock-identity-line"><code>{{ selectedPart?.materialCode }}</code><el-tag :type="stockHealth(selectedPart).type">{{ stockHealth(selectedPart).label }}</el-tag></div>
-          <PartModelDetail :part="selectedPart" compact />
+          <PartModelDetail :part="selectedPart" compact hide-document-link />
           <dl class="stock-detail-fields"><div v-if="selectedPart?.spec"><dt>规格型号</dt><dd>{{ selectedPart.spec }}</dd></div><div><dt>库位</dt><dd>{{ compactLocation(selectedPart) }}</dd></div><div><dt>当前库存</dt><dd>{{ selectedPart?.totalStock }} {{ selectedPart?.unit }}</dd></div><div><dt>订购点 / 最高储备</dt><dd>{{ selectedPart?.reorderPoint ?? '未配置' }} / {{ selectedPart?.maxStock ?? '未配置' }}</dd></div><div><dt>不含税单价</dt><dd>{{ selectedPart?.price == null ? '未配置' : `¥ ${Number(selectedPart.price).toFixed(2)}` }}</dd></div></dl>
           <div v-if="stockDetailError" role="alert">详情加载失败 <el-button link @click="loadStockDetail(selectedPart)">重新加载</el-button></div>
           <div v-if="stockDetailCandidates.length>1" class="stock-slot-choices"><strong>同一货位的备件</strong><button v-for="part in stockDetailCandidates" :key="part._id" :class="{active:String(part._id)===String(selectedPart?._id)}" @click="locatePart(part)">{{ part.materialCode }} · {{ part.materialDesc }}</button></div>
-          <el-button type="primary" @click="router.push({path:'/inventory',query:{...inventoryRouteQuery({workshopCode:selectedPart?.workshopCode}),inventoryId:selectedPart?._id}})">查看完整台账</el-button>
+          <div class="stock-detail-actions">
+            <router-link v-if="stockDocumentsRoute" :to="stockDocumentsRoute" custom v-slot="{ href, navigate }">
+              <el-button tag="a" :href="href" @click="navigate"><el-icon aria-hidden="true"><Document /></el-icon>备件资料</el-button>
+            </router-link>
+            <el-button type="primary" @click="router.push({path:'/inventory',query:{...inventoryRouteQuery({workshopCode:selectedPart?.workshopCode}),inventoryId:selectedPart?._id}})">查看完整台账</el-button>
+          </div>
         </section>
         <template v-else>
         <header>
@@ -169,10 +177,10 @@
           </div>
           <p v-if="selectedPartDisplay.spec" class="located-spec"><span>规格</span>{{ selectedPartDisplay.spec }}</p>
           <dl class="located-location">
-            <div><dt>货架</dt><dd>{{ selectedLocationSegments.shelf }}</dd></div>
+            <div><dt>货架</dt><dd>{{ displayPositionNumber(selectedPartLocation.shelf) }}</dd></div>
             <div><dt>侧别</dt><dd>{{ sideText(selectedPartLocation.position) }}</dd></div>
             <div><dt>层数</dt><dd>{{ selectedLocationSegments.layer }}</dd></div>
-            <div><dt>货位</dt><dd>{{ selectedLocationSegments.slot }}</dd></div>
+            <div><dt>货位</dt><dd>{{ displayPositionNumber(selectedPartLocation.location) }}</dd></div>
           </dl>
           <button class="located-qr" type="button" @click="openQr"><el-icon><Link /></el-icon>定位二维码</button>
         </div>
@@ -183,7 +191,7 @@
             <button type="button" :class="{ active: allLayersSelected }" @click="selectAllLayers">全选</button>
           </div>
           <button v-for="item in layerStats" :key="item.layer" type="button" :class="{active:selectedLayers.includes(item.layer),located:Number(selectedPartLocation.layer)===item.layer}" @click="toggleLayer(item.layer)">
-            <span><b>{{ item.layer }}层</b><small>{{ item.layer === 1 ? '最下层' : item.layer === commonShelfLevels ? '最上层' : '' }}</small></span><i></i><strong>{{ item.count }} 条</strong>
+            <span><b>{{ item.layer }}层</b><small>{{ item.layer === bottomLayer ? '最下层' : item.layer === topLayer ? '最上层' : '' }}</small></span><i></i><strong>{{ item.count }} 条</strong>
           </button>
         </div>
 
@@ -209,7 +217,7 @@
             :class="{ active: selectedShelf?.id === shelf.id, unnamed: shelf.shelfNo == null }"
             @click="selectShelf(shelf, true)"
           >
-            <span class="shelf-number">{{ shelf.shelfNo == null ? '—' : padShelf(shelf.shelfNo) }}</span>
+            <span class="shelf-number">{{ displayPositionNumber(shelf.shelfNo) }}</span>
             <span class="shelf-copy"><strong>{{ shelf.displayName }}</strong><small>{{ shelf.workshopGroup }} · {{ shelf.partsCount }} 条备件</small></span>
             <el-icon><ArrowRight /></el-icon>
           </button>
@@ -230,7 +238,7 @@
       </aside>
     </section>
 
-    <section class="code-guide panel">
+    <section v-if="!quRoom" class="code-guide panel">
       <div class="code-display">
         <span class="guide-title">六位库位码 <el-tooltip content="编码依次为：两位货架号、东/西侧、一位层数、两位南北货位。点击备件后会自动更新。" placement="top"><el-icon><QuestionFilled /></el-icon></el-tooltip></span>
         <strong><i>{{ selectedLocationSegments.shelf }}</i><i>{{ selectedLocationSegments.position }}</i><i>{{ selectedLocationSegments.layer }}</i><i>{{ selectedLocationSegments.slot }}</i></strong>
@@ -238,7 +246,7 @@
       <ol>
         <li><b>01–99</b><span>货架号</span></li>
         <li><b>1 / 2</b><span>东侧 / 西侧</span></li>
-        <li><b>1–4</b><span>从下至上的层数</span></li>
+        <li><b>1–4</b><span>{{ topLayer === 1 ? '从上至下的层数' : '从下至上的层数' }}</span></li>
         <li><b>01–99</b><span>从南至北的货位</span></li>
       </ol>
     </section>
@@ -256,13 +264,12 @@
             <el-form-item label="货架名称">
               <el-input v-model="editForm.displayName" maxlength="60" show-word-limit clearable placeholder="例如：减速机专用架" />
             </el-form-item>
-            <el-form-item label="货架号（01–99）">
+            <el-form-item label="货架号（1–99）">
               <el-input v-model="editForm.shelfNo" maxlength="2" clearable placeholder="留空表示暂未编号" @input="sanitizeShelfNo" />
             </el-form-item>
           </div>
           <el-alert v-if="editorRenumbering" title="正在修改已使用货架的编号" description="保存后会同步更新本架全部备件的六位库位码，并写入审计记录。" type="warning" :closable="false" show-icon />
         </section>
-        <el-alert title="实体布局已锁定" description="货架位置、朝向、尺寸、增删均由固定布局控制，避免误操作。" type="info" :closable="false" show-icon />
       </el-form>
       <template #footer>
         <el-button @click="editorVisible = false">取消</el-button>
@@ -286,7 +293,7 @@ import { isAppSurface } from '../app/surface.mjs'
 import { useAppPullRefresh } from '../app/pull-refresh.mjs'
 const appSurface=isAppSurface()
 
-import { computed, nextTick, onActivated, onDeactivated, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onActivated, onDeactivated, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { collectParts } from '../utils/collect-parts.mjs'
 import { createShelfPartsCache } from '../utils/shelf-parts-cache.mjs'
@@ -296,11 +303,13 @@ import { useRoute, useRouter } from 'vue-router'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { CSS2DObject, CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js'
+import { bindStockLocator } from '../utils/warehouse-locator.mjs'
 import { flattenStockModel, instanceStockModels, stockPartsForHit } from '../utils/stock-model-geometry.mjs'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import QRCode from 'qrcode'
 import PartModelDetail from '../components/PartModelDetail.vue'
-import { canReadAllStockWorkshops, inventoryRouteQuery, stockReadScope } from '../utils/inventory-scope.mjs'
+import { partDocumentsRoute } from '../utils/spare-documents.mjs'
+import { canReadAllStockWorkshops, defaultInventoryWorkshop, inventoryRouteQuery, stockReadScope } from '../utils/inventory-scope.mjs'
 import { usesTextPartLocation } from '../utils/inventory-presentation.mjs'
 import { getPart, getParts, getWarehouseLayout, updateWarehouseShelf, getStagingPoints } from '../api'
 import { canEditWorkshop, getUser } from '../auth'
@@ -308,17 +317,17 @@ import { overviewModelRotation, modelFitScale, slotModelBounds } from '../utils/
 import { warehouseModelUrl } from '../utils/evidence-models.mjs'
 import {
   COMMON_SHELF_LEVELS,
-  PHYSICAL_ROOM_HALF_DEPTH,
-  PHYSICAL_ROOM_HALF_WIDTH,
   VENDOR_SIGN_COLOR,
   applyPhysicalShelfLayout,
   layerLocalY,
   partBelongsToShelf,
+  hasFixedShelfLocation,
   resolvePartLocation,
   sideAwareSlotLocalX,
   sideLocalZ,
   slotCapacityForLocation
 } from '../utils/warehouse-location.mjs'
+import { DEFAULT_WAREHOUSE_ROOM, planDepth, planEastLabel, planEntrance, planPosition, planWidth } from '../utils/warehouse-plan.mjs'
 import { locatedPartDisplay } from '../utils/located-part-display.mjs'
 import { useVisiblePageRefresh } from '../utils/visible-page-refresh.mjs'
 
@@ -337,9 +346,13 @@ const layout = ref(null)
 const shelves = ref([])
 const stockUser = getUser()
 const canSwitchStockWorkshop = canReadAllStockWorkshops(stockUser)
-const workshopCode = ref(stockReadScope(stockUser, { workshopCode: String(route.query.workshopCode || 'raw_grain') }).workshopCode)
+const QuWarehouseRoom = defineAsyncComponent(() => import('../components/QuWarehouseRoom.vue'))
+const defaultWorkshop = !embeddedMini.value && defaultInventoryWorkshop(stockUser) === 'qu_making' ? 'qu_making' : 'raw_grain'
+const workshopCode = ref(stockReadScope(stockUser, { workshopCode: String(route.query.workshopCode || defaultWorkshop) }).workshopCode)
+const quRoom = computed(() => !embeddedMini.value && usesTextPartLocation(workshopCode.value))
 const workshopOptions = ref([
   { code: 'raw_grain', name: '原粮车间' },
+  ...(!embeddedMini.value ? [{ code: 'qu_making', name: '制曲车间' }] : []),
   { code: 'brewing', name: '酿酒车间' }
 ])
 const activeGroup = ref('')
@@ -360,6 +373,7 @@ async function loadStockDetail(part) {
   try { const result=await getPart(part._id);if(token===stockDetailToken)selectedPart.value=result.data } catch { if(token===stockDetailToken)stockDetailError.value=true } finally { if(token===stockDetailToken)stockDetailLoading.value=false }
 }
 const selectedPart = ref(null)
+const stockDocumentsRoute = computed(() => partDocumentsRoute(selectedPart.value, stockUser))
 const selectedPartId = ref('')
 const partOptions = ref([])
 const partSearching = ref(false)
@@ -402,8 +416,10 @@ const selectedPartDisplay = computed(() => locatedPartDisplay(selectedPart.value
 const allLayersSelected = computed(() => selectedLayers.value.length === COMMON_SHELF_LEVELS)
 const displayedShelfParts = computed(() => shelfParts.value.filter(part => selectedLayers.value.includes(Number(resolvePartLocation(part).layer))))
 const shelfPartsCountText = computed(() => shelfPartsLoading.value ? '加载中…' : `${displayedShelfParts.value.length} 条`)
+const topLayer = computed(() => workshopCode.value === 'raw_grain' ? 1 : COMMON_SHELF_LEVELS)
+const bottomLayer = computed(() => workshopCode.value === 'raw_grain' ? COMMON_SHELF_LEVELS : 1)
 const layerStats = computed(() => Array.from({ length: COMMON_SHELF_LEVELS }, (_, index) => ({ layer: index + 1, count: shelfParts.value.filter(part => Number(resolvePartLocation(part).layer) === index + 1).length })))
-const editShelfNoText = computed(() => editForm.shelfNo ? `${String(editForm.shelfNo).padStart(2, '0')}号` : '')
+const editShelfNoText = computed(() => editForm.shelfNo ? `${displayPositionNumber(editForm.shelfNo)}号` : '')
 const editorRenumbering = computed(() => editingShelf.value && String(editForm.shelfNo || '') !== String(editingShelf.value.shelfNo || ''))
 const partModelModeLabel = computed(() => ({ hidden: '模型已隐藏', all: '模型：全部库存', normal: '模型：正常库存', low: '模型：低库存' }[partModelMode.value] || '模型：全部库存'))
 const partModelMenuItems = computed(() => [
@@ -421,37 +437,20 @@ const selectedLocationSegments = computed(() => {
     slot: location.location == null ? '—' : padSlot(location.location)
   }
 })
-const currentRoom = computed(() => layout.value?.room || {
-  name: '备件库', width: PHYSICAL_ROOM_HALF_WIDTH * 2, depth: PHYSICAL_ROOM_HALF_DEPTH * 2,
-  height: 4.2, eastDirection: '+z', entranceWall: 'east', entranceOffset: 11.8, entranceWidth: 2.4
-})
-const roomWidth = computed(() => {
-  const configuredWidth = Math.max(Number(currentRoom.value.width) || 19, 8)
-  if (workshopCode.value !== 'raw_grain') return configuredWidth
-  // Display padding follows the widened aisle; stored room dimensions stay intact.
-  const halfSpan = shelves.value.reduce((span, shelf) => {
-    const angle = Number(shelf.position?.rotationY) || 0
-    const halfWidth = (Math.abs(Math.cos(angle)) * Number(shelf.size?.width || 4.9)
-      + Math.abs(Math.sin(angle)) * Number(shelf.size?.depth || 0.9)) / 2
-    return Math.max(span, Math.abs(Number(shelf.position?.x) || 0) + halfWidth)
-  }, 0)
-  const requiredWidth = (halfSpan + 0.5) * 2
-  return Math.max(configuredWidth, Math.ceil(requiredWidth * 10) / 10)
-})
-const roomDepth = computed(() => Math.max(Number(currentRoom.value.depth) || 34, 8))
+const currentRoom = computed(() => layout.value?.room || DEFAULT_WAREHOUSE_ROOM)
+const roomWidth = computed(() => planWidth(currentRoom.value, shelves.value, workshopCode.value))
+const roomDepth = computed(() => planDepth(currentRoom.value))
 const entrancePlanStyle = computed(() => {
-  const room = currentRoom.value
-  const wall = room.entranceWall || 'west'
-  const span = ['west', 'east'].includes(wall) ? roomDepth.value : roomWidth.value
-  const offset = Number(room.entranceOffset) || 0
-  const position = ((span / 2 - offset) / span) * 100
-  // 与 planStyle 一致：俯视图将世界 X、Z 轴反向映射到屏幕。
-  if (wall === 'east') return { left: '-3px', top: `${position}%`, transform: 'translateY(-50%)', '--entrance-arrow': '0deg' }
-  if (wall === 'west') return { right: '-3px', left: 'auto', top: `${position}%`, transform: 'translateY(-50%)', '--entrance-arrow': '180deg' }
-  if (wall === 'north') return { top: '-3px', left: `${position}%`, transform: 'translateX(-50%)', '--entrance-arrow': '90deg' }
-  return { bottom: '-3px', top: 'auto', left: `${position}%`, transform: 'translateX(-50%)', '--entrance-arrow': '-90deg' }
+  const { x, y, angle } = planEntrance(currentRoom.value, roomWidth.value, roomDepth.value)
+  const arrow = { '--entrance-arrow': `${angle}deg` }
+  if (angle === 0 || angle === 180) {
+    const edge = angle === 0 ? { left: '-3px' } : { right: '-3px', left: 'auto' }
+    return { ...arrow, ...edge, top: `${(0.5 + y / roomDepth.value) * 100}%`, transform: 'translateY(-50%)' }
+  }
+  const edge = angle === 90 ? { top: '-3px' } : { bottom: '-3px', top: 'auto' }
+  return { ...arrow, ...edge, left: `${(0.5 + x / roomWidth.value) * 100}%`, transform: 'translateX(-50%)' }
 })
-const eastDirectionLabel = computed(() => ({ '+z': '东 ↑', '-z': '东 ↓', '+x': '东 →', '-x': '东 ←' }[currentRoom.value.eastDirection] || '东 ↑'))
+const eastDirectionLabel = computed(() => planEastLabel(currentRoom.value))
 
 let scene
 let camera
@@ -520,7 +519,8 @@ function eastVector(direction = currentRoom.value.eastDirection) {
 
 function padShelf(value) { return String(value ?? '').padStart(2, '0') }
 function padSlot(value) { return value == null || value === '' ? '—' : String(value).padStart(2, '0') }
-function shelfLabel(value) { return value == null || value === '' ? '未编号货架' : `${padShelf(value)}号货架` }
+function displayPositionNumber(value) { return String(value ?? '').replace(/^0+(?=\d)/, '') || '—' }
+function shelfLabel(value) { return value == null || value === '' ? '未编号货架' : `${displayPositionNumber(value)}号货架` }
 function sideText(value) { return String(value) === '1' ? '东侧' : String(value) === '2' ? '西侧' : '未标侧面' }
 function areaColor(group) {
   const value = String(group || '')
@@ -532,9 +532,10 @@ function areaColor(group) {
 }
 function compactLocation(part) {
   if (!part) return '库位待确认'
+  if (!hasFixedShelfLocation(part)) return [part.warehouseAreaName, part.locationNote].filter(Boolean).join(' · ') || '库位待确认'
   const location = resolvePartLocation(part)
   if (location.locationCode) return location.locationCode
-  return `${shelfLabel(location.shelf)} · ${sideText(location.position)} · ${location.layer || '-'}层 · ${padSlot(location.location)}位`
+  return `${shelfLabel(location.shelf)} · ${sideText(location.position)} · ${location.layer || '-'}层 · ${displayPositionNumber(location.location)}位`
 }
 
 function selectAllLayers() {
@@ -553,16 +554,15 @@ function toggleLayer(layer) {
 }
 
 function planStyle(shelf) {
-  const x = Number(shelf.position?.x) || 0
-  const z = Number(shelf.position?.z) || 0
+  const { x, y, angle } = planPosition(shelf.position)
   const width = Math.max(Number(shelf.size?.width) || 2.8, 1.6)
   const depth = Math.max(Number(shelf.size?.depth) || 0.75, 0.6)
   return {
-    left: `${((-x + roomWidth.value / 2) / roomWidth.value) * 100}%`,
-    top: `${((roomDepth.value / 2 - z) / roomDepth.value) * 100}%`,
+    left: `${((x + roomWidth.value / 2) / roomWidth.value) * 100}%`,
+    top: `${((roomDepth.value / 2 + y) / roomDepth.value) * 100}%`,
     width: `${Math.max((width / roomWidth.value) * 100, 6)}%`,
     height: `${Math.max((depth / roomDepth.value) * 100, 2.8)}%`,
-    transform: `translate(-50%,-50%) rotate(${Number(shelf.position?.rotationY || 0) * 180 / Math.PI}deg)`,
+    transform: `translate(-50%,-50%) rotate(${angle}deg)`,
     '--plan-color': shelf.isVendor ? VENDOR_SIGN_COLOR : areaColor(shelf.workshopGroup)
   }
 }
@@ -579,7 +579,14 @@ function openTextInventory(workshopCode, value) {
 }
 async function loadLayout() {
   const requestedWorkshop = workshopCode.value
-  if (usesTextPartLocation(requestedWorkshop)) return openTextInventory(requestedWorkshop, route.query.partId)
+  if (usesTextPartLocation(requestedWorkshop)) {
+    if (embeddedMini.value) return openTextInventory(requestedWorkshop, route.query.partId)
+    layoutRequestToken++
+    cancelAnimationFrame(animationFrame)
+    animationFrame = 0
+    loading.value = false
+    return
+  }
   shelfPartsCache.clear()
   shelfPartsRequestToken++
   const requestToken = ++layoutRequestToken
@@ -599,7 +606,7 @@ async function loadLayout() {
     if (!isCurrent()) return
     layout.value = result.data
     if (Array.isArray(result.data?.workshops)) {
-      const physicalWorkshops = result.data.workshops.filter(item => !usesTextPartLocation(item.code))
+      const physicalWorkshops = result.data.workshops.filter(item => !embeddedMini.value || !usesTextPartLocation(item.code))
       if (physicalWorkshops.length) workshopOptions.value = physicalWorkshops
     }
     shelves.value = (result.data?.shelves || []).map(item => applyPhysicalShelfLayout(item, requestedWorkshop))
@@ -627,9 +634,17 @@ async function searchParts(keyword) {
   if (!value) { partOptions.value = []; partSearching.value = false; return }
   partSearching.value = true
   try {
-    const result = await getParts({ page: 1, pageSize: 20, searchKeyword: value, workshopCode: workshopCode.value })
-    if (requestToken !== partSearchRequestToken) return
-    partOptions.value = result.data || []
+    const query = { searchKeyword: value, workshopCode: workshopCode.value }
+    const isCurrent = () => requestToken === partSearchRequestToken
+    if (usesTextPartLocation(query.workshopCode)) {
+      const { data } = await getParts({ ...query, page: 1, pageSize: 20 })
+      if (isCurrent()) partOptions.value = data || []
+      return
+    }
+    const rows = await collectParts(getParts, query, isCurrent)
+    if (isCurrent() && rows) {
+      partOptions.value = rows.filter(part => shelves.value.some(shelf => partBelongsToShelf(part, shelf.shelfNo))).slice(0, 20)
+    }
   } finally { if (requestToken === partSearchRequestToken) partSearching.value = false }
 }
 
@@ -650,6 +665,7 @@ async function changeWorkshop() {
   shelfPartsError.value = ''
   if (partModelsRoot) disposeChildren(partModelsRoot)
   await loadLayout()
+  if (!quRoom.value) { await nextTick(); resizeScene(); resumeAnimation() }
 }
 
 function choosePart(id) {
@@ -709,7 +725,7 @@ async function loadPartModels() {
   }, isCurrent, progress=>{if(isCurrent())loadProgress.value={...loadProgress.value,...progress}})
   if (!rows) return
   if (requestToken !== partModelsRequestToken || requestedMode === 'hidden') return
-  allLocatedParts.value = rows.filter(part => /^\d{6}$/.test(String(part.locationCode || '')))
+  allLocatedParts.value = rows.filter(hasFixedShelfLocation)
   await drawPartModels()
   }catch(error){if(isCurrent())loadError.value=error.response?.data?.msg||error.message||'无法读取备件，请重试';throw error}
   finally{if(isCurrent())partsLoading.value=false}
@@ -880,6 +896,11 @@ async function drawPartModels() {
 async function locatePart(part, requestToken = ++partLocationRequestToken, preserveCamera = false) {
   if (!canSwitchStockWorkshop && part.workshopCode !== workshopCode.value) return ElMessage.warning('该备件不在当前车间查询范围')
   if (usesTextPartLocation(part.workshopCode)) return openTextInventory(part.workshopCode, part._id)
+  if (!hasFixedShelfLocation(part)) {
+    clearPart()
+    ElMessage.info('该备件暂无固定货位，已打开台账位置')
+    return openTextInventory(part.workshopCode, part._id)
+  }
   stockDetailToken++
   stockDetailVisible.value = false
   stockDetailLoading.value = false
@@ -894,10 +915,11 @@ async function locatePart(part, requestToken = ++partLocationRequestToken, prese
     await loadLayout()
     if (!isCurrent()) return
   }
-  const shelf = shelves.value.find(item => Number(item.shelfNo) === Number(location.shelf))
+  const shelf = shelves.value.find(item => partBelongsToShelf(part, item.shelfNo))
   if (!shelf) {
-    ElMessage.warning('该备件尚未关联到当前 3D 货架布局')
-    return
+    clearPart()
+    ElMessage.info('当前 3D 布局没有此货架，已打开台账位置')
+    return openTextInventory(part.workshopCode, part._id)
   }
   activeGroup.value = ''
   panelMode.value = 'parts'
@@ -1001,11 +1023,10 @@ function toggleSidePanel() {
 
 
 function stagingStyle(sp) {
-  const x = Number(sp.position?.x) || 0
-  const z = Number(sp.position?.z) || 0
+  const { x, y } = planPosition(sp.position)
   return {
-    left: `${((-x + roomWidth.value / 2) / roomWidth.value) * 100}%`,
-    top: `${((roomDepth.value / 2 - z) / roomDepth.value) * 100}%`
+    left: `${((x + roomWidth.value / 2) / roomWidth.value) * 100}%`,
+    top: `${((roomDepth.value / 2 + y) / roomDepth.value) * 100}%`
   }
 }
 
@@ -1237,6 +1258,7 @@ function createShelf(shelf, highlighted, hiddenByFilter) {
       post.position.set(x, height / 2, z)
       post.castShadow = true
       post.userData.shelf = shelf
+      post.userData.locatorPost = true
       group.add(post)
       clickableMeshes.push(post)
     }
@@ -1300,7 +1322,7 @@ function createShelfNameplate(shelf, highlighted, shelfWidth, shelfDepth) {
   drawRoundedRect(context, 18, 18, 996, 238, 36)
   context.stroke()
 
-  const numberText = shelf.shelfNo == null ? '—' : padShelf(shelf.shelfNo)
+  const numberText = displayPositionNumber(shelf.shelfNo)
   const title = shelf.customName && shelf.customName !== '未命名'
     ? `${numberText} · ${shelf.customName}`
     : shelf.displayName
@@ -1365,7 +1387,7 @@ function getPartMarkerPlacement(shelf, part) {
   const x = sideAwareSlotLocalX(usableWidth, slots, slot, location.position)
   const layerHeight = (shelf.size.height - 0.25) / levels
   const markerHeight = Math.min(Math.max(layerHeight * 0.28, 0.12), 0.3)
-  const shelfSurfaceY = layerLocalY(shelf.size.height, levels, layer)
+  const shelfSurfaceY = layerLocalY(shelf.size.height, levels, layer, workshopCode.value)
   const y = shelfSurfaceY + markerHeight / 2
   const z = sideLocalZ(shelf.size.depth, location.position)
   const sideDirection = String(location.position) === '2' ? -1 : 1
@@ -1387,31 +1409,21 @@ function drawPartMarker(shelf, part) {
   markerAnchor.position.set(shelf.position.x, 0, shelf.position.z)
   markerAnchor.rotation.y = Number(shelf.position.rotationY || 0)
 
-  const layerHeight = placement.layerHeight
-  // Selection adds a locator only; it never bypasses the model visibility filter.
-  const pointerMaterial = new THREE.MeshBasicMaterial({ color: 0xffb11b, depthTest: false, depthWrite: false })
-  const pointerHead = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.36, 4), pointerMaterial)
-  pointerHead.rotation.z = Math.PI
-  const markerTop = placement.y + placement.markerHeight / 2
-  pointerHead.position.set(placement.x, markerTop + 0.16, placement.z)
-  pointerHead.renderOrder = 8
-  markerAnchor.add(pointerHead)
-  const pointerStem = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.46, 10), pointerMaterial.clone())
-  pointerStem.position.set(placement.x, markerTop + 0.52, placement.z)
-  pointerStem.renderOrder = 8
-  markerAnchor.add(pointerStem)
-
   const label = document.createElement('div')
   label.className = 'part-location-card'
   const labelKicker = document.createElement('span')
-  labelKicker.textContent = modelUrlFor(part)?'备件准确位置':part.categoryModelUrl?'备件位置 · 外形待核对':'备件位置 · 未绑定模型'
+  labelKicker.textContent = [part.materialCode || '备件位置',placement.location.locationCode].filter(Boolean).join(' · ')
   const labelTitle = document.createElement('strong')
   labelTitle.textContent = shelf.displayName || shelfLabel(placement.location.shelf)
   const labelPosition = document.createElement('small')
-  labelPosition.textContent = `${sideText(placement.location.position)} · ${placement.layer}层 · ${padSlot(placement.location.location)}货位`
+  labelPosition.textContent = `${sideText(placement.location.position)} · ${placement.layer}层 · ${displayPositionNumber(placement.location.location)}货位`
   label.append(labelKicker, labelTitle, labelPosition)
   const labelObject = new CSS2DObject(label)
-  labelObject.position.set(placement.x, markerTop + Math.max(layerHeight * 0.82, 0.66), placement.z)
+  labelObject.position.set(placement.x, placement.y, placement.z)
+  bindStockLocator(labelObject, markerAnchor, part, placement, partModelsRoot, clickableMeshes, raycaster, () => {
+    setView('perspective')
+    focusPart(shelf,part,true)
+  })
   markerAnchor.add(labelObject)
   markerRoot.add(markerAnchor)
 
@@ -1493,7 +1505,7 @@ function focusShelf(shelf) {
   cameraAnimation = { start: performance.now(), duration: 720, fromPosition: camera.position.clone(), toPosition: destination, fromTarget: controls.target.clone(), toTarget: target }
 }
 
-function focusPart(shelf, part) {
+function focusPart(shelf, part, face = false) {
   if (!camera || !controls) return
   const placement = getPartMarkerPlacement(shelf, part)
   const target = shelfLocalToWorld(shelf, new THREE.Vector3(placement.x, placement.y, placement.z))
@@ -1503,10 +1515,11 @@ function focusPart(shelf, part) {
   const direction=camera.position.clone().sub(controls.target);direction.y=0
   if(direction.lengthSq()<.001)direction.set(0,0,1)
   direction.normalize()
+  if (face) direction.set(0,0,placement.sideDirection).applyAxisAngle(new THREE.Vector3(0,1,0),Number(shelf.position.rotationY || 0))
   const aisleDistance = shelf.size.depth * 0.5 + 2.15
   const destination = isTop
     ? new THREE.Vector3(target.x, 30, target.z + 0.01)
-    : target.clone().addScaledVector(direction, aisleDistance).add(new THREE.Vector3(0, 2.15, 0))
+    : target.clone().addScaledVector(direction, face ? 2.2 : aisleDistance).add(new THREE.Vector3(0, face ? .05 : .32, 0))
   cameraAnimation = { start: performance.now(), duration: 760, fromPosition: camera.position.clone(), toPosition: destination, fromTarget: controls.target.clone(), toTarget: target }
 }
 
@@ -1633,7 +1646,7 @@ async function submitShelfEdit() {
   if (changedNumber && currentShelfNo !== null && Number(editingShelf.value.partsCount) > 0) {
     try {
       await ElMessageBox.confirm(
-        `该货架关联 ${editingShelf.value.partsCount} 条备件。保存后会把这些备件的货架号由 ${padShelf(currentShelfNo)} 同步改为 ${nextShelfNo == null ? '未编号' : padShelf(nextShelfNo)}，是否继续？`,
+        `该货架关联 ${editingShelf.value.partsCount} 条备件。保存后会把这些备件的货架号由 ${displayPositionNumber(currentShelfNo)} 同步改为 ${nextShelfNo == null ? '未编号' : displayPositionNumber(nextShelfNo)}，是否继续？`,
         '确认修改货架号',
         { type: 'warning', confirmButtonText: '确认并同步更新', cancelButtonText: '取消' }
       )
@@ -1672,7 +1685,7 @@ watch(() => route.query.partId, value => {
   if (sceneActive && route.path==='/warehouse-3d' && shelves.value.length){handledRoutePartId=String(value||'');if(value)locatePartById(value)}
 })
 async function refreshCachedWarehouse({quiet = false} = {}){
-  if(!sceneActive || loading.value || partsLoading.value || modelsPreparing.value || refreshing.value)return
+  if(quRoom.value || !sceneActive || loading.value || partsLoading.value || modelsPreparing.value || refreshing.value)return
   const token=++resumeToken,workshop=workshopCode.value,mode=partModelMode.value,layoutToken=layoutRequestToken,modelsToken=partModelsRequestToken
   const current=()=>sceneActive && token===resumeToken && workshop===workshopCode.value && mode===partModelMode.value && layoutToken===layoutRequestToken && modelsToken===partModelsRequestToken
   const options = { silentError: quiet }
@@ -1685,11 +1698,11 @@ async function refreshCachedWarehouse({quiet = false} = {}){
     ])
     if(!current())return
     const layoutChanged=JSON.stringify(layout.value)!==JSON.stringify(result.data)||JSON.stringify(stagingPoints.value)!==JSON.stringify(points.data||[])
-    const located=rows?.filter(part=>/^\d{6}$/.test(String(part.locationCode||'')))
+    const located=rows?.filter(hasFixedShelfLocation)
     const partsChanged=located && JSON.stringify(allLocatedParts.value)!==JSON.stringify(located)
     if(layoutChanged){
       layout.value=result.data;stagingPoints.value=points.data||[]
-      if(result.data?.workshops?.length)workshopOptions.value=result.data.workshops
+      if(result.data?.workshops?.length)workshopOptions.value=result.data.workshops.filter(item => !embeddedMini.value || !usesTextPartLocation(item.code))
       shelves.value=(result.data?.shelves||[]).map(item=>applyPhysicalShelfLayout(item,workshop))
       if(selectedShelf.value)selectedShelf.value=shelves.value.find(item=>item.id===selectedShelf.value.id)||null
       drawRoom();drawShelves()
@@ -1700,8 +1713,7 @@ async function refreshCachedWarehouse({quiet = false} = {}){
       if(selectedPart.value){const updated=located.find(part=>String(part._id)===String(selectedPart.value._id));if(updated)selectedPart.value=updated;else clearPart()}
     }
     if((layoutChanged||partsChanged)&&selectedPart.value){
-      const selectedLocation=resolvePartLocation(selectedPart.value)
-      const shelf=shelves.value.find(item=>Number(item.shelfNo)===Number(selectedLocation.shelf))
+      const shelf=shelves.value.find(item=>partBelongsToShelf(selectedPart.value,item.shelfNo))
       if(shelf){selectedShelf.value=shelf;drawShelves();drawPartMarker(shelf,selectedPart.value)}
       else clearPart()
     }
@@ -1714,7 +1726,7 @@ async function refreshCachedWarehouse({quiet = false} = {}){
   }catch{if(current())refreshError.value='最新数据核对失败，当前仍显示上次视图'}
   finally{if(token===resumeToken)refreshing.value=false}
 }
-function resumeAnimation(){if(sceneActive && scene && !animationFrame && !document.hidden)animate()}
+function resumeAnimation(){if(!quRoom.value && sceneActive && scene && !animationFrame && !document.hidden)animate()}
 useAppPullRefresh(()=>sceneReady.value?refreshCachedWarehouse():loadLayout(),{
  blocked:()=>loading.value||partsLoading.value||modelsPreparing.value||refreshing.value||editorVisible.value||stockDetailVisible.value||qrVisible.value
 })
@@ -1784,6 +1796,19 @@ onBeforeUnmount(() => {
 })
 </script>
 <style>
+.three-stage .part-location-card{translate:0 calc(-50% - 36px);text-align:center}
+.three-stage .part-location-card.below-target{translate:0 calc(50% + 36px)}
+.three-stage .part-location-card button{pointer-events:auto;cursor:pointer;background:#fff;color:#173757;font-weight:600;border:0;border-radius:5px;padding:5px 12px;margin-top:6px}
+.three-stage div.part-location-card::after{display:none}
+.three-stage .part-location-card::before{content:'';position:absolute;top:100%;left:50%;width:2px;height:26px;background:#fff;box-shadow:0 0 0 1px #153754}
+.three-stage .part-location-card span::before{content:'';position:absolute;left:50%;transform:translateX(-50%);width:18px;height:18px;border:3px solid white;box-shadow:0 0 0 2px #076bc1,inset 0 0 0 2px #076bc1;border-radius:50%;top:calc(var(--pin-y, 0px) + 1px)}
+.three-stage div.part-location-card span{position:static!important;font-size:11px}
+.three-stage .part-location-card{--pin-y:calc(100% + 24px)}
+.three-stage .part-location-card.below-target{--pin-y:-49px}
+.three-stage .part-location-card.below-target::before{top:auto;bottom:100%}
+.three-stage .part-location-card.slot-only span::before{border-style:dashed}
+</style>
+<style>
 .model-stream-status{position:absolute;left:12px;top:12px;z-index:4;padding:8px 12px;border-radius:8px;background:#fffef2;color:#795a22;font-size:12px;box-shadow:0 2px 10px #152b4112}
 .stock-model-legend summary{cursor:pointer;pointer-events:auto;list-style:none}
 @media(min-width:761px){.stock-model-legend summary{display:none}}
@@ -1826,12 +1851,12 @@ onBeforeUnmount(() => {
 .three-stage :deep(canvas),.three-stage :deep(.label-layer) { position:absolute;inset:0;width:100%!important;height:100%!important; }
 .three-stage :deep(canvas) { cursor:grab;touch-action:none; }.three-stage :deep(canvas:active) { cursor:grabbing; }
 .three-stage :deep(.label-layer) { pointer-events:none; }
-.three-stage :deep(.part-location-card) { position:relative;min-width:142px;padding:9px 11px;border:1px solid rgba(255,255,255,.86);border-radius:10px;color:#fff;background:linear-gradient(145deg,#087b59,#10a775);box-shadow:0 9px 24px rgba(6,95,67,.32);white-space:nowrap; }
-.three-stage :deep(.part-location-card::after) { content:"";position:absolute;left:50%;bottom:-7px;width:13px;height:13px;border-right:1px solid rgba(255,255,255,.72);border-bottom:1px solid rgba(255,255,255,.72);background:#10a775;transform:translateX(-50%) rotate(45deg); }
+.three-stage :deep(.part-location-card) { position:relative;min-width:142px;padding:9px 11px;border:1px solid rgba(255,255,255,.86);border-radius:10px;color:#fff;background:#173757;box-shadow:0 9px 24px rgba(17,40,65,.32);white-space:nowrap; }
+.three-stage :deep(.part-location-card::after) { content:"";position:absolute;left:50%;bottom:-7px;width:13px;height:13px;border-right:1px solid rgba(255,255,255,.72);border-bottom:1px solid rgba(255,255,255,.72);background:#173757;transform:translateX(-50%) rotate(45deg); }
 .three-stage :deep(.part-location-card span),.three-stage :deep(.part-location-card strong),.three-stage :deep(.part-location-card small) { position:relative;z-index:1;display:block; }
 .three-stage :deep(.part-location-card span) { color:#ffe29a;font-size:9px;font-weight:900;letter-spacing:.08em; }
 .three-stage :deep(.part-location-card strong) { max-width:210px;margin-top:3px;overflow:hidden;text-overflow:ellipsis;font-size:12px; }
-.three-stage :deep(.part-location-card small) { margin-top:4px;color:#d9fff2;font-size:10px;font-weight:800; }
+.three-stage :deep(.part-location-card small) { margin-top:4px;color:#daeafe;font-size:10px;font-weight:800; }
 .three-stage :deep(.east-label-3d) { min-width:34px;padding:5px 10px;border:2px solid #fff;border-radius:999px;color:#fff;background:#c91f2c;box-shadow:0 5px 14px rgba(143,23,32,.3);font-size:13px;font-weight:900;text-align:center; }
 .stock-model-legend{position:absolute;right:16px;bottom:14px;z-index:2;display:flex;gap:10px;padding:7px 10px;border:1px solid rgba(255,255,255,.7);border-radius:8px;color:#566174;background:rgba(255,255,255,.86);font-size:10px;pointer-events:none}.stock-model-legend span{display:flex;align-items:center;gap:4px}.stock-model-legend i{width:8px;height:8px;border-radius:50%;box-shadow:0 0 0 2px #fff}.stock-model-legend i.normal{background:#19a974}.stock-model-legend i.low{background:#d9222f}
 .stage-loading,.stage-error { position:absolute;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:10px;color:#6b7280;background:#f4f5f7; }
@@ -1845,14 +1870,14 @@ onBeforeUnmount(() => {
 .panel-tabs button { min-height:34px;border:0;border-radius:8px;color:#6b7483;background:transparent;cursor:pointer;font-size:11px;font-weight:700; }
 .panel-tabs button.active { color:#8f1720;background:#fff;box-shadow:0 2px 8px rgba(23,32,51,.08); }
 .panel-tabs b { display:inline-grid;min-width:18px;height:18px;place-items:center;margin-left:3px;border-radius:9px;color:inherit;background:#f4e6e7;font-size:9px; }
-.located-part { flex:none;display:grid;grid-template-columns:34px minmax(0,1fr);gap:10px;margin:12px 12px 0;padding:14px;border:1px solid #c8e6dc;border-left:3px solid #15936e;border-radius:12px;background:#fff; }
-.located-icon { width:34px;height:34px;display:grid;place-items:center;border-radius:10px;color:#168663;background:#eaf7f1;font-size:18px; }
+.located-part { flex:none;display:grid;grid-template-columns:34px minmax(0,1fr);gap:10px;margin:12px 12px 0;padding:14px;border:1px solid #d5e2ef;border-left:3px solid #173757;border-radius:12px;background:#fff; }
+.located-icon { width:34px;height:34px;display:grid;place-items:center;border-radius:10px;color:#275780;background:#eef4fa;font-size:18px; }
 .located-identity{min-width:0}.located-identity>strong{display:block;color:#182f2a;font-size:13px;line-height:1.55;overflow-wrap:anywhere;white-space:normal}
 .located-code{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px;margin-top:5px}.located-code>span{color:#82948d;font-size:10px}.located-code code{color:#526b62;font-size:12px;overflow-wrap:anywhere}
 .located-spec{grid-column:1/-1;margin:0;color:#657b72;font-size:12px;line-height:1.5;overflow-wrap:anywhere}.located-spec>span{margin-right:8px;color:#8a9993;font-size:11px}
-.located-location{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;margin:3px 0 0;padding:10px 0;border-radius:9px;background:#f0f8f4;text-align:center}
-.located-location>div+div{border-left:1px solid #dbeae3}.located-location dt{color:#7c9488;font-size:10px}.located-location dd{margin:4px 0 0;color:#176749;font-size:15px;font-weight:750}
-.located-qr{grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:6px;min-height:34px;padding:6px 12px;border:1px solid #d7e7df;border-radius:8px;color:#217759;background:#fff;font-size:12px;font-weight:600;cursor:pointer}.located-qr:hover{background:#f0f8f4;border-color:#9dcbb8}.located-qr:focus-visible{outline:2px solid #15936e;outline-offset:2px}
+.located-location{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;margin:3px 0 0;padding:10px 0;border-radius:9px;background:#eef4fa;text-align:center}
+.located-location>div+div{border-left:1px solid #d5e2ef}.located-location dt{color:#526b84;font-size:10px}.located-location dd{margin:4px 0 0;color:#173757;font-size:15px;font-weight:750}
+.located-qr{grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:6px;min-height:34px;padding:6px 12px;border:1px solid #d5e2ef;border-radius:8px;color:#275780;background:#fff;font-size:12px;font-weight:600;cursor:pointer}.located-qr:hover{background:#eef4fa;border-color:#8aabc9}.located-qr:focus-visible{outline:2px solid #275780;outline-offset:2px}
 .selected-shelf-card { flex:none;margin:12px 12px 0;padding:13px;border:1px solid #efd7d9;border-radius:13px;background:#fff8f8; }
 .shelf-card-top { display:flex;align-items:flex-start;justify-content:space-between;gap:12px; }.shelf-card-top > div { min-width:0; }.shelf-card-top > div span,.shelf-card-top > div strong { display:block; }.shelf-card-top > div span { color:#a27478;font-size:9px; }.shelf-card-top > div strong { margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px; }
 .shelf-kind-badge { flex:none;min-width:72px;display:inline-flex!important;align-items:center;justify-content:center;padding:6px 10px;border:1px solid #ded6ee;border-radius:8px;color:#68499a!important;background:#f7f4fc;font-size:10px!important;font-weight:700;line-height:1;white-space:nowrap;word-break:keep-all; }
@@ -1966,7 +1991,7 @@ onBeforeUnmount(() => {
 </style>
 
 <style scoped>
-.model-toolbar{display:flex;flex-direction:column;align-items:stretch;gap:12px}.model-actions{display:flex;align-items:center;gap:8px;width:100%;flex-wrap:wrap;padding-top:10px;border-top:1px solid #e5eaf0}.scene-view-menu{margin-left:auto}.model-actions .el-button{margin-left:0;min-height:36px}.stock-detail-panel{padding:16px}.stock-detail-panel>header{display:flex;align-items:center;justify-content:space-between}.stock-detail-panel h3{margin:12px 0 6px;font-size:16px;line-height:1.5}.stock-detail-panel>code{font-size:16px;color:#475569}.stock-detail-panel :deep(.visual-grid){gap:8px}.stock-detail-panel :deep(.visual-grid section){padding:8px}.stock-detail-panel :deep(.visual-grid h3){font-size:12px}.stock-detail-panel :deep(.visual-grid h3 small){display:none}.stock-detail-panel :deep(.model-preview),.stock-detail-panel :deep(.part-photo),.stock-detail-panel :deep(.visual-empty){height:160px!important}.stock-detail-fields{margin:16px 0}.stock-detail-fields>div{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid #edf0f4;font-size:13px}.stock-detail-fields dt{color:#64748b}.stock-detail-fields dd{margin:0;text-align:right}.stock-slot-choices{display:grid;gap:6px;margin:14px 0}.stock-slot-choices>button{padding:8px;border:1px solid #e3e8ef;border-radius:6px;background:white;text-align:left;cursor:pointer}.stock-slot-choices>button.active{border-color:#be203b;background:#fff2f5}.stock-detail-panel>button{width:100%}@media(max-width:760px){.scene-view-menu{margin-left:0}.model-actions{gap:6px}}
+.model-toolbar{display:flex;flex-direction:column;align-items:stretch;gap:12px}.model-actions{display:flex;align-items:center;gap:8px;width:100%;flex-wrap:wrap;padding-top:10px;border-top:1px solid #e5eaf0}.scene-view-menu{margin-left:auto}.model-actions .el-button{margin-left:0;min-height:36px}.stock-detail-panel{padding:16px}.stock-detail-panel>header{display:flex;align-items:center;justify-content:space-between}.stock-detail-panel h3{margin:12px 0 6px;font-size:16px;line-height:1.5}.stock-detail-panel>code{font-size:16px;color:#475569}.stock-detail-panel :deep(.visual-grid){gap:8px}.stock-detail-panel :deep(.visual-grid section){padding:8px}.stock-detail-panel :deep(.visual-grid h3){font-size:12px}.stock-detail-panel :deep(.visual-grid h3 small){display:none}.stock-detail-panel :deep(.model-preview),.stock-detail-panel :deep(.part-photo),.stock-detail-panel :deep(.visual-empty){height:160px!important}.stock-detail-fields{margin:16px 0}.stock-detail-fields>div{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid #edf0f4;font-size:13px}.stock-detail-fields dt{color:#64748b}.stock-detail-fields dd{margin:0;text-align:right}.stock-slot-choices{display:grid;gap:6px;margin:14px 0}.stock-slot-choices>button{padding:8px;border:1px solid #e3e8ef;border-radius:6px;background:white;text-align:left;cursor:pointer}.stock-slot-choices>button.active{border-color:#be203b;background:#fff2f5}@media(max-width:760px){.scene-view-menu{margin-left:0}.model-actions{gap:6px}}
 .stage-loading small{font-size:12px;color:#667085}.model-load-warning{position:absolute;top:12px;left:12px;right:12px;z-index:4;display:flex;align-items:center;justify-content:center;gap:8px;padding:8px 12px;border:1px solid #f1d298;background:#fff8e8;border-radius:8px;font-size:12px;color:#795919}
 </style>
 
@@ -1976,12 +2001,12 @@ onBeforeUnmount(() => {
 </style>
 
 <style scoped>
-.shelf-panel.is-stock-detail{align-self:stretch;display:flex;flex-direction:column}.shelf-panel.is-stock-detail .stock-detail-panel{flex:1;display:flex;flex-direction:column;min-height:0}.stock-detail-panel>button:last-child{margin-top:auto}.stock-detail-fields{overflow-wrap:anywhere}
+.shelf-panel.is-stock-detail{align-self:stretch;display:flex;flex-direction:column}.shelf-panel.is-stock-detail .stock-detail-panel{flex:1;display:flex;flex-direction:column;min-height:0}.stock-detail-fields{overflow-wrap:anywhere}
 .stage-loading small{font-size:12px;color:#667085}.model-load-warning{position:absolute;top:12px;left:12px;right:12px;z-index:4;display:flex;align-items:center;justify-content:center;gap:8px;padding:8px 12px;border:1px solid #f1d298;background:#fff8e8;border-radius:8px;font-size:12px;color:#795919}
 </style>
 
 <style scoped>
-.warehouse-workspace{grid-template-columns:minmax(0,1fr) clamp(360px,24vw,430px)}.shelf-panel.is-stock-detail{height:auto;max-height:none;align-self:stretch}.stock-detail-panel{padding:20px}.stock-detail-panel>header{padding-bottom:14px;border-bottom:1px solid #e7edf3}.stock-detail-panel>header strong{font-size:18px;color:#20364e}.stock-detail-panel>h3{font-size:19px;line-height:1.5;margin:18px 0 12px}.stock-identity-line{display:flex;align-items:center;justify-content:space-between;gap:10px}.stock-identity-line code{font-size:16px;color:#50637b;background:#f2f5f9;border-radius:5px;padding:5px 8px}.stock-detail-panel :deep(.bound-model){font-size:12px;margin:0 0 12px}.stock-detail-panel :deep(.visual-grid section){padding:10px;background:#f8fafc;border-color:#e5ebf2}.stock-detail-panel :deep(.visual-grid h3){font-size:13px;margin:0 0 10px}.stock-detail-fields>div{padding:12px 0;font-size:14px}.stock-detail-fields dd{font-weight:500;color:#20364e}.stock-detail-fields dt{flex:none}.stock-detail-panel>button:last-child{min-height:46px;font-size:15px;border-radius:8px}.stock-detail-panel :deep(.compact-model-note){font-size:11px;color:#8793a4;line-height:1.5;margin:10px 0 0}@media(max-width:980px){.warehouse-workspace{grid-template-columns:1fr}.shelf-panel.is-stock-detail{height:auto}}
+.warehouse-workspace{grid-template-columns:minmax(0,1fr) clamp(360px,24vw,430px)}.shelf-panel.is-stock-detail{height:auto;max-height:none;align-self:stretch}.stock-detail-panel{padding:20px}.stock-detail-panel>header{padding-bottom:14px;border-bottom:1px solid #e7edf3}.stock-detail-panel>header strong{font-size:18px;color:#20364e}.stock-detail-panel>h3{font-size:19px;line-height:1.5;margin:18px 0 12px}.stock-identity-line{display:flex;align-items:center;justify-content:space-between;gap:10px}.stock-identity-line code{font-size:16px;color:#50637b;background:#f2f5f9;border-radius:5px;padding:5px 8px}.stock-detail-panel :deep(.bound-model){font-size:12px;margin:0 0 12px}.stock-detail-panel :deep(.visual-grid section){padding:10px;background:#f8fafc;border-color:#e5ebf2}.stock-detail-panel :deep(.visual-grid h3){font-size:13px;margin:0 0 10px}.stock-detail-fields>div{padding:12px 0;font-size:14px}.stock-detail-fields dd{font-weight:500;color:#20364e}.stock-detail-fields dt{flex:none}.stock-detail-panel :deep(.compact-model-note){font-size:11px;color:#8793a4;line-height:1.5;margin:10px 0 0}@media(max-width:980px){.warehouse-workspace{grid-template-columns:1fr}.shelf-panel.is-stock-detail{height:auto}}
 .stage-loading small{font-size:12px;color:#667085}.model-load-warning{position:absolute;top:12px;left:12px;right:12px;z-index:4;display:flex;align-items:center;justify-content:center;gap:8px;padding:8px 12px;border:1px solid #f1d298;background:#fff8e8;border-radius:8px;font-size:12px;color:#795919}
 </style>
 
@@ -2017,6 +2042,26 @@ onBeforeUnmount(() => {
 </style>
 
 <style scoped>
+.stock-detail-actions {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(min(130px,100%),1fr));
+  gap:8px;
+  margin-top:auto;
+  padding-top:4px;
+}
+.stock-detail-actions :deep(.el-button) {
+  width:100%;
+  min-width:0;
+  min-height:42px;
+  margin:0;
+  border-radius:8px;
+}
+.stock-detail-actions :deep(a.el-button) { text-decoration:none; }
+.stock-detail-actions :deep(a.el-button .el-icon) { margin-inline-end:6px; }
+.stock-detail-actions :deep(.el-button:focus-visible) {
+  outline:2px solid var(--primary,#be203b);
+  outline-offset:2px;
+}
 .stock-model-legend{flex-wrap:wrap;max-width:calc(100% - 48px)}.stock-model-legend i.unconfigured{background:#7f8da2}
 .refresh-status{position:absolute;top:12px;left:12px;z-index:6;max-width:calc(100% - 48px);padding:8px 12px;border:1px solid #bfd4dc;border-radius:8px;background:#fffffff0;color:#526779;font-size:12px}
 </style>

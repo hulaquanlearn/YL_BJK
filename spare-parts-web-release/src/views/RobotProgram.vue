@@ -4,7 +4,7 @@
   <AppRobotToolbar v-if="appSurface" :project-id="projectId" :library="library" :busy="busy" :can-manage="canManage" :has-analysis="Boolean(analysis)" @select="openProject" @import="backupInput?.click()" @rename="renameBackup(currentBackup)" @export="download"/>
   <section v-if="!appSurface" class="panel backup-library">
 
-   <div class="backup-library-left"><div class="backup-cards"><article v-for="item in library" :key="item.id" :class="{selected:projectId===item.id}"><button class="backup-select" type="button" :aria-pressed="projectId===item.id" @click="openProject(item.id)"><strong>{{item.displayName || item.filename}}</strong><span>{{item.annotationCount}} 处注释</span><small>{{new Date(item.updatedAt).toLocaleString()}}</small></button><el-button v-if="canManage" class="backup-edit" link size="small" :aria-label="`重命名备份 ${item.displayName || item.filename}`" @click="renameBackup(item)">重命名</el-button></article></div></div>
+   <div class="backup-library-left"><div class="backup-cards"><article v-for="item in library" :key="item.id" :class="{selected:projectId===item.id}"><button class="backup-select" type="button" :aria-pressed="projectId===item.id" @click="openProject(item.id)"><strong>{{item.displayName || item.filename}}</strong><span>{{item.annotationCount==null?'注释数量不可用':item.annotationCount+' 处注释'}}</span><small>{{new Date(item.updatedAt).toLocaleString()}}</small></button><el-button v-if="canManage" class="backup-edit" link size="small" :aria-label="`重命名备份 ${item.displayName || item.filename}`" @click="renameBackup(item)">重命名</el-button></article></div></div>
    <div class="backup-library-actions"><RouterLink v-if="projectId" class="robot-model-preview" :to="{path:'/agv-vehicles',query:{family:'abb',backup:projectId,program:'1',routine:previewRoutine}}">模型预演</RouterLink><input v-if="canManage" ref="backupInput" class="backup-input" type="file" accept=".zip" aria-label="选择 ABB 备份 ZIP" @change="importBackup"/><el-button v-if="canManage" type="primary" :loading="reading" @click="backupInput?.click()">导入备份</el-button><el-button :disabled="busy || !analysis" :loading="exporting" @click="download">导出注释</el-button></div>
    <p v-if="!library.length && !libraryError">{{canManage?'导入 ABB 备份 ZIP 开始分析。':'尚无备份，请联系系统管理员导入。'}}</p>
   </section>
@@ -45,7 +45,7 @@
      <RobotDataTable v-if="readerTab==='io'" :key="projectId+'-io'" class="program-data-panel" :rows="ioSignals" signals locate @locate="jump"/>
      <RobotDataTable v-else-if="readerTab==='data'" :key="projectId+'-data'" class="program-data-panel" :rows="dataDeclarations" locate @locate="jump"/>
      <div v-else-if="!selectedFile?.readable && readerTab!=='routines'" class="empty-source"><h3>此模块不能作为文本读取</h3><p>{{ selectedFile?.reason }}</p><p>其他模块可继续分析。导出包中保留此模块的原始字节。</p></div>
-     <RobotSourceReader v-else-if="readerTab==='code'||readerTab==='original'" ref="sourceReader" :file="selectedFile" :notes="readerTab==='code'?(analysis?.annotations||[]):[]" :only-notes="readerTab==='code' && onlyNotes" :highlight="focusRange"><template #quick-actions><el-button v-if="appSurface&&!sourceExpanded" size="small" @click="setReaderFocus('source')">全屏</el-button></template><template #actions><template v-if="readerTab==='code' && coverage.lines>0"><label class="source-annotation-filter" title="仅显示带AI注释的代码行"><input v-model="onlyNotes" type="checkbox"/> 只看注释行</label><el-button class="source-annotation-action" size="small" @click="nextNote">下一条注释</el-button><el-button v-if="canManage && coverage.routines<coverage.totalRoutines" class="source-annotation-action" size="small" title="补充尚无注释的例程" @click="generateBatches(missingRoutineBatches(selectedFile,analysis?.annotations))">补充注释</el-button></template><el-button v-if="!sourceExpanded&&!appSurface" size="small" icon="FullScreen" :aria-expanded="false" @click="setReaderFocus('source')">展开</el-button></template></RobotSourceReader>
+     <RobotSourceReader v-else-if="readerTab==='code'||readerTab==='original'" ref="sourceReader" :file="selectedFile" :notes="readerTab==='code'?(analysis?.annotations||[]):[]" :only-notes="readerTab==='code' && onlyNotes" :highlight="focusRange"><template #quick-actions><el-button v-if="appSurface&&!sourceExpanded" size="small" @click="setReaderFocus('source')">全屏</el-button></template><template #actions><template v-if="readerTab==='code'"><template v-if="coverage.lines>0"><label class="source-annotation-filter" title="仅显示带AI注释的代码行"><input v-model="onlyNotes" type="checkbox"/> 只看注释行</label><el-button class="source-annotation-action" size="small" @click="nextNote">下一条注释</el-button></template><el-button v-if="supplementBatches.length" class="source-annotation-action" size="small" title="补充尚无注释的例程或重试失败的批次" @click="generateBatches(supplementBatches)">补充注释</el-button></template><el-button v-if="!sourceExpanded&&!appSurface" size="small" icon="FullScreen" :aria-expanded="false" @click="setReaderFocus('source')">展开</el-button></template></RobotSourceReader>
      <div v-else ref="callTreeViewport" class="source-scroll call-tree-scroll"><RobotCallTree :files="report.files" :selected-file-id="selectedId" :annotations="analysis?.annotations||[]" :overview="programOverview" :analysis="analysis" :reports="batchReports" :source-hash="report.sha256" @locate="jump" /></div>
     </section>
     </Teleport>
@@ -71,7 +71,7 @@ import AppRobotToolbar from '../app/AppRobotToolbar.vue'
 import {isAppSurface} from '../app/surface.mjs'
 import {useAppPullRefresh} from '../app/pull-refresh.mjs'
 const appSurface=isAppSurface()
-import {computed,nextTick,onMounted,onBeforeUnmount,ref} from 'vue'
+import {computed,defineAsyncComponent,nextTick,onMounted,onBeforeUnmount,ref} from 'vue'
 import {useRoute} from 'vue-router'
 const route=useRoute()
 import {ElMessageBox} from 'element-plus'
@@ -79,13 +79,13 @@ import {ElMessageBox} from 'element-plus'
 import AiModelInfo from '../components/AiModelInfo.vue'
 import RobotSourceReader from '../components/RobotSourceReader.vue'
 import RobotAnalysisView from '../components/RobotAnalysisView.vue'
-import RobotCallTree from '../components/RobotCallTree.vue'
 import RobotDataTable from '../components/RobotDataTable.vue'
 import {backupSignals,rapidDeclarations} from '../utils/abb-program-inspection.mjs'
-import {annotationBatches,annotationCoverage,missingRoutineBatches} from '../utils/robot-program.mjs'
+import {annotationBatches,annotationBatchState,annotationCoverage,missingRoutineBatches,readableRobotAnnotations} from '../utils/robot-program.mjs'
 import {robotSession} from '../utils/robot-session.mjs'
 import {getRobotAgentStatus,checkRobotAgentConnection,renameRobotBackup,listRobotBackups,getRobotBackup,saveRobotBackup,askRobotBackup,downloadRobotBackup} from '../api'
-const report=ref(null),analysis=ref(null),pendingFile=ref(null),selectedId=ref(''),readerTab=ref('code'),focusRange=ref(null),question=ref(''),history=ref([]),confirmedChanges=ref(false)
+const RobotCallTree=defineAsyncComponent(()=>import('../components/RobotCallTree.vue'))
+const report=ref(null),analysis=ref(null),selectedId=ref(''),readerTab=ref('code'),focusRange=ref(null),question=ref(''),history=ref([]),confirmedChanges=ref(false)
 const submittedQuestion=ref(''),newConversation=ref(false)
 const assistantTab=ref('overview'),programOverview=ref(null),batchReports=ref({}),dialogueAnalysis=ref(null),overviewRunning=ref(false)
 function startNewConversation(){if(busy.value)return;newConversation.value=true;dialogueAnalysis.value=null;confirmedChanges.value=false;submittedQuestion.value='';question.value='';error.value=''}
@@ -131,7 +131,6 @@ function readerKeydown(event){
 const mobilePane=ref('source')
 const currentBackup=computed(()=>library.value.find(item=>item.id===projectId.value))
 function showMobilePane(pane){mobilePane.value=pane;if(readerFocus.value)setReaderFocus('');if(pane==='assistant')assistantHidden.value=false}
-async function importBackup(event){selectFile(event);await readBackup();event.target.value=''}
 const currentDisplayName=computed(()=>library.value.find(p=>p.id===projectId.value)?.displayName||report.value?.filename||'')
 const canInteract=computed(()=>agentStatus.value.canInteract===true)
 const canManage=computed(()=>agentStatus.value.canManage===true)
@@ -151,6 +150,7 @@ const failedCount=computed(()=>batches.value.filter(b=>batchState.value[b.key]?.
 const batchPercent=computed(()=>batches.value.length?Math.round(completedCount.value/batches.value.length*100):0)
 const coverageFor=file=>annotationCoverage(file,analysis.value?.annotations)
 const coverage=computed(()=>selectedFile.value?coverageFor(selectedFile.value):{lines:0,routines:0,totalRoutines:0})
+const supplementBatches=computed(()=>canManage.value&&selectedFile.value?missingRoutineBatches(selectedFile.value,analysis.value?.annotations,batchState.value):[])
 const sourceName=id=>fileById(id)?.name||id
 const entryPoints=computed(()=>orderedFiles.value.flatMap(file=>file.routines.filter(r=>/^main$/i.test(r.name)).map(r=>({fileId:file.id,name:r.name,line:r.startLine,calls:r.calls?.length||0}))))
 const currentCodeReview=computed(()=>Object.values(batchReports.value).filter(item=>item.target?.fileId===selectedId.value).sort((a,b)=>(b.generatedAt||'').localeCompare(a.generatedAt||'')).at(0)||null)
@@ -160,7 +160,22 @@ onBeforeUnmount(()=>{stopBatch.value=true;readerTransition++;globalThis.document
 let noteCursor=0
 function allowAI(){if(canInteract.value)return true;ElMessageBox.alert('系统管理员可以生成注释；系统管理员和车间管理员可以向AI提问或提出修改建议。当前账号可以切换备份，查看已有源码、注释和分析。','权限提示',{confirmButtonText:'知道了'}).catch(()=>{});return false}
 async function nextNote(){const lines=[...new Set((analysis.value?.annotations||[]).filter(note=>note.fileId===selectedId.value).map(note=>note.line))].sort((a,b)=>a-b);if(!lines.length)return;const line=lines[noteCursor++%lines.length];await jump({fileId:selectedId.value,startLine:line,endLine:line})}
-function acceptProject(saved,{keepSource=false}={}){if(saved.quota)agentStatus.value={...agentStatus.value,quota:saved.quota};if(saved.analysis&&saved.analysis.sourceHash!==saved.report.sha256)throw new Error('分析结果与备份不一致');const current=selectedId.value;report.value=saved.report;projectId.value=saved.id;revision.value=saved.revision;analysis.value=saved.analysis;programOverview.value=saved.overview||null;batchReports.value=saved.batchReports||{};dialogueAnalysis.value=saved.dialogueAnalysis||null;history.value=saved.history||[];newConversation.value=false;submittedQuestion.value='';batchState.value=saved.batchState||{};confirmedChanges.value=false;annotationNotice.value=(saved.warnings||[]).join('；');selectedId.value=keepSource&&fileById(current)?current:report.value.files.find(f=>/MainModule/i.test(f.name)&&f.readable)?.id||orderedFiles.value[0].id;localNotice.value='';try{localStorage.setItem('robot-library-last-'+agentStatus.value.accountId,saved.id)}catch{};const item={id:saved.id,revision:saved.revision,filename:saved.filename,displayName:saved.displayName||saved.filename,updatedAt:saved.updatedAt,annotationCount:saved.analysis?.annotations.length||0};const at=library.value.findIndex(p=>p.id===saved.id);if(at<0)library.value.unshift(item);else library.value[at]={...library.value[at],...item}}
+function acceptProject(saved,{keepSource=false}={}){
+ if(saved.quota)agentStatus.value={...agentStatus.value,quota:saved.quota}
+ if(saved.analysis&&saved.analysis.sourceHash!==saved.report.sha256)throw new Error('分析结果与备份不一致')
+ const current=selectedId.value
+ report.value=saved.report;projectId.value=saved.id;revision.value=saved.revision
+ const annotations=readableRobotAnnotations(saved.report.files,saved.analysis?.annotations)
+ analysis.value=saved.analysis?{...saved.analysis,annotations}:saved.analysis
+ programOverview.value=saved.overview||null;batchReports.value=saved.batchReports||{};dialogueAnalysis.value=saved.dialogueAnalysis||null
+ history.value=saved.history||[];newConversation.value=false;submittedQuestion.value='';batchState.value=annotationBatchState(saved.batchState,annotations);confirmedChanges.value=false
+ annotationNotice.value=(saved.warnings||[]).join('；')
+ selectedId.value=keepSource&&fileById(current)?current:report.value.files.find(f=>/MainModule/i.test(f.name)&&f.readable)?.id||orderedFiles.value[0].id
+ localNotice.value='';try{localStorage.setItem('robot-library-last-'+agentStatus.value.accountId,saved.id)}catch{}
+ const item={id:saved.id,revision:saved.revision,filename:saved.filename,displayName:saved.displayName||saved.filename,updatedAt:saved.updatedAt,annotationCount:annotations.length}
+ const at=library.value.findIndex(p=>p.id===saved.id)
+ if(at<0)library.value.unshift(item);else library.value[at]={...library.value[at],...item}
+}
 async function openProject(id){if(busy.value)return;reading.value=true;error.value='';try{acceptProject((await getRobotBackup(id)).data);readerTab.value='code';onlyNotes.value=false;focusRange.value=null;question.value=''}catch(e){error.value=e.response?.data?.msg||e.message}finally{reading.value=false}}
 async function renameBackup(item){
  if(!canManage.value||busy.value||!item?.id)return
@@ -173,11 +188,14 @@ async function refreshLibrary(){
  try{library.value=(await listRobotBackups()).data}catch(e){libraryError.value=e.response?.data?.msg||e.message}
 }
 useAppPullRefresh(refreshLibrary,{blocked:()=>busy.value||Boolean(readerFocus.value)})
-async function readBackup(){
- if(!canManage.value||busy.value||!pendingFile.value)return
- if(!/\.zip$/i.test(pendingFile.value.name)||pendingFile.value.size>20*1024*1024){error.value='请选择20MB以内的ABB备份ZIP';return}
+async function importBackup(event){
+ const input=event.target
+ const file=input.files?.[0]
+ input.value=''
+ if(!canManage.value||busy.value||!file)return
+ if(!/\.zip$/i.test(file.name)||file.size>20*1024*1024){error.value='请选择20MB以内的ABB备份ZIP';return}
  reading.value=true;error.value='';let saved=null
- try{const body=new FormData();body.append('file',pendingFile.value);saved=(await saveRobotBackup(body)).data;acceptProject(saved);readerTab.value='code';onlyNotes.value=false;focusRange.value=null;await refreshLibrary();agentStatus.value=(await getRobotAgentStatus()).data}
+ try{const body=new FormData();body.append('file',file);saved=(await saveRobotBackup(body)).data;acceptProject(saved);readerTab.value='code';onlyNotes.value=false;focusRange.value=null;await refreshLibrary();agentStatus.value=(await getRobotAgentStatus()).data}
  catch(e){error.value=e.response?.data?.msg||e.message}finally{reading.value=false}
  if(saved&&autoAnalyze.value&&!saved.analysis){if(agentStatus.value.enabled)await generateBatches();else localNotice.value='备份已保存并完成源码读取；中文注释尚未生成。'+(agentStatus.value.message||'请重新检查模型连接。')}
 }
@@ -187,22 +205,27 @@ function selectRoutineLine(line){const file=selectedFile.value,routine=file?.rou
 async function jump(reference){mobilePane.value='source';selectedId.value=reference.fileId;readerTab.value='code';focusRange.value=reference;onlyNotes.value=false;if(assistantExpanded.value)await setReaderFocus('source');await nextTick();await sourceReader.value?.reveal(reference)}
 async function ask(nextMode='auto'){if(!allowAI()||busy.value||!report.value||!await ensureConnection())return;if(agentStatus.value.quota?.remaining===0&&!agentStatus.value.quota.unlimited){error.value='今日机器人分析已达3次上限，请北京时间零点后再试';return}const prompt=question.value.trim();if(!prompt){error.value='请输入具体问题；完整注释请使用“分批生成中文注释”。';return}submittedQuestion.value=prompt;analyzing.value=true;error.value='';try{acceptProject((await askRobotBackup(projectId.value,{question:prompt,mode:nextMode,revision:revision.value,newConversation:newConversation.value})).data,{keepSource:true});question.value='';submittedQuestion.value='';newConversation.value=false}catch(e){error.value=e.response?.data?.msg||e.message}finally{analyzing.value=false;await refreshAgentStatus()}}
 async function generateBatches(custom=null){
- if(!canManage.value){error.value='仅系统管理员可以生成、继续或补充程序注释';return}if(!allowAI()||busy.value||!report.value||!await ensureConnection())return
- batchRunning.value=true;stopBatch.value=false;error.value='';localNotice.value='';readerTab.value='code';onlyNotes.value=false
- const restore=saved=>{const failures=Object.fromEntries(Object.entries(batchState.value).filter(([,state])=>state.status==='failed'));acceptProject(saved,{keepSource:true});batchState.value={...failures,...saved.batchState}}
- try{
+ if(!canManage.value){error.value='仅系统管理员可以生成、继续或补充程序注释';return}
+ if(!allowAI()||busy.value||!report.value)return
  const plan=Array.isArray(custom)?custom:batches.value
+ if(!plan.length){localNotice.value='没有需要生成注释的程序行。';return}
+ if(!await ensureConnection())return
+ batchRunning.value=true;stopBatch.value=false;error.value='';localNotice.value='';readerTab.value='code';onlyNotes.value=false
+ let currentFailure=''
+ const restore=saved=>{const failures=Object.fromEntries(Object.entries(batchState.value).filter(([,state])=>state.status==='failed'));acceptProject(saved,{keepSource:true});batchState.value={...failures,...batchState.value}}
+ try{
  for(const batch of plan){if(stopBatch.value)break;if(!Array.isArray(custom)&&batchState.value[batch.key]?.status==='done')continue
  const file=fileById(batch.fileId);batchLabel.value=`正在生成 ${file.name} · ${batch.startLine}–${batch.endLine} 行`;selectedId.value=file.id
- try{const target={fileId:batch.fileId,startLine:batch.startLine,endLine:batch.endLine};const saved=(await askRobotBackup(projectId.value,{mode:'analyze',revision:revision.value,target,question:'结合完整程序与信号配置，只解释本批次行范围：关键变量、例程目的、调用、等待、I/O与异常路径。本范围内每个例程至少给出一条目的与条件说明；最多80条简洁中文注释，区分源码事实、名称推测、现场待确认，不根据点位名称或轴配置断言工具朝向。'})).data;restore(saved)}
+ try{const target={fileId:batch.fileId,startLine:batch.startLine,endLine:batch.endLine};const saved=(await askRobotBackup(projectId.value,{mode:'analyze',revision:revision.value,target,question:'结合完整程序与信号配置，只解释本批次行范围：关键变量、例程目的、调用、等待、I/O与异常路径。本范围内每个例程至少给出一条目的与条件说明；最多80条简洁中文注释，跳过空行、分隔线和单独的结束语句，避免复述源码注释。区分源码事实、名称推测、现场待确认，不根据点位名称或轴配置断言工具朝向。'})).data;restore(saved)}
  catch(e){const status=e.response?.status,message=e.response?.data?.msg||e.message
  if(status===409||!e.response){try{restore((await getRobotBackup(projectId.value)).data);if(batchState.value[batch.key]?.status==='done')continue}catch(syncError){error.value='无法同步备份最新进度，已停止；已保存内容保留，请恢复连接后继续。';break}}
  batchState.value[batch.key]={status:'failed',error:message}
  if([401,403,404].includes(status)){error.value=`任务已停止：${message}。已完成内容保留。`;break}
- localNotice.value=`${file.name} ${batch.startLine}–${batch.endLine} 行失败，已跳过，继续后续批次。`
+  currentFailure=`${file.name} ${batch.startLine}–${batch.endLine} 行：${message}`
  }
  }
- if(!error.value){if(failedCount.value)error.value=`${stopBatch.value?'任务已暂停':'本轮已处理完毕'}，${failedCount.value} 批失败，已跳过并保留原因；成功注释均已保存，可点击继续生成重试失败批次。`;else localNotice.value=stopBatch.value?'已按要求暂停，已完成内容保留。': '本轮注释生成完成，所有结果已保存。'}
+ const failures=plan.filter(batch=>batchState.value[batch.key]?.status==='failed').length
+ if(!error.value){if(failures)error.value=`${stopBatch.value?'任务已暂停':'本轮已处理完毕'}，${failures} 批失败。${currentFailure?'最近失败：'+currentFailure+'。':''}已完成的注释已保存，可点击“${Array.isArray(custom)?'补充注释':'继续生成'}”重试。`;else localNotice.value=stopBatch.value?'已按要求暂停，已完成内容保留。': '本轮注释生成完成，所有结果已保存。'}
  }catch(e){error.value=e.response?.data?.msg||e.message}finally{batchRunning.value=false;await refreshAgentStatus();batchLabel.value='';if(!error.value)selectedId.value=report.value.files.find(f=>/MainModule/i.test(f.name)&&f.readable)?.id||selectedId.value}
 }
 async function refreshConnection(){

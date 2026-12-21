@@ -9,6 +9,7 @@ test('real XLSX uploads preview inventory using read-excel-file 9 row API', asyn
   const savedQuery = pool.query;
   const savedConnection = pool.getConnection;
   pool.query = async sql => {
+    if(sql.startsWith('SELECT code FROM parts WHERE workshop_code='))return [[]];
     if (/^SELECT p\.code FROM parts/.test(sql) && sql.includes("i.workshop_code='qu_making'")) return [[]];
     throw new Error('Preview made an unexpected database query');
   };

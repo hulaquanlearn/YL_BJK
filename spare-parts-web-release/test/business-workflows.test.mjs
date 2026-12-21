@@ -25,14 +25,14 @@ test('inventory overview and its breakdown dialog stay on inventory, not statist
   assert.match(inventory,/备件种类与价值分布/)
   assert.match(inventory,/function showLowStock\(\) \{ query\.lowStock = '1'; query\.stockStatus = '';/)
   assert.doesNotMatch(stats,/typeBreakdownVisible|备件种类与价值分布|data\.summary\.pendingApproval/)
-  assert.match(stats,/data\.scopeBreakdown/)
-  assert.match(stats,/scopeBreakdown\.flatMap/)
+  assert.match(stats,/data\.value\?\.scopeBreakdown/)
+  assert.match(stats,/\.flatMap\(area => area\.typeSummaries/)
   assert.match(stats,/v-if="loadError"/)
-  assert.match(stats,/ref="healthEl"/)
-  assert.match(stats,/操作统计周期/)
-  assert.match(stats,/if\(path==='\/movements'\)/)
+  assert.match(stats,/三车间库存对比/)
+  assert.match(stats,/流水统计周期/)
+  assert.match(stats,/if \(path === '\/movements'\)/)
   assert.doesNotMatch(stats,/<h2>备件统计<\/h2>/)
-  assert.ok(stats.indexOf('statistics-filters') < stats.indexOf('statistics-charts'))
+  assert.ok(stats.indexOf('scope-panel') < stats.indexOf('activity-panel'))
   assert.match(stats,/is-fullscreen/)
 })
 test('changing replenishment filters explicitly clears remembered selections',()=>{
@@ -81,7 +81,7 @@ function miniPage(relative,mocks={}){
 }
 
 test('mini count records paginate beyond the first page and expose read-only details',async()=>{
- const calls=[];const page=miniPage('records/records.js',{'../../services/auth':{requireLogin:()=>true,canSubmitInventory:()=>true,userWorkshopCode:()=> 'qu_making'},'../../services/api':{getInventoryOrders:async query=>{calls.push(query);return {data:[{_id:String(query.page),approveStatus:'已完成',inventoryAllList:[]}],total:61}}}});
+ const calls=[];const page=miniPage('records/records.js',{'../../services/auth':{requireLogin:()=>true,canReadInventoryOrders:()=>true,canSubmitInventory:()=>false,userWorkshopCode:()=> 'qu_making'},'../../services/api':{getInventoryOrders:async query=>{calls.push(query);return {data:[{_id:String(query.page),approveStatus:'已完成',inventoryAllList:[]}],total:61}}}});
  await page.onLoad({workshopCode:'raw_grain'});assert.equal(page.data.rows.length,1);await page.load(false);assert.equal(page.data.rows.length,2);assert.equal(calls[1].page,2);assert.ok(calls.every(query=>query.workshopCode==='qu_making'));
 });
 

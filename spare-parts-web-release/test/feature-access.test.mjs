@@ -1,7 +1,20 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { canReadFeature, preferredEngineeringPath, preferredWorkPath, showWorkbenchFeature, staffPositionLabel } from '../src/utils/feature-access.mjs'
+import { canReadFeature, isFeatureEntryVisible, preferredEngineeringPath, preferredWorkPath, showWorkbenchFeature, staffPositionLabel } from '../src/utils/feature-access.mjs'
+import { mobileModules } from '../src/utils/mobile-workspace.mjs'
 import { createWritePermissionDirective } from '../src/utils/write-permission.mjs'
+
+test('功能入口与访问权限独立，盘点两个入口共享设置', () => {
+  const user = { role:'raw_grain', featureVisibility:{ inventory:'hide', 'inventory-count':'hide', knowledge:'show' }, featurePermissions:{ knowledge:'deny' } }
+  for (const path of ['/inventory', '/inventory-count', '/check']) {
+    assert.equal(isFeatureEntryVisible(user, path), false)
+    assert.equal(canReadFeature(user, path), true)
+  }
+  const links = mobileModules(user, { fullCatalog:true, nativeAndroid:true }).flatMap(group => group.links)
+  assert.equal(links.some(link => ['/inventory', '/inventory-count', '/check'].includes(link.path)), false)
+  assert.equal(links.find(link => link.path === '/knowledge')?.disabled, true)
+  assert.equal(isFeatureEntryVisible({ ...user, role:'admin' }, '/inventory'), true)
+})
 
 test('原粮员工仅显示备件查询和库位，工段长与其他车间班长使用同一岗位标识', () => {
   for (const staffPosition of ['employee','group_leader',null]) {
@@ -30,24 +43,26 @@ test('visible work entrances do not grant unassigned or other-workshop staff dat
   assert.equal(canReadFeature({role:'viewer',staffWorkshopCode:'qu_making'}, '/raw-duties'), false)
   assert.equal(preferredWorkPath({role:'raw_grain'}), '/fire-inspection')
   assert.equal(preferredWorkPath({role:'viewer',staffWorkshopCode:'raw_grain'}), '/fire-inspection')
-  assert.equal(preferredWorkPath({role:'qu_making'}), '/maintenance-records')
+  assert.equal(preferredWorkPath({role:'qu_making'}), '/repair-orders')
   assert.equal(canReadFeature({role:'qu_making'}, '/agv-repairs'), false)
   for(const staffPosition of ['shift_leader'])assert.equal(canReadFeature({role:'viewer',staffWorkshopCode:'raw_grain',staffPosition},'/attendance'),false)
   for(const user of [{role:'viewer',staffWorkshopCode:'raw_grain'},{role:'viewer',staffWorkshopCode:'qu_making',staffPosition:'shift_leader'},{role:'brewing'}])assert.equal(canReadFeature(user,'/attendance'),false)
 })
 
-test('制曲继续使用文字库位，机器人程序按独立车间权限开放', () => {
+test('制曲开放 3D 库房预览，模型维护和机器人程序仍各自按权限开放', () => {
   for (const qu of [{ role: 'qu_making' }, { role: 'viewer', staffWorkshopCode: 'qu_making' }]) {
     assert.equal(preferredEngineeringPath(qu), '/robot-program')
-    for (const path of ['/warehouse-3d', '/model-library']) {
-      assert.equal(showWorkbenchFeature(qu, path), false, path)
-      assert.equal(canReadFeature(qu, path), true, path)
-      assert.equal(showWorkbenchFeature({ role: 'raw_grain' }, path), true, path)
-    }
+    assert.equal(canReadFeature(qu, '/warehouse-3d'), true)
+    assert.equal(showWorkbenchFeature(qu, '/warehouse-3d'), true)
+    assert.equal(showWorkbenchFeature(qu, '/model-library'), false)
     for (const path of ['/inventory', '/knowledge', '/maintenance-records', '/agv-vehicles', '/control-passwords', '/robot-program']) {
       assert.equal(showWorkbenchFeature(qu, path), true, path)
     }
   }
+  for (const path of ['/warehouse-3d', '/model-library']) {
+    assert.equal(showWorkbenchFeature({ role: 'raw_grain' }, path), true, path)
+  }
+  assert.equal(canReadFeature({ role: 'viewer' }, '/warehouse-3d'), false)
   assert.equal(preferredEngineeringPath({ role: 'raw_grain' }), '/knowledge')
 })
 

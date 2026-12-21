@@ -67,11 +67,6 @@ body.workbench-mobile .knowledge-editor-dialog .knowledge-editor-form,body.workb
 body.workbench-mobile .mobile-account-switcher{flex-direction:column;gap:8px;padding:16px;border:1px solid #e0e7ef;border-radius:18px;background:#fff;font-size:12px;font-weight:650;color:#6b8094}
 body.workbench-mobile #app .personal-center>.personal-tabs>.el-tabs__header{display:none}
 body.workbench-mobile #app .personal-center .personal-tabs>.el-tabs__content{padding-top:14px}
-body.workbench-mobile #app .personal-center .profile-grid{grid-template-columns:minmax(0,1fr);gap:14px}
-body.workbench-mobile #app .personal-center .personal-panel{padding:18px;border-radius:18px}
-body.workbench-mobile #app .personal-center .identity-grid{gap:16px;margin:22px 0}
-body.workbench-mobile #app .personal-center .personal-panel>.el-form>.el-button{width:100%;min-height:46px}
-body.workbench-mobile #app .personal-center .identity-grid strong{overflow-wrap:anywhere}
 body.workbench-mobile #app .work-storage .data-categories{display:flex;flex-wrap:wrap;gap:7px}
 body.workbench-mobile #app .work-storage .data-categories button{padding:9px;min-width:0;border-radius:7px}
 body.workbench-mobile #app .work-storage .data-detail table,body.workbench-mobile #app .work-storage .data-detail tbody,body.workbench-mobile #app .work-storage .data-detail tr,body.workbench-mobile #app .work-storage .data-detail td{display:block;width:100%;box-sizing:border-box}

@@ -6,6 +6,7 @@ const { modelId, assertModelWrite } = require('./model-bindings');
 const { workshopForRole } = require('./workshop-scope');
 const { assertAssetScope } = require('./part-asset-permissions');
 const { hash, defaultReader } = require('./model-review-assets');
+const { visibleRecord } = require('./business-record-archive');
 const fail = (status, message) => { throw new ApiError(status, message); };
 const iso = value => value instanceof Date ? value.toISOString() : value ? String(value).replace(' ', 'T') + (/Z$|[+-]\d\d:\d\d$/.test(String(value)) ? '' : 'Z') : null;
 const placeholders = ids => ids.map(() => '?').join(',');
@@ -44,9 +45,12 @@ async function detail(db, user, id, { assetReader = defaultReader } = {}) {
  const [[model]] = await db.query('SELECT * FROM part_models WHERE id=? AND active=1', [modelId(id)]);
  if (!model) fail(404, '模型不存在或已停用'); if (!canReadModel(user, model)) fail(403, '没有该车间模型的查看权限');
  const parts = await loadParts(db, [Number(model.id)]), version = await versionFor(model, parts, { assetReader }), visible = parts.filter(p => visiblePart(user, p)), visibleIds = new Set(visible.map(p => p.id));
- const [history] = await db.query('SELECT * FROM part_model_reviews WHERE model_id=? ORDER BY id DESC LIMIT 100', [model.id]);
- const reviews = history.map(row => reviewView(row, version, visibleIds));
- return { model: modelView(model), version: publicVersion(version, visibleIds), review: reviews[0] || null, history: reviews, parts: visible, permissions: { canReview: canReview(user, model) }, meshes: [] };
+ const historyScope = visibleRecord('model_reviews', 'part_model_reviews.id');
+ const [history] = await db.query(`SELECT *, ${historyScope} AS visibleHistory FROM part_model_reviews WHERE model_id=?
+   AND (${historyScope} OR id=(SELECT MAX(latest.id) FROM part_model_reviews latest WHERE latest.model_id=?))
+   ORDER BY id DESC LIMIT 101`, [model.id,model.id]);
+ const reviews = history.filter(row => Number(row.visibleHistory) !== 0).slice(0,100).map(row => reviewView(row, version, visibleIds));
+ return { model: modelView(model), version: publicVersion(version, visibleIds), review: reviewView(history[0], version, visibleIds), history: reviews, parts: visible, permissions: { canReview: canReview(user, model) }, meshes: [] };
 }
 function input(body) {
  const status = body?.status, note = typeof body?.note === 'string' ? body.note.trim() : '', referenceType = body?.referenceType;

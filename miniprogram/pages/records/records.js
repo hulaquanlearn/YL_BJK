@@ -28,7 +28,7 @@ Page({
 
   onLoad(options = {}) {
     if (!auth.requireLogin()) return;
-    if (!auth.canSubmitInventory()) {
+    if (!auth.canReadInventoryOrders()) {
       wx.showModal({
         title: '权限不足',
         content: '当前账号无权查看盘点记录',

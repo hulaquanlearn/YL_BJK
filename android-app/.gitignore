@@ -6,4 +6,5 @@ local.properties
 *.p12
 *.pfx
 signing.local.json
+**/agconnect-services.json
 releases/

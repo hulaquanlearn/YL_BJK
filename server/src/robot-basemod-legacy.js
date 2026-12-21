@@ -478,8 +478,177 @@ function matchesProtectedBase(file) {
 // Server-only: deliver the readable copy with the already authenticated backup
 // response. The browser interpreter must not import this source module, since
 // its worker is a public static asset.
+// Original line numbers are kept for source stepping. Only the authenticated
+// report for the matched backup carries this private RAPID text.
+const HEIGHT_BODY = String.raw`    PROC duqu_zaomian_gaodu()
+        !GOTO AAA;
+        IF do178_duqu_zaomian_gaodu=0 WaitUntil di177_zaomian_celiang_ok=0;
+        D34521:
+
+        !pb
+        Set do178_duqu_zaomian_gaodu;
+        WaitUntil di177_zaomian_celiang_ok=1\MaxTime:=14\TimeFlag:=CS;
+        !!!!!chun ji lu!!!!!!!!!!!!!!!!!
+        IF reg9=1000 reg9:=1;
+        reg9:=reg9+1;
+        time:=CTime();
+        str:=NumToStr(reg9,0);
+        stime1{reg9,1}:=str;
+        stime1{reg9,2}:=time;
+        !1!!!!!!!!!!!!!!!!!!!!!!!!!
+        IF CS=TRUE THEN
+            Reset do178_duqu_zaomian_gaodu;
+            WaitTime\inpos,1;
+            !set DO180_xiangji_diaoxian;
+            ! PulseDO\PLength:=2,DO_V_set_0;
+            !zaomian_gaodu_TP3;
+            GOTO D34521;
+        ENDIF
+        gaodu1:=GI192_207_zaomian_gaodu1;
+        IF reggaodujishu>665 reggaodujishu:=2;
+        IF reg8>665 reg8:=1;
+        regxiangji_gaodu{reggaodujishu}:=GI192_207_zaomian_gaodu1;
+
+        !!!!! !!!!!!!!!!!!!CHUN JI LU!!!!wu luo ji can yu !!!!!!!!!!!!!!!!!!!!!!!!!
+        reggaodujilu{reg8}:=GI192_207_zaomian_gaodu1;
+        reg8:=reg8+1;
+        !!!!!! !!!!!!!!!!!!!CHUN JI LU!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+        WaitTime\inpos,0;
+        Reset do178_duqu_zaomian_gaodu;
+
+        !        IF reggaodujishu=1 AND GI192_207_zaomian_gaodu1>100 THEN
+        !            gaodu_errfirst:=TRUE;
+        !            zhongtu_first;
+        !        ENDIF
+
+        !        IF gaodu_errfirst=TRUE THEN
+        !            TPErase;
+        !            zaomian_gaodu_TP1;
+        !        ENDIF
+        !        IF gaodu_a1=4 THEN
+        !            GOTO D34521;
+        !            !pu:gaodu_a1=4   chong  xin ce liang
+        !        ELSEIF gaodu_a1=5 THEN
+        !            zhongtu:=true;
+        !            PUDI:=0;
+        !            !hongwai:gaodu_a1=5  jin  ru  hong  wai${" ".repeat(1)}
+        !        ELSEIF gaodu_a1=3 THEN
+        !            PUDI:=0;
+        !            !pudi:gaodu_a1=3  ====zai  dang  qian  gao  du   pu di
+        !        ENDIF
+        !daoke:gaodu_a1=2
+
+        ! ce liang xuan  xiang
+        IF zuoye_zhonglei=TRUE THEN
+            zuoye_zhonglei:=FALSE;
+            IF GI256_271_robot_zuoye_lei_bie=1 THEN
+                ! gaodu_a1:=3;
+                pudi:=0;
+            ELSEIF GI256_271_robot_zuoye_lei_bie=2 THEN
+                !gaodu_a1:=5;
+                zhongtu:=TRUE;
+                pudi:=0;
+            ELSE
+                zuoyeleibie:=GI256_271_robot_zuoye_lei_bie;
+                TPWrite " zuoyeleibie : "\num:=zuoyeleibie;
+                Stop;
+                Stop;
+            ENDIF
+        ENDIF
+        !                IF gaodu_a1=4 THEN
+        !                    GOTO D34521;
+        !                    !pu:gaodu_a1=4   chong  xin ce liang
+        !                ELSEIF gaodu_a1=5 THEN
+        !                    zhongtu:=true;
+        !                    PUDI:=0;
+        !                    !hongwai:gaodu_a1=5  jin  ru  hong  wai${" ".repeat(1)}
+        !                ELSEIF gaodu_a1=3 THEN
+        !                    PUDI:=0;
+        !                    !pudi:gaodu_a1=3  ====zai  dang  qian  gao  du   pu di
+        !                ENDIF
+        ! ce liang xuan  xiang
+
+
+
+        gaodu_errfirst:=FALSE;
+        gaodu_a1:=0;
+        !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!qian hou du qu !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!${" ".repeat(8)}
+        IF reggaodujishu>1 THEN
+            IF regxiangji_gaodu{reggaodujishu}-regxiangji_gaodu{reggaodujishu-1}>100 OR regxiangji_gaodu{reggaodujishu}-regxiangji_gaodu{reggaodujishu-1}<-100 THEN
+                ! set DO182_xiangji_chazhida;
+                gaodu_ERR:=TRUE;
+            ENDIF
+        ENDIF
+        IF gaodu_ERR=TRUE THEN
+            TPErase;
+            zaomian_gaodu_TP2;
+        ENDIF
+        IF gaodu_a2=4 THEN
+            GOTO D34521;
+        ENDIF
+        gaodu_ERR:=FALSE;
+        gaodu_a2:=0;
+        Reset do178_duqu_zaomian_gaodu;
+        !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!CHONG FU!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!${" ".repeat(8)}
+        !        gaoduC3:=gaoduC2;
+        !        gaoduC2:=gaoduC1;
+        !        gaoduC1:=gaodu1;
+        !        IF gaoduc1=gaoduc2 and gaoduc1=gaoduC3 THEN
+        !            gaodu_bijiao:=TRUE;
+        !            !Set DO181_xiangji_chongfu;
+        !        ENDIF
+        !        IF gaodu_bijiao=TRUE THEN
+        !            zaomian_gaodu_TP;
+        !        ENDIF
+        !        IF gaodu_a=4 THEN
+        !            GOTO D34521;
+        !        ENDIF
+        !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!${" ".repeat(7)}
+        gaodu_bijiao:=FALSE;
+        gaodu_a:=0;
+        reggaodujishu:=reggaodujishu+1;
+
+        !        Reset DO181_duqu_robot_wendu;
+        !        Reset DO182_xiangji_chazhida;
+
+        zaomiangaodu:=gaodu1;
+        zaomiangaodu_guding:=gaodu1;
+        !bu neng chu shi hua
+
+        !IF zaomiangaodu>50 AND gaiding=0 THEN
+        !zaomiangaodu:=zaomiangaodu-25;
+        !!IF zaomiangaodu<=20 zaomiangaodu:=20;
+        !ELSEIF gaiding=1 THEN
+        !zaomiangaodu:=zaomiangaodu+10;
+        !ENDIF
+        IF zaomiangaodu<0 THEN
+            zaomiangaodu:=0;
+        ENDIF
+        nDisZOffs:=zaomiangaodu;
+        IF nDisZOffs>900 THEN
+            nDisZOffs:=900;
+        ENDIF
+        !        IF nDisZOffs>800 and reg4=0 THEN
+        !            reg4:=1;
+        !            set do100_daoda_shangzhen_gaodu;
+        !            stop;
+        !            stop;
+        !        ENDIF
+        TPWrite "GI192_207_zaomian_gaodu1 : "\num:=GI192_207_zaomian_gaodu1;
+        TPWrite " nDisZOffs : "\num:=nDisZOffs;
+        AAA:
+    ENDPROC
+`;
+function heightFile(){
+  const id='legacy:height-20250929';
+  const legacy={fileId:id,sourceFile:'yuanxin.mod',sourceLineStart:5,sourceLineEnd:162,
+    sourceSha256:'220282398506c614a36a65bedd2905cc570f457a22a03acaa36b41524e434204',textSha256:'22839f094a653f31f4bc9538f0e1d5d252d5654afb819a872c79cb29e0687ee3'};
+  return {id,name:'yuanxin.mod (2025-09-29)',kind:'program',task:'T_ROB1',readable:true,legacy:true,
+    text:'MODULE yuanxin\n\n\n\n'+HEIGHT_BODY+'ENDMODULE\n',
+    routines:[{name:'duqu_zaomian_gaodu',kind:'PROC',startLine:5,endLine:162,legacy}]};
+}
 function withLegacySource(report) {
   if (report.sha256 !== PROVENANCE.backup2026.zipSha256 || !report.files.some(matchesProtectedBase)) return report;
-  return { ...report, simulationCompatibility: { file: fileFor(), provenance: PROVENANCE } };
+  return { ...report, simulationCompatibility: { file: fileFor(), heightFile:heightFile(), provenance: PROVENANCE } };
 }
-module.exports = { PROVENANCE, SOURCE, ROUTINES, FILE_ID, FILE_NAME, fileFor, matchesProtectedBase, withLegacySource, routineNames: ROUTINES.map(item => item.name) };
+module.exports = { PROVENANCE, SOURCE, ROUTINES, FILE_ID, FILE_NAME, heightFile, fileFor, matchesProtectedBase, withLegacySource, routineNames: ROUTINES.map(item => item.name) };

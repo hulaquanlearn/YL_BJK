@@ -1,7 +1,7 @@
 // Neutral inspection studio. Stage decoration must not tint the part's material.
 export const showroomPalette = Object.freeze({
   background: '#e8eef4', fog: 0xe6edf3,
-  outline: '#2f5972', hiddenOutline: '#6d8498',
+  outline: '#76c69a', hiddenOutline: '#3e7658',
   deck: 0xd2dde6, edge: 0x8fa6b8, base: 0xb9c7d4, floor: 0xe9eff4
 })
 

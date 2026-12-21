@@ -38,7 +38,7 @@ test('mini inventory retries failed initial and next pages without losing existi
 })
 test('mini low stock shortcut opens the actionable inventory list',()=>{
  let destination
- const page=miniPage('home/home.js',{}, {navigateTo:args=>destination=args.url}, {getUser:()=>({role:'viewer',staffPosition:'employee',staffWorkshopCode:'raw_grain'})})
+ const page=miniPage('home/home.js',{}, {navigateTo:args=>destination=args.url}, {isRawEmployee:()=>true,getUser:()=>({role:'viewer',staffPosition:'employee',staffWorkshopCode:'raw_grain'})})
  page.gotoLowStock()
  const url=new URL(destination,'https://local.test')
  assert.equal(url.pathname,'/pages/index/index')

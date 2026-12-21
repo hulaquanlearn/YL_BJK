@@ -26,20 +26,13 @@ test('every family records the assembled envelope it actually generates',()=>{
       if(family==='latent'){
         // Documented body envelope excludes bumpers/end covers/corner units, so the
         // assembled bounds are larger; the note has to keep both numbers apart.
-        // The old car has no tow loops (2026-11-03 site photos); the new car keeps
-        // its documented baseline hardware.
+        // Both cars use the same documented body and photo-based exterior.
         assert.deepEqual(root.userData.bodyEnvelopeMm,[1310,700,460])
         assert.ok(lwh[0]>1310&&lwh[0]<1420,`latent length ${lwh[0]}`)
         assert.ok(lwh[1]>700&&lwh[1]<740,`latent width ${lwh[1]}`)
-        assert.equal(lwh[2],variant==='old'?459:460,'old external lever was moved below the deck; documented body height remains separate')
-        if(variant==='old'){
-          assert.equal(root.userData.overallEnvelopeMm[0],1370)
-          assert.match(root.userData.envelopeNote,/No towing loops/)
-          assert.doesNotMatch(root.userData.envelopeNote,/towing loops and rubber bumpers extend/)
-        }else{
-          assert.equal(root.userData.overallEnvelopeMm[0],1387)
-          assert.match(root.userData.envelopeNote,/towing loops/)
-        }
+        assert.equal(lwh[2],459)
+        assert.equal(root.userData.overallEnvelopeMm[0],1370)
+        assert.match(root.userData.envelopeNote,/No towing loops/)
       }else{
         assert.deepEqual(root.userData.overallEnvelopeMm,root.userData.bodyEnvelopeMm)
         for(const [index,value] of root.userData.bodyEnvelopeMm.entries())assert.ok(Math.abs(value-lwh[index])<1,`${family} drawing axis ${index}`)

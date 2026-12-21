@@ -12,7 +12,7 @@ const { compareBusinessNames } = require('../business-order');
 const R = require('../fire-recognition');
 const { ensureCurrentPeriod } = require('../fire-period');
 const { processPhoto } = require('../fire-photo-workflow');
-const { parseFireWorkbook, warnExistingAssets, existingAssetFingerprint, selectedImportWarnings, importedSourceKeys } = require('../fire-import');
+const { parseFireWorkbook, validateFireImport, fireCorrectionWorkbook } = require('../fire-import');
 function createRouter(pool = require('../db').pool, { recognize = R.recognizePhoto, photoConfig = R.configuration, now = () => new Date(), currentPeriod = ensureCurrentPeriod } = {}) {
  const router = express.Router(), ok = (res,data,status=200)=>res.status(status).json({success:true,data});
  const audit = (db,user,action,detail)=>db.query('INSERT INTO fire_admin_events(actor_id,action,detail_json) VALUES(?,?,?)',[user.id,action,JSON.stringify(detail)]);
@@ -34,7 +34,12 @@ function createRouter(pool = require('../db').pool, { recognize = R.recognizePho
   ok(res,result);
  }));
  router.get('/dashboard',asyncHandler(async(req,res)=>{const query={...req.query};if(!query.cycleId)query.cycleId=(await currentPeriod(pool,req.user,req.fireAccess,now())).id;ok(res,await Q.dashboard(pool,req.fireAccess,query));}));
- router.get('/records',asyncHandler(async(req,res)=>ok(res,await Q.records(pool,req.fireAccess,req.query))));
+ function recordQuery(req){
+  const {from,to,...query}=req.query;
+  const instant=now();
+  return {...query,requiredMonth:F.beijingMonth(instant)};
+ }
+ router.get('/records',asyncHandler(async(req,res)=>ok(res,await Q.records(pool,req.fireAccess,recordQuery(req)))));
  router.get('/issues',asyncHandler(async(req,res)=>ok(res,await Q.issues(pool,req.fireAccess,req.query))));
  router.get('/points',asyncHandler(async(req,res)=>ok(res,await S.points(pool,req.fireAccess,req.query))));
  router.get('/ledger/export',asyncHandler(async(req,res)=>{
@@ -44,19 +49,13 @@ function createRouter(pool = require('../db').pool, { recognize = R.recognizePho
  router.post('/ledger/batch-delete',asyncHandler(async(req,res)=>{
   ok(res,await retireLedgerAssets(pool,req.user,req.body?.assetIds,now()));
  }));
- async function issuesForPoint(db,access,pointId){
-  const args=[pointId],[issues]=await db.query(`SELECT i.*,JSON_CONTAINS_PATH(r.point_snapshot,'one','$.recognition') AS has_recognition FROM fire_issues i JOIN fire_records r ON r.id=i.record_id WHERE i.point_id=? AND ${S.scope(access,'i.area_id',args)} ORDER BY i.id DESC`,args);
-  const out=[];
-  for(const issue of issues){const [events]=await db.query('SELECT * FROM fire_issue_events WHERE issue_id=? ORDER BY id',[issue.id]);const [photos]=await db.query('SELECT id,asset_id,mime,filename,created_at,issue_event_id FROM fire_photos WHERE (issue_id=? OR (record_id=? AND issue_id IS NULL)) AND discarded_at IS NULL ORDER BY id',[issue.id,issue.record_id]);out.push({id:Number(issue.id),pointId:Number(issue.point_id),recordId:Number(issue.record_id),source:issue.has_recognition?'ai_photo':'manual',cycleId:Number(issue.cycle_id),status:issue.status,remark:issue.remark,createdAt:F.isoTime(issue.created_at),resolvedAt:F.isoTime(issue.resolved_at),closedAt:F.isoTime(issue.closed_at),photos:photos.map(F.photoRow),events:events.map(e=>({id:Number(e.id),action:e.action,actorId:Number(e.actor_id),actorName:e.actor_name,createdAt:F.isoTime(e.created_at),remark:e.remark,photos:photos.filter(p=>Number(p.issue_event_id)===Number(e.id)).map(F.photoRow)}))});}
-  return out;
- }
  router.get('/points/:id',asyncHandler(async(req,res)=>{
   const pointId=F.id(req.params.id),targetAssetId=req.query.assetId?F.id(req.query.assetId):null;let point,cycleId=req.query.cycleId?F.id(req.query.cycleId):null,assigned=false,cycle=null;
   if(!cycleId&&targetAssetId)cycleId=(await currentPeriod(pool,req.user,req.fireAccess,now())).id;
   if(cycleId){
    const [matching]=await pool.query('SELECT cp.*,c.status AS cycle_status,c.name AS cycle_name,c.deadline,c.inspection_month,c.created_at AS cycle_created_at FROM fire_cycle_points cp JOIN fire_cycles c ON c.id=cp.cycle_id WHERE cp.cycle_id=? AND cp.point_id=?',[cycleId,pointId]);
    if(matching.length){const cp=matching[0];F.assertArea(req.fireAccess,cp.area_id);point=S.inspectionPoint(parseJson(cp.snapshot_json,{}),await S.assetMappings(pool,cycleId,pointId));cycle=Q.cycleView({id:cycleId,name:cp.cycle_name,deadline:cp.deadline,status:cp.cycle_status,inspection_month:cp.inspection_month,created_at:cp.cycle_created_at});assigned=cp.cycle_status==='open';const [[r]]=await pool.query('SELECT r.id,r.result,r.actor_name,r.actual_checked_at FROM fire_records r WHERE r.cycle_id=? AND r.point_id=? AND r.archived_at IS NULL ORDER BY r.id DESC LIMIT 1',[cycleId,pointId]);Object.assign(point,{recordId:r?Number(r.id):null,lastResult:r?.result||null,lastCheckedAt:F.isoTime(r?.actual_checked_at),lastCheckedBy:r?.actor_name||''});}
-   else {if(!req.fireAccess.canManage){const args=[cycleId],[visible]=await pool.query(`SELECT point_id FROM fire_cycle_points WHERE cycle_id=? AND ${S.scope(req.fireAccess,'area_id',args)} LIMIT 1`,args);if(!visible.length)F.fail(404,'盘点周期不存在');}}
+   else {if(!req.fireAccess.canManage){const args=[cycleId],[visible]=await pool.query(`SELECT point_id FROM fire_cycle_points WHERE cycle_id=? AND ${S.scope(req.fireAccess,'area_id',args)} LIMIT 1`,args);if(!visible.length)F.fail(404,'点检月份不存在');}}
   }
   if(!point){point=S.inspectionPoint(await S.activePoint(pool,pointId));F.assertArea(req.fireAccess,point.areaId);}
   let targetAsset=targetAssetId?point.assets.find(a=>Number(a.id)===targetAssetId):null;
@@ -71,7 +70,7 @@ function createRouter(pool = require('../db').pool, { recognize = R.recognizePho
   const draftArgs=[pointId,req.user.id];if(targetAssetId)draftArgs.push(targetAssetId);
   let canReadDrafts=await S.canPhotoPointAccess(pool,req.fireAccess,pointId,current?.area_id);if(targetAssetId&&canReadDrafts){try{await S.assertPhotoAssetAccess(pool,req.fireAccess,pointId,current?.area_id,targetAssetId);}catch(e){if(e.status!==403)throw e;canReadDrafts=false;}}
   const [drafts]=canReadDrafts?await pool.query(`SELECT id,asset_id,mime,filename,created_at FROM fire_photos WHERE point_id=? AND owner_id=? AND ${targetAssetId?'asset_id=?':'asset_id IS NULL'} AND record_id IS NULL AND issue_id IS NULL AND discarded_at IS NULL ORDER BY id`,draftArgs):[[]];
-  const issues=await issuesForPoint(pool,req.fireAccess,pointId);point.openIssueCount=issues.filter(i=>i.status!=='closed').length;point.hasIssue=point.openIssueCount>0;
+  const issues=await Q.pointIssues(pool,req.fireAccess,pointId);point.openIssueCount=issues.filter(i=>!cycleId||i.cycleId===cycleId).length;point.hasIssue=point.openIssueCount>0;
   const workOrder=assigned&&(!targetAssetId||point.assets.some(a=>Number(a.id)===targetAssetId))?{cycleId,cycleName:cycle.name,inspectionMonth:cycle.inspectionMonth,inspectionMonthSource:cycle.inspectionMonthSource,pointId,assetId:targetAssetId,status:targetAsset?targetAsset.inspectionStatus:point.status,asset:targetAsset,deadline:cycle.deadline}:null;
   const history=(await Promise.all(records.map(r=>S.record(pool,r.id,{includeArchived:false})))).filter(Boolean);
   ok(res,{point,assets:point.assets,targetAssetId,targetAsset,workOrder,dispatchStatus:workOrder?'assigned':'unassigned',cycleId,records:history,issues,draftPhotos:drafts.map(F.photoRow)});
@@ -123,36 +122,35 @@ function createRouter(pool = require('../db').pool, { recognize = R.recognizePho
   });ok(res,{id:photoId,discarded:true});
  }));
  router.post('/points/:id/records',(_req,res)=>res.status(410).json({success:false,msg:'请先拍照识别本月检查表，再确认未识别的结果并保存'}));
- router.put('/issues/:id',asyncHandler(async(req,res)=>{
-  const issueId=F.id(req.params.id),action=F.text(req.body.action,20),remark=F.text(req.body.remark);if(!remark)F.fail(400,'请填写处理或复核说明');
-  const pointId=await F.transaction(pool,async db=>{
-   const [[issue]]=await db.query('SELECT * FROM fire_issues WHERE id=? FOR UPDATE',[issueId]);if(!issue)F.fail(404,'异常记录不存在');const access=await F.loadFireAccess(req.user,db);F.assertArea(access,issue.area_id);
-   if(action==='resolve'){
-    if(issue.status!=='open')F.fail(409,'仅待整改异常可提交处理');const photoIds=F.ids(req.body.photoIds);if(!photoIds.length||photoIds.length>12)F.fail(400,'请上传1至12张整改照片');await S.bindPhotos(db,photoIds,req.user.id,issue.point_id,'issue',issueId);
-    await db.query("UPDATE fire_issues SET status='resolved',resolved_at=UTC_TIMESTAMP() WHERE id=?",[issueId]);
-   }else if(action==='close'){
-    F.assertManager(access);if(issue.status!=='resolved')F.fail(409,'请先提交整改结果再复核');
-    const [[resolved]]=await db.query("SELECT actor_id FROM fire_issue_events WHERE issue_id=? AND action='resolve' ORDER BY id DESC LIMIT 1",[issueId]);if(Number(resolved?.actor_id)===Number(req.user.id))F.fail(403,'整改提交人不能复核自己的处理，请由其他系统管理员复核');
-    await db.query("UPDATE fire_issues SET status='closed',closed_at=UTC_TIMESTAMP() WHERE id=?",[issueId]);
-   }else if(action==='reopen'){
-    F.assertManager(access);if(!['resolved','closed'].includes(issue.status))F.fail(409,'当前异常已经待整改');await db.query("UPDATE fire_issues SET status='open',resolved_at=NULL,closed_at=NULL WHERE id=?",[issueId]);
-   }else F.fail(400,'异常处理操作无效');
-   const [event]=await db.query('INSERT INTO fire_issue_events(issue_id,actor_id,actor_name,action,remark,created_at) VALUES(?,?,?,?,?,UTC_TIMESTAMP())',[issueId,req.user.id,F.text(req.user.displayName||req.user.username,80),action,remark]);
-   if(action==='resolve'){const photoIds=F.ids(req.body.photoIds);await db.query(`UPDATE fire_photos SET issue_event_id=? WHERE issue_id=? AND id IN (${photoIds.map(()=>'?').join(',')})`,[event.insertId,issueId,...photoIds]);}return Number(issue.point_id);
-  });const issues=await issuesForPoint(pool,req.fireAccess,pointId);ok(res,issues.find(i=>i.id===issueId));
- }));
+ router.put('/issues/:id',(_req,res)=>res.status(410).json({success:false,msg:'异常记录仅供查看'}));
  const workbookUpload=multer({storage:multer.memoryStorage(),limits:{fileSize:12*1024*1024,files:1,fields:1}}).single('file');
  router.post('/import/preview',(req,res,next)=>{try{F.assertManager(req.fireAccess);}catch(e){return next(e);}workbookUpload(req,res,e=>e?next(new (require('../utils').ApiError)(400,'台账上传失败，请使用12MB以内的xlsx文件')):next());},asyncHandler(async(req,res)=>{
   if(!req.file||!req.file.originalname.toLowerCase().endsWith('.xlsx'))F.fail(400,'请选择xlsx消防台账');
   const [[pending]]=await pool.query("SELECT COUNT(*) AS total FROM fire_imports WHERE status='pending' AND expires_at>UTC_TIMESTAMP()");if(Number(pending.total)>=8)F.fail(429,'待确认导入较多，请先核对现有预览');
   const parsed=await parseFireWorkbook(req.file.buffer),previewId=crypto.randomUUID(),filename=F.text(F.uploadFilename(req.file.originalname),180),expiresAt=new Date(Date.now()+7*86400000);
-  const [existingAssets]=await pool.query('SELECT a.id,a.type,a.code,a.source_json,p.source_key FROM fire_assets a JOIN fire_points p ON p.id=a.point_id WHERE a.active=1 AND p.active=1');warnExistingAssets(parsed,existingAssets);
-  await pool.query('INSERT INTO fire_imports(id,owner_id,filename,file_hash,source,preview_json,expires_at,created_at) VALUES(?,?,?,?,?,?,?,UTC_TIMESTAMP())',[previewId,req.user.id,filename,parsed.fileHash,req.file.buffer,JSON.stringify(parsed),F.dbTime(expiresAt)]);
+  await validateFireImport(pool,parsed);
+  await pool.query('INSERT INTO fire_imports(id,owner_id,filename,file_hash,source,preview_json,expires_at,status,created_at) VALUES(?,?,?,?,?,?,?,?,UTC_TIMESTAMP())',[previewId,req.user.id,filename,parsed.fileHash,req.file.buffer,JSON.stringify(parsed),F.dbTime(expiresAt),parsed.counts.ready?'pending':'review']);
   ok(res,{previewId,filename,...parsed,fileHash:undefined,expiresAt:expiresAt.toISOString()});
  }));
  router.get('/import/:id',asyncHandler(async(req,res)=>{
   F.assertManager(req.fireAccess);const [[preview]]=await pool.query('SELECT id,filename,preview_json,status,expires_at,result_json FROM fire_imports WHERE id=?',[F.text(req.params.id,80)]);if(!preview)F.fail(404,'导入预览不存在');
-  const data=parseJson(preview.preview_json,{}),keys=(data.rows||[]).map(r=>r.sourceKey);const [saved]=keys.length?await pool.query(`SELECT source_key FROM fire_points WHERE source_key IN (${keys.map(()=>'?').join(',')})`,keys):[[]];const [sourceAliases]=await pool.query('SELECT a.source_json,p.source_key FROM fire_assets a JOIN fire_points p ON p.id=a.point_id WHERE a.active=1 AND p.active=1');const imported=importedSourceKeys(sourceAliases);for(const r of saved)imported.add(r.source_key);data.rows=(data.rows||[]).map(r=>({...r,alreadyImported:imported.has(r.sourceKey)}));ok(res,{previewId:preview.id,filename:preview.filename,...data,status:preview.status,expiresAt:F.isoTime(preview.expires_at),result:parseJson(preview.result_json,null),fileHash:undefined});
+  const data=parseJson(preview.preview_json,{});
+  if(preview.status==='pending') {
+   data.legacy=data.counts?.ready===undefined;
+   await validateFireImport(pool,data);
+  }
+  ok(res,{previewId:preview.id,filename:preview.filename,...data,status:preview.status,expiresAt:F.isoTime(preview.expires_at),result:parseJson(preview.result_json,null),fileHash:undefined});
+ }));
+ router.get('/import/:id/corrections',asyncHandler(async(req,res)=>{
+  F.assertManager(req.fireAccess);
+  const [[saved]]=await pool.query('SELECT preview_json,status FROM fire_imports WHERE id=? AND expires_at>UTC_TIMESTAMP()',[F.text(req.params.id,80)]);
+  if(!saved)F.fail(404,'预览不存在或已过期，请重新上传');
+  const data=parseJson(saved.preview_json,{});
+  if(saved.status==='pending'){
+   data.legacy=data.counts?.ready===undefined;
+   await validateFireImport(pool,data);
+  }
+  res.set('Content-Disposition','attachment; filename="fire-corrections.xlsx"').type(XLSX).send(await fireCorrectionWorkbook(data));
  }));
  router.post('/import/commit',asyncHandler(async(req,res)=>{
   F.assertManager(req.fireAccess);const previewId=F.text(req.body.previewId,80);
@@ -161,23 +159,22 @@ function createRouter(pool = require('../db').pool, { recognize = R.recognizePho
    if(!saved)F.fail(409,'导入预览不存在，请重新上传核对');if(saved.status==='committed')return parseJson(saved.result_json,{});
    if(new Date(F.isoTime(saved.expires_at))<Date.now())F.fail(409,'导入预览已过期，请重新上传核对');
    const preview={...parseJson(saved.preview_json,{}),filename:saved.filename};
-   const [currentAssets]=await db.query('SELECT a.id,a.type,a.code,a.source_json,p.source_key FROM fire_assets a JOIN fire_points p ON p.id=a.point_id WHERE a.active=1 AND p.active=1 FOR UPDATE');
-   if(preview.existingFingerprint&&preview.existingFingerprint!==existingAssetFingerprint(preview,currentAssets))F.fail(409,'预览后现有同编号台账发生变化，请重新预览并核对重复警告');
-   const imported=importedSourceKeys(currentAssets);
+   preview.legacy=preview.counts?.ready===undefined;
+   await validateFireImport(db,preview,true);
    let selected=null;
    if(req.body.selectedSourceKeys!==undefined){if(!Array.isArray(req.body.selectedSourceKeys)||req.body.selectedSourceKeys.length>5000)F.fail(400,'导入行选择无效');selected=new Set(req.body.selectedSourceKeys);if(!selected.size||[...selected].some(k=>typeof k!=='string'||!preview.rows.some(r=>r.sourceKey===k)))F.fail(400,'请选择预览内的有效台账行');}
-   if(selectedImportWarnings(preview,selected).length&&req.body.acknowledgeWarnings!==true)F.fail(400,'请核对所选记录的警告后确认');
    const summary={imported:0,skipped:0,areasCreated:0,pointsCreated:0,assetsCreated:0},areaMap=new Map();
    for(const row of preview.rows){
     if(selected&&!selected.has(row.sourceKey)){summary.skipped++;continue;}
-    if(imported.has(row.sourceKey)){summary.skipped++;continue;}
-    const [[existing]]=await db.query('SELECT id FROM fire_points WHERE source_key=?',[row.sourceKey]);if(existing){imported.add(row.sourceKey);summary.skipped++;continue;}
+    if(row.completedHere||row.issues.length){summary.skipped++;continue;}
     let areaId=areaMap.get(row.area);if(!areaId){const [[area]]=await db.query('SELECT id FROM fire_areas WHERE name=? FOR UPDATE',[row.area]);if(area)areaId=Number(area.id);else{const[r]=await db.query('INSERT INTO fire_areas(name) VALUES(?)',[row.area]);areaId=Number(r.insertId);summary.areasCreated++;}areaMap.set(row.area,areaId);}
-    const point=await S.savePoint(db,req.user,{areaId,sectionName:row.sectionName||'',code:row.pointCode,name:row.location||`${row.name}${row.code?' '+row.code:''}`,location:row.location,assets:[{type:row.type,code:row.code,name:row.name,spec:row.spec,quantity:row.quantity,status:row.status,notes:row.notes,manufacturedDate:row.manufacturedDate,manufacturer:row.manufacturer,source:{...row.source,filename:preview.filename}}]},null,row.sourceKey);summary.imported++;summary.pointsCreated++;summary.assetsCreated+=point.assets.length;imported.add(row.sourceKey);
+    const point=await S.savePoint(db,req.user,{areaId,sectionName:row.sectionName||'',code:row.pointCode,name:row.location||`${row.name}${row.code?' '+row.code:''}`,location:row.location,assets:[{type:row.type,code:row.code,name:row.name,spec:row.spec,quantity:row.quantity,status:row.status,notes:row.notes,manufacturedDate:row.manufacturedDate,manufacturer:row.manufacturer,source:{...row.source,filename:preview.filename}}]},null,row.sourceKey);summary.imported++;summary.pointsCreated++;summary.assetsCreated+=point.assets.length;row.completedHere=row.alreadyImported=true;
    }
-   const sourceKeys=preview.rows.map(r=>r.sourceKey),[allSaved]=await db.query(`SELECT source_key FROM fire_points WHERE source_key IN (${sourceKeys.map(()=>'?').join(',')})`,sourceKeys);for(const r of allSaved)imported.add(r.source_key);summary.remainingRows=preview.rows.filter(r=>!imported.has(r.sourceKey)).length;
+   summary.remainingRows=preview.rows.filter(r=>!r.alreadyImported&&!r.issues.length).length;
+   summary.rejected=preview.counts.rejected;
+   preview.counts.ready=summary.remainingRows;
    await audit(db,req.user,'workbook_imported',{previewId,filename:preview.filename,fileHash:preview.fileHash,counts:preview.counts,warnings:preview.warnings,summary});
-   await db.query("UPDATE fire_imports SET status=?,result_json=? WHERE id=?",[summary.remainingRows?'pending':'committed',JSON.stringify(summary),previewId]);return summary;
+   await db.query("UPDATE fire_imports SET preview_json=?,status=?,result_json=? WHERE id=?",[JSON.stringify(preview),summary.remainingRows?'pending':'committed',JSON.stringify(summary),previewId]);return summary;
   },{serializeImport:true});ok(res,result,201);
  }));
  let activeFireExports = 0;
@@ -190,8 +187,14 @@ function createRouter(pool = require('../db').pool, { recognize = R.recognizePho
   res.once('close', disconnect);
   let active = false;
   try {
-   const rows = await readRows(pool, req.fireAccess, req.query, signal);
+   const filters = readRows===Q.recordsForExport ? recordQuery(req) : req.query;
+   const rows = await readRows(pool, req.fireAccess, filters, signal);
    signal.throwIfAborted();
+   if(req.query.assetState==='pending' && readRows===Q.recordsForExport){
+     const file=await require('../fire-records-export').pendingWorkbook(rows);
+     signal.throwIfAborted();
+     return res.set('Content-Disposition','attachment; filename="fire-pending.xlsx"').type(XLSX).send(file);
+   }
    const photos = await readPhotoIndex(pool, req.fireAccess, rows, signal);
    signal.throwIfAborted();
    const cacheable = canCache(rows, photos);
@@ -223,7 +226,7 @@ function createRouter(pool = require('../db').pool, { recognize = R.recognizePho
   canCache:(rows,photos)=>photos.length > 0 && photos.length === rows.reduce((sum,record)=>sum+record.photoCount,0)
  }));
  router.get('/issues/export', exportWorkbook({
-  filename:'fire-rectification-records.xlsx', readRows:Q.issuesForExport, readPhotoIndex:Q.listIssuePhotosForExport,
+  filename:'fire-issue-records.xlsx', readRows:Q.issuesForExport, readPhotoIndex:Q.listIssuePhotosForExport,
   streamPhotos:Q.issuePhotosForExport, buildWorkbook:issuesWorkbook, canCache:(_rows,photos)=>photos.length > 0
  }));
  return router;

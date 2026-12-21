@@ -55,19 +55,18 @@ test('fire scan opens the automatic current month and reports a replaced old obj
   if(sql.startsWith('SELECT id,active FROM fire_assets'))return[[{id:7,active:0}]];
   if(sql.includes('FROM fire_photos WHERE point_id'))return[[]];
   if(sql.includes('FROM fire_issues i JOIN fire_records r'))return[[{id:9,point_id:4,record_id:16,cycle_id:1,status:'resolved',has_recognition:1}]];
-  if(sql.includes('FROM fire_issue_events'))return[[{id:19,action:'resolve'}]];
-  if(sql.includes('FROM fire_photos WHERE (issue_id=')){assert.deepEqual(args,[9,16]);return[[{id:11},{id:12,issue_event_id:19}]];}
+  if(sql.startsWith('SELECT id,record_id')){assert.deepEqual(args,[16]);assert.match(sql,/issue_id IS NULL AND issue_event_id IS NULL AND discarded_at IS NULL/);return[[{id:11,record_id:16}]];}
   throw Error(`Unexpected query: ${sql}`);
  }};
  const router=createRouter(db,{currentPeriod:async()=>({id:2,automatic:true,inspectionMonth:'2026-10'})}),user={id:1,role:'admin',displayName:'管理员'};
  const current=await request(router,{method:'GET',url:'/points/4?assetId=7',user});assert.equal(current.body.data.cycleId,2);assert.equal(current.body.data.dispatchStatus,'unassigned');assert.equal(current.body.data.workOrder,null);assert.equal(current.body.data.targetAsset.id,7);assert.equal(current.body.data.targetAsset.status,'retired');
  const past=await request(router,{method:'GET',url:'/points/4?cycleId=1&assetId=7',user});assert.equal(past.body.data.workOrder.cycleId,1);assert.equal(past.body.data.workOrder.assetId,7);assert.equal(past.body.data.workOrder.status,'pending');
- const [issue]=past.body.data.issues;assert.equal(issue.source,'ai_photo');assert.deepEqual(issue.photos.map(p=>p.id),[11,12]);assert.deepEqual(issue.events[0].photos.map(p=>p.id),[12]);
+ const [issue]=past.body.data.issues;assert.equal(issue.source,'ai_photo');assert.deepEqual(issue.photos.map(p=>p.id),[11]);assert.deepEqual(issue.events,[]);
 });
 
 test('standalone manual record endpoint is retired and cannot write a completion',async()=>{const {state,router}=fixture();const r=await request(router,{body:payload()});assert.equal(r.status,410);assert.match(r.body.msg,/先拍照/);assert.equal(state.records.length,0);assert.equal(state.mappings.length,0);});
 
-test('rectification workbook exports all scoped issues and separates original and submitted evidence', async () => {
+test('read-only issue workbook contains original evidence and no workflow columns', async () => {
  const picture = await sharp({create:{width:80,height:100,channels:3,background:'#d5e4ff'}}).jpeg().toBuffer();
  const issues = [
   {id:5,cycle_id:3,cycle_name:'@monthly:2026-11',inspection_month:'2026-11',status:'resolved',remark:'压力不足',created_at:'2026-11-03 04:30:00',actor_name:'点检员',
@@ -85,43 +84,40 @@ test('rectification workbook exports all scoped issues and separates original an
  const db = { query: async (sql, args) => {
   if (sql.startsWith('SELECT id FROM fire_areas')) return [[{id:2}]];
   if (sql.startsWith('SELECT i.*')) {
-   assert.match(sql, /i\.status<>'closed'/);
+   assert.doesNotMatch(sql, /i\.status<>'closed'/);
    assert.match(sql, /i\.area_id IN \(\?\).*i\.area_id=\?/s);
    assert.match(sql, /LIMIT 10001/);
    assert.doesNotMatch(sql, /i\.cycle_id=\?|OFFSET|archived_at IS NULL/);
    assert.deepEqual(args, [2,2,'%压力%']);
    return [issues];
   }
-  if (sql.includes('UNION ALL')) {
+  if (sql.includes('AS export_issue_id')) {
    assert.match(sql, /r\.area_id=i\.area_id/);
-   assert.match(sql, /e\.id=p\.issue_event_id AND e\.issue_id=i\.id/);
-   assert.equal(sql.match(/p\.discarded_at IS NULL/g)?.length,2);
+   assert.doesNotMatch(sql,/rectification/);
+   assert.equal(sql.match(/p\.discarded_at IS NULL/g)?.length,1);
    if (sql.includes('p.image,')) {
     reads++;
-    assert.deepEqual(args,[51,52,2,51,52,2]);
+    assert.deepEqual(args,[51,2]);
     return [photoRows.slice(0,2).map(row=>({...row,image:picture}))];
    }
    indexes++;
-   assert.deepEqual(args,[5,3,2,5,3,2]);
+   assert.deepEqual(args,[5,3,2]);
    return [photoRows];
   }
   throw Error(sql);
  }};
  const router=createRouter(db),url='/issues/export?areaId=2&q=压力&page=99&pageSize=1';
  const result=await request(router,{method:'GET',url});
- assert.match(result.headers['Content-Disposition'],/fire-rectification-records\.xlsx/);
+ assert.match(result.headers['Content-Disposition'],/fire-issue-records\.xlsx/);
  const book=new Excel.Workbook();await book.xlsx.load(result.body);
  assert.equal(book.worksheets.length,1);
  const sheet=book.worksheets[0];
- assert.equal(sheet.getCell('A1').value,'消防异常整改记录');
- assert.equal(sheet.getCell('A3').value,'待复核');
- assert.equal(sheet.getCell('A4').value,'待整改');
- assert.equal(sheet.getCell('C3').value,'0009');
- assert.equal(sheet.getCell('G3').value,'压力不足');
- assert.match(sheet.getCell('H3').value,/整改人.*已更换压力表/);
- assert.deepEqual(sheet.getImages().map(image=>image.range.tl.nativeCol),[8,9]);
- assert.equal(sheet.getCell('K3').value,'2026年11月');
- assert.equal(sheet.getCell('K4').value,'旧周期');
+ assert.equal(sheet.getCell('A1').value,'消防异常记录');
+ assert.equal(sheet.getCell('A2').value,'点检时间');
+ assert.equal(sheet.getCell('B3').value,'0009');
+ assert.equal(sheet.getCell('F3').value,'压力不足');
+ assert.doesNotMatch(JSON.stringify(sheet.getSheetValues()),/整改|复核|已关闭|已更换压力表/);
+ assert.deepEqual(sheet.getImages().map(image=>image.range.tl.nativeCol),[6]);
  assert.equal(sheet.getCell('G3').alignment.horizontal,'center');
  assert.equal(sheet.getCell('G3').alignment.vertical,'middle');
  assert.ok(sheet.pageSetup.horizontalCentered);
@@ -158,7 +154,7 @@ test('fire record Excel export includes scoped normal and abnormal records with 
    selectedArgs=args;
    assert.match(sql,/p\.point_id=r\.point_id AND p\.discarded_at IS NULL/);
    assert.match(sql,/ORDER BY r\.actual_checked_at DESC,r\.id DESC LIMIT 10001/);
-   return [[normal,abnormal].filter(r=>!sql.includes('r.result=?')||r.result===args[4])];
+   return [[normal,abnormal].filter(r=>!sql.includes('r.result=?')||r.result===args[5])];
   }
   assert.match(sql,/p\.record_id=r\.id AND p\.point_id=r\.point_id AND p\.discarded_at IS NULL/);
   assert.equal(args.at(-1),2);
@@ -166,14 +162,14 @@ test('fire record Excel export includes scoped normal and abnormal records with 
   if(sql.includes('SELECT p.id,p.image')) return [photoRows.filter(photo=>args.slice(0,-1).includes(photo.id)).map(photo=>({...photo,image:photos.get(photo.id)}))];
   throw Error(sql);
  }};
- const router=createRouter(db);
+ const router=createRouter(db,{now:()=>new Date('2026-11-12T00:00:00Z')});
  const url='/records/export?cycleId=3&areaId=2&sectionName=输送工段&page=99&pageSize=1&from=2026-11-01&to=2026-11-30';
  const full=await request(router,{method:'GET',url});
  assert.equal(full.status,200);
  assert.match(full.headers['Content-Type'],/spreadsheetml/);
  assert.match(full.headers['Content-Disposition'],/fire-inspection-records\.xlsx/);
  assert.equal(full.headers['Cache-Control'],'no-store');
- assert.deepEqual(selectedArgs,[2,3,2,'输送工段','2026-10-31 16:00:00','2026-11-30 16:00:00']);
+ assert.deepEqual(selectedArgs,[2,3,2,'输送工段','2026-11']);
  const book=new Excel.Workbook();
  await book.xlsx.load(full.body);
  assert.deepEqual(book.worksheets.map(sheet=>sheet.name),['消防点检记录']);
@@ -181,13 +177,13 @@ test('fire record Excel export includes scoped normal and abnormal records with 
  assert.equal(summary.rowCount,4);
  assert.equal(summary.getCell('A1').value,'2026年11月　消防点检记录');
  assert.deepEqual(summary.getRow(2).values.slice(1,10),['点检结果','点检时间','器材编号','点检位置','区域／工段','点检人','异常与现场说明','现场照片','记录编号']);
- assert.equal(summary.autoFilter,'A2:U4');
+ assert.equal(summary.autoFilter,'A2:S4');
  assert.equal(summary.views[0].showGridLines,false);
  assert.deepEqual([summary.views[0].xSplit,summary.views[0].ySplit],[2,2]);
  assert.equal(summary.pageSetup.orientation,'landscape');
  assert.equal(summary.pageSetup.fitToWidth,1);
  assert.equal(summary.pageSetup.horizontalCentered,true);
- assert.ok([10,11,12,13,14,15,16,17,18,19,20,21].every(index=>summary.getColumn(index).hidden));
+ assert.ok([10,11,12,13,14,15,16,17,18,19].every(index=>summary.getColumn(index).hidden));
  assert.equal(summary.getCell('A3').value,'正常');
  assert.equal(summary.getCell('A4').value,'异常');
  assert.equal(summary.getCell('A3').fill.fgColor.argb,'FFE8F4ED');
@@ -203,9 +199,9 @@ test('fire record Excel export includes scoped normal and abnormal records with 
   .every(address=>summary.getCell(address).alignment.horizontal==='center'&&summary.getCell(address).alignment.vertical==='middle'));
  assert.deepEqual([summary.getCell('I3').value,summary.getCell('I4').value],[12,9]);
  assert.equal(summary.getCell('L4').value,'北门');
- assert.equal(summary.getCell('R3').value,'拍照点检2026-11检查卡各项正常');
- assert.match(summary.getCell('S4').value,/器材编号 0009.*结果 异常.*说明 压力不足/);
- assert.match(summary.getCell('T4').value,/旧照片\.jpg.*照片不可读取/);
+ assert.equal(summary.getCell('P3').value,'拍照点检2026-11检查卡各项正常');
+ assert.match(summary.getCell('Q4').value,/器材编号 0009.*结果 异常.*说明 压力不足/);
+ assert.match(summary.getCell('R4').value,/旧照片\.jpg.*照片不可读取/);
  const images=summary.getImages();
  assert.deepEqual(images.map(image=>image.range.tl.nativeRow),[2,3,3]);
  assert.deepEqual(images.map(image=>image.range.br.nativeRow),[2,3,3]);
@@ -323,7 +319,7 @@ test('fire workbook cache skips photo BLOBs on retry after reauthorizing and rec
  state.photo=dbPhoto(22,jpeg2);
  const replaced=await download();
  await book.xlsx.load(replaced.body);
- assert.match(book.getWorksheet('消防点检记录').getCell('T3').value,/照片22\.jpg/);
+ assert.match(book.getWorksheet('消防点检记录').getCell('R3').value,/照片22\.jpg/);
  const media=book.getWorksheet('消防点检记录').getImages()[0];
  const pixels=await sharp(book.getImage(media.imageId).buffer).stats();
  assert.ok(pixels.channels[0].mean>200);

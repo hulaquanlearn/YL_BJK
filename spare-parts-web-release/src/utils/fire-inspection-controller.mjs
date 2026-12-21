@@ -5,7 +5,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import QRCode from 'qrcode'
 import { getToken, getUser } from '../auth'
 import { fireApi } from '../api-fire-inspection'
-import { fireAssetQrLink, fireImportDefaults, fireSelectedImportWarnings, fireLabelHtml, firePage, firePointState, firePrintableAssets, resolveFireScan } from '../utils/fire-inspection.mjs'
+import { fireAssetQrLink, fireImportDefaults, fireLabelHtml, firePage, firePointState, firePrintableAssets, resolveFireScan } from '../utils/fire-inspection.mjs'
 import { downloadRecordWorkbook, isInstalledRecordApp, maintenanceDay } from './maintenance-records.mjs'
 
 
@@ -29,13 +29,13 @@ function recognitionCodeChanged(){const bound=recognitionCandidates.value.find(c
 function recognitionAssetChanged(){const selected=recognitionCandidates.value.find(c=>String(c.assetId)===String(recognitionDraft.assetId));recognitionDraft.deviceCode=selected?.deviceCode||'';recognitionDraft.location=selected?.location||'';recognitionChoosingAsset.value=false}
 async function confirmRecognition(){if(recognitionMissingChecks.value.length){recognitionError.value='请人工确认：'+recognitionMissingChecks.value.map(c=>c.name).join('、');return}const selected=recognitionCandidates.value.find(c=>String(c.assetId)===String(recognitionDraft.assetId));if(!selected){recognitionError.value='请查找并选择本次点检对应的一件器材';return}recognitionDraft.deviceCode=selected.deviceCode;if(!recognitionDraft.location.trim()){recognitionError.value='请填写本次点检位置';return}await recognizePhoto(true)}
 let recognitionRequestId='',recognitionAttempt=0
-const recordRows=ref([]),recordTotal=ref(0),recordsLoading=ref(false),recordsError=ref(''),recordDates=ref([])
+const recordRows=ref([]),recordTotal=ref(0),recordsLoading=ref(false),recordsError=ref(''),currentCycle=ref('')
 const recordPreview=ref(null),recordVisible=ref(false)
-const recordQuery=reactive({page:1,pageSize:30,areaId:'',result:'',actorId:'',q:'',type:''})
+const recordQuery=reactive({page:1,pageSize:30,areaId:'',assetState:'',result:'',actorId:'',q:'',type:''})
 const exporting=ref(false),exportError=ref(''),exportPhase=ref(''),exportProgress=ref(null)
 let exportController=null,exportStatusTimer
 const issueRows=ref([]),issueTotal=ref(null),issuesLoading=ref(false),issuesError=ref('')
-const issueQuery=reactive({page:1,pageSize:30,areaId:'',status:'pending',q:'',type:''})
+const issueQuery=reactive({page:1,pageSize:30,areaId:'',q:'',type:''})
 let dashboardRequest=0,recordsRequest=0,issuesRequest=0
 const desktopScopes=new Map(),reloading=ref(false)
 const currentMonth=()=>new Date(Date.now()+8*3600000).toISOString().slice(0,7)
@@ -47,16 +47,15 @@ const activeAssetId=ref(''),targetAsset=computed(()=>detail.value?.targetAsset||
 const displayedAssets=computed(()=>activeAssetId.value?(targetAsset.value?[targetAsset.value]:[]):(detail.value?.assets||[]))
 let listRequest=0,detailRequest=0,disposed=false,detailController=null
 const managing=ref(false),manageError=ref(''),pointEditorVisible=ref(false),pointForm=reactive({id:'',revision:undefined,spatial:null,areaId:'',sectionName:'',code:'',name:'',location:'',building:'',floor:'',room:'',assets:[]})
-const importVisible=ref(false),importBusy=ref(false),importFile=ref(null),importPreview=ref(null),importError=ref(''),acknowledgeWarnings=ref(false),selectedSourceKeys=ref([])
-const selectedImportWarnings=computed(()=>fireSelectedImportWarnings(importPreview.value,selectedSourceKeys.value))
+const importVisible=ref(false),importBusy=ref(false),importFile=ref(null),importPreview=ref(null),importError=ref(''),selectedSourceKeys=ref([])
 const importRows=computed(()=>Array.isArray(importPreview.value?.rows)?importPreview.value.rows:[])
 const importPage=ref(1),displayedImportRows=computed(()=>firePage(importRows.value,importPage.value,50))
-const selectableImportRows=computed(()=>importRows.value.filter(row=>!row.alreadyImported))
+const allowedImportKeys=computed(()=>new Set(fireImportDefaults(importPreview.value)))
+const selectableImportRows=computed(()=>importRows.value.filter(row=>allowedImportKeys.value.has(row.sourceKey)))
+const importProblems=computed(()=>importPreview.value?.counts?.rejected ?? importRows.value.filter(row=>!row.alreadyImported&&!allowedImportKeys.value.has(row.sourceKey)).length)
 const allImportSelected=computed(()=>selectableImportRows.value.length>0 && selectedSourceKeys.value.length===selectableImportRows.value.length)
 const historyLimit=ref(10),filteredRecords=computed(()=>(detail.value?.records||[]).filter(record=>!activeAssetId.value||(record.items||[]).some(item=>String(item.assetId)===String(activeAssetId.value)))),visibleRecords=computed(()=>filteredRecords.value.slice(0,historyLimit.value))
 const qrVisible=ref(false),qrData=ref(''),qrPoint=ref(null),qrAsset=ref(null),printing=ref(false)
-const issueVisible=ref(false),issueBusy=ref(false),issueError=ref(''),issuePendingFile=ref(null),issueForm=reactive({id:'',action:'resolve',remark:'',photos:[]})
-const issueDirty=computed(()=>issueVisible.value&&Boolean(issueForm.remark.trim()||issueForm.photos.length||issuePendingFile.value))
 const nativeApp=/DigitalWorkbenchAndroid\//.test(navigator.userAgent)
 function requestId(){return globalThis.crypto?.randomUUID?.() || `fire-${Date.now()}-${Math.random().toString(36).slice(2)}`}
 
@@ -70,16 +69,13 @@ function physicalAsset(asset){return Number(asset.quantity)===1&&!['unconfigured
 function instanceLabel(asset){const source=asset.source||{};const index=source.instanceIndex||source.unitIndex;return index?`第${index}具/套`:''}
 function assetTitle(asset){return [asset.name||typeName(asset.type),asset.code,instanceLabel(asset)].filter(Boolean).join(' · ')}
 function typeName(type){return ({extinguisher:'灭火器',hydrant:'消防栓'})[type] || type || '器材'}
-function assetStatus(status){return ({active:'在用',unconfigured:'未配置',repair:'维修中',retired:'退役'})[status] || status}
 function resultName(result){return ({normal:'正常',abnormal:'异常',missing:'缺失'})[result] || result || '—'}
-function issueStatus(status){return ({open:'待整改',resolved:'待复核',closed:'已关闭'})[status] || status}
-function issueAction(action){return ({created:'发现异常',opened:'发现异常',open:'发现异常',resolve:'登记整改',close:'复核关闭',reopen:'重新打开'})[action] || action}
 function location(point){return [point.building,point.floor,point.room,point.location].filter(Boolean).join(' · ')}
 function time(value){if(!value)return '—';const date=new Date(value);return Number.isNaN(date.getTime())?String(value):new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(date)}
 
 
 
-async function bootstrap(preserve=true,accept){if(disposed)return;const oldMonth=photoRecognition.value.periodMonth,followCurrent=selectedCycle.value?.inspectionMonth===oldMonth,oldCycle=query.cycleId;const data=await fireApi.bootstrap().catch(error=>{if(!disposed&&!accept)photoRecognition.value={enabled:false,reason:'识别服务状态读取失败，请刷新后重试',periodMonth:oldMonth};throw error});if(disposed||accept&&!accept())return;areas.value=data.areas||[];sections.value=data.sections||[];cycles.value=data.cycles||[];pendingImports.value=data.pendingImports||[];photoRecognition.value=data.photoRecognition||{enabled:false,reason:'拍照识别服务暂未配置',periodMonth:''};permissions.value=data.permissions||permissions.value;if(appMonthOnly || executionMode.value || followCurrent || !preserve || !cycles.value.some(c=>String(c.id)===String(query.cycleId)))setCycleId(data.selectedCycleId||'');if(oldCycle&&String(oldCycle)!==String(query.cycleId)){detailVisible.value=false;detailRequest++;if(recognitionFile.value)recognitionError.value='已切换到新的点检月份，请重新拍摄本月检查卡'}return true}
+async function bootstrap(preserve=true,accept){if(disposed)return;const oldMonth=photoRecognition.value.periodMonth,followCurrent=selectedCycle.value?.inspectionMonth===oldMonth,oldCycle=query.cycleId;const data=await fireApi.bootstrap().catch(error=>{if(!disposed&&!accept)photoRecognition.value={enabled:false,reason:'识别服务状态读取失败，请刷新后重试',periodMonth:oldMonth};throw error});if(disposed||accept&&!accept())return;currentCycle.value=data.selectedCycleId||'';areas.value=data.areas||[];sections.value=data.sections||[];cycles.value=data.cycles||[];pendingImports.value=data.pendingImports||[];photoRecognition.value=data.photoRecognition||{enabled:false,reason:'拍照识别服务暂未配置',periodMonth:''};permissions.value=data.permissions||permissions.value;if(webTab.value==='records' || appMonthOnly || executionMode.value || followCurrent || !preserve || !cycles.value.some(c=>String(c.id)===String(query.cycleId)))setCycleId(data.selectedCycleId||'');if(oldCycle&&String(oldCycle)!==String(query.cycleId)){detailVisible.value=false;detailRequest++;if(recognitionFile.value)recognitionError.value='已切换到新的点检月份，请重新拍摄本月检查卡'}return true}
 function setCycleId(cycleId) {
   if (appMonthOnly && String(cycleId) !== String(query.cycleId)) {
     issueQuery.page = 1
@@ -88,12 +84,11 @@ function setCycleId(cycleId) {
     issueTotal.value = null
     issuesLoading.value = false
     issuesError.value = ''
-    issueVisible.value = false
   }
   query.cycleId = cycleId
 }
 async function reload(){if(disposed||reloading.value)return;reloading.value=true;pageError.value='';try{await bootstrap();bootstrapMonth=currentMonth();await refreshCurrent()}catch(e){pageError.value=e.message}finally{reloading.value=false}}
-async function refreshCurrent(){if(executionMode.value){await Promise.all([loadPoints(),loadDashboard(),loadIssues()]);return}if(webTab.value==='overview')await Promise.all([loadDashboard(),loadPoints()]);else if(webTab.value==='records')await loadRecords();else if(webTab.value==='issues')await loadIssues();else if(webTab.value==='ledger')await loadPoints()}
+async function refreshCurrent(){if(executionMode.value){await Promise.all([loadPoints(),loadDashboard(),loadIssues()]);return}if(webTab.value==='overview')await Promise.all([loadDashboard(),loadPoints()]);else if(webTab.value==='records')await Promise.all([loadRecords(),loadDashboard()]);else if(webTab.value==='issues')await loadIssues();else if(webTab.value==='ledger')await loadPoints()}
 function captureDesktopScope(key,params,accept){
   const scope=JSON.stringify(params)
   if(accept)return desktopScopes.get(key)===scope
@@ -125,12 +120,19 @@ function recordsScope() {
   return { sectionName: query.sectionName || undefined, cycleId: query.cycleId || undefined }
 }
 function desktopRecordsFilters() {
-  const { areaId, result, actorId, q, type } = recordQuery
-  const [from, to] = recordDates.value || []
-  return { ...recordsScope(), areaId, result, actorId, q, type, from, to }
+  const {areaId,result,actorId,q,type,assetState}=recordQuery
+  return {...recordsScope(),areaId,result:assetState==='abnormal'?'abnormal':result,actorId,q,type,assetState:assetState||undefined}
+}
+function selectRecordState(value){
+  recordQuery.assetState=value
+  recordQuery.result=''
+  recordRows.value=[]
+  recordTotal.value=0
+  return loadRecords(true)
 }
 async function loadRecords(reset=false,accept){
   if(reset)recordQuery.page=1
+  if(!query.cycleId){recordRows.value=[];recordTotal.value=0;return}
   const readParams=()=>({...desktopRecordsFilters(),page:recordQuery.page,pageSize:recordQuery.pageSize})
   const params=readParams()
   if(!captureDesktopScope('records',params,accept))return
@@ -149,17 +151,16 @@ async function loadRecords(reset=false,accept){
 function exportRecords(overrides = {}) {
   const filters = executionMode.value
     ? { ...recordsScope(), ...overrides }
-    : { ...desktopRecordsFilters(), result: undefined }
-  return downloadWorkbook(fireApi.export, filters, '消防点检记录')
+    : desktopRecordsFilters()
+  return downloadWorkbook(fireApi.export, filters, filters.assetState==='pending'?'消防未点检清单':filters.result==='abnormal'?'消防异常点检记录':'消防点检记录')
 }
-function issueFilters() {
-  const { areaId, status, q, type } = issueQuery
-  const scope = appMonthOnly ? recordsScope() : { sectionName: query.sectionName || undefined }
-  return { ...scope, areaId, status: executionMode.value ? 'all' : status, q, type }
+function issueFilters(){
+ const {areaId,q,type}=issueQuery
+ return {...recordsScope(),areaId,q,type,status:'all'}
 }
 function exportIssues() {
   if (executionMode.value) return
-  return downloadWorkbook(fireApi.exportIssues, issueFilters(), '消防异常整改记录')
+  return downloadWorkbook(fireApi.exportIssues, issueFilters(), '消防异常记录')
 }
 async function downloadWorkbook(exportRequest, filters, title) {
   if (disposed || exporting.value || !permissions.value.canRead) return
@@ -229,7 +230,13 @@ async function loadIssues(reset=false,accept){
   }catch(e){if(!accept&&current===issuesRequest)issuesError.value=e.message}
   finally{if(!accept&&current===issuesRequest)issuesLoading.value=false}
 }
-async function changeWebTab(value){if(!['overview','records','issues','ledger','park'].includes(value))return;if(value!==webTab.value&&['records','issues'].includes(webTab.value))cancelRecordsExport();webTab.value=value;await refreshCurrent()}
+async function changeWebTab(value){if(!['overview','records','issues','ledger'].includes(value))return;if(value!==webTab.value&&['records','issues'].includes(webTab.value))cancelRecordsExport();webTab.value=value;
+ if(value==='records'){
+   if(bootstrapMonth!==currentMonth())return reload()
+   if(String(currentCycle.value)!==String(query.cycleId))recordQuery.page=1
+   setCycleId(currentCycle.value)
+ }
+ await refreshCurrent()}
 async function viewAreaRecords(area){recordQuery.areaId=area.areaId;recordQuery.page=1;await changeWebTab('records')}
 async function loadPoints(){return readPoints()}
 async function readPoints(accept){
@@ -248,9 +255,9 @@ async function readPoints(accept){
 }
 function canRefreshDesktop(){
   return !disposed&&!executionMode.value&&!appMonthOnly&&permissions.value.canRead&&Boolean(bootstrapMonth)&&
-    !pageError.value&&webTab.value!=='park'&&!(reloading.value||loading.value||dashboardLoading.value||recordsLoading.value||issuesLoading.value||
-      detailVisible.value||detailLoading.value||recordVisible.value||pointEditorVisible.value||importVisible.value||qrVisible.value||issueVisible.value||
-      busy.value||managing.value||importBusy.value||printing.value||issueBusy.value||exporting.value||recognitionBusy.value||hasUnsubmitted.value)
+    !pageError.value&&!(reloading.value||loading.value||dashboardLoading.value||recordsLoading.value||issuesLoading.value||
+      detailVisible.value||detailLoading.value||recordVisible.value||pointEditorVisible.value||importVisible.value||qrVisible.value||
+      busy.value||managing.value||importBusy.value||printing.value||exporting.value||recognitionBusy.value||hasUnsubmitted.value)
 }
 async function refreshDesktop(isIdle){
   const tab=webTab.value,token=getToken()
@@ -264,7 +271,7 @@ async function refreshDesktop(isIdle){
   }
   if(!accept())return
   if(tab==='overview')return Promise.all([loadDashboard(accept),readPoints(accept)])
-  if(tab==='records')return loadRecords(false,accept)
+  if(tab==='records')return Promise.all([loadRecords(false,accept),loadDashboard(accept)])
   if(tab==='issues')return loadIssues(false,accept)
   if(tab==='ledger')return readPoints(accept)
 }
@@ -286,7 +293,7 @@ async function loadVisiblePhotos(){const scope=photoScope,photos=detailTab.value
 watch([detailTab,historyLimit],loadVisiblePhotos)
 watch(recordVisible,visible=>{if(!visible&&!detailVisible.value)releasePhotos()})
 function scopePointDetail(data) {
-  if (!appMonthOnly) return data
+  if (!appMonthOnly && !query.cycleId) return data
   const cycleId = query.cycleId
   const inCurrentCycle = row => cycleId && String(row.cycleId) === String(cycleId)
   return { ...data, records: (data.records || []).filter(inCurrentCycle), issues: (data.issues || []).filter(inCurrentCycle) }
@@ -294,7 +301,6 @@ function scopePointDetail(data) {
 async function openPoint(id,tab,assetId='',autoDispatch=false,recognitionRefresh=false){
   if(disposed||busy.value||recognitionBusy.value&&!recognitionRefresh)return
   if(detailVisible.value&&hasUnsubmitted.value&&(String(id)!==String(activePointId.value)||String(assetId)!==String(activeAssetId.value))&&!await confirmLeaving())return
-  if(String(id)!==String(activePointId.value)||String(assetId)!==String(activeAssetId.value))issueVisible.value=false
   detailController?.abort();const controller=new AbortController();detailController=controller;releasePhotos();const current=++detailRequest;activePointId.value=id;activeAssetId.value=assetId||'';detailVisible.value=true;detail.value=null;detailError.value='';detailLoading.value=true;detailTab.value=executionMode.value?(tab||'inspect'):(['history','assets','issues'].includes(tab)?tab:'history');historyLimit.value=10;
   try{let data;try{data=await fireApi.point(id,autoDispatch?undefined:query.cycleId||undefined,assetId,{signal:controller.signal})}catch(e){if(e.status!==404||!query.cycleId||autoDispatch)throw e;if(disposed||current!==detailRequest||controller.signal.aborted)return;data=await fireApi.point(id,undefined,assetId,{signal:controller.signal});data.point.outOfCycle=true}if(current!==detailRequest||disposed)return;if(assetId&&String(data.targetAsset?.id||'')!==String(assetId)&&!(data.assets||[]).some(asset=>String(asset.id)===String(assetId)))throw new Error('器材不属于此点位或没有访问权限');if(autoDispatch&&data.workOrder&&data.cycleId){const cycleChanged=String(query.cycleId)!==String(data.cycleId);setCycleId(data.cycleId);if(!cycles.value.some(c=>String(c.id)===String(data.cycleId)))cycles.value.push({id:data.cycleId,name:data.workOrder.cycleName,status:'open',deadline:data.workOrder.deadline,inspectionMonth:data.workOrder.inspectionMonth});loadPoints();if(appMonthOnly&&cycleChanged)loadIssues()}detail.value=scopePointDetail(data);if(!tab&&((assetId&&targetAsset.value?.inspectionStatus==='checked')||(!assetId&&state(data.point).checked)))detailTab.value='history';void loadVisiblePhotos()}catch(e){if(current===detailRequest)detailError.value=e.message}finally{if(current===detailRequest)detailLoading.value=false}
 }
@@ -403,31 +409,51 @@ async function savePoint() {
     await Promise.all([bootstrap(false), loadPoints()])
   })
 }
-async function listAction(action){if(action==='labels'){await printLabels();return}if(action==='import'){importPreview.value=null;importFile.value=null;selectedSourceKeys.value=[];acknowledgeWarnings.value=false;importError.value='';importVisible.value=true}}
-function chooseImport(event){importFile.value=event.target.files?.[0]||null;importPreview.value=null;importError.value='';acknowledgeWarnings.value=false}
-function acceptImport(data){importPreview.value=data;selectedSourceKeys.value=fireImportDefaults(data);importPage.value=1;acknowledgeWarnings.value=false}
-function toggleImport(key){acknowledgeWarnings.value=false;if(importRows.value.find(row=>row.sourceKey===key)?.alreadyImported)return;selectedSourceKeys.value=selectedSourceKeys.value.includes(key)?selectedSourceKeys.value.filter(value=>value!==key):[...selectedSourceKeys.value,key]}
-function toggleAllImport(){acknowledgeWarnings.value=false;selectedSourceKeys.value=allImportSelected.value?[]:selectableImportRows.value.map(row=>row.sourceKey)}
-async function previewImport(){if(importBusy.value)return;importBusy.value=true;importError.value='';importPreview.value=null;acknowledgeWarnings.value=false;try{acceptImport(await fireApi.preview(importFile.value))}catch(e){importError.value=e.message}finally{importBusy.value=false}}
-async function resumeImport(id){importFile.value=null;selectedSourceKeys.value=[];acknowledgeWarnings.value=false;importVisible.value=true;importBusy.value=true;importError.value='';importPreview.value=null;try{const data=await fireApi.importPreview(id);if(data.status==='committed')throw new Error('此台账已导入，请刷新列表');acceptImport(data)}catch(e){importError.value=e.message}finally{importBusy.value=false}}
-async function commitImport(){if(importBusy.value)return;if(!importPreview.value || !selectedSourceKeys.value.length || (selectedImportWarnings.value.length&&!acknowledgeWarnings.value))return;importBusy.value=true;importError.value='';try{const result=await fireApi.commit({previewId:importPreview.value.previewId,acknowledgeWarnings:acknowledgeWarnings.value,selectedSourceKeys:selectedSourceKeys.value});importVisible.value=false;importPreview.value=null;importFile.value=null;await reload();ElMessage.success(`台账导入完成：${result.pointsCreated||0} 个点位，${result.assetsCreated||0} 条器材，跳过 ${result.skipped||0} 行`)}catch(e){importError.value=e.message}finally{importBusy.value=false}}
+async function listAction(action){if(action==='labels'){await printLabels();return}if(action==='import'){importPreview.value=null;importFile.value=null;selectedSourceKeys.value=[];importError.value='';importVisible.value=true}}
+function chooseImport(event){importFile.value=event.target.files?.[0]||null;importPreview.value=null;importError.value=''}
+function acceptImport(data){importPreview.value=data;selectedSourceKeys.value=fireImportDefaults(data);importPage.value=1}
+function toggleImport(key){if(!allowedImportKeys.value.has(key))return;selectedSourceKeys.value=selectedSourceKeys.value.includes(key)?selectedSourceKeys.value.filter(value=>value!==key):[...selectedSourceKeys.value,key]}
+function toggleAllImport(){selectedSourceKeys.value=allImportSelected.value?[]:selectableImportRows.value.map(row=>row.sourceKey)}
+async function previewImport(){if(importBusy.value)return;importBusy.value=true;importError.value='';importPreview.value=null;try{acceptImport(await fireApi.preview(importFile.value))}catch(e){importError.value=e.message}finally{importBusy.value=false}}
+async function resumeImport(id){importFile.value=null;selectedSourceKeys.value=[];importVisible.value=true;importBusy.value=true;importError.value='';importPreview.value=null;try{const data=await fireApi.importPreview(id);if(data.status==='committed')throw new Error('此台账已导入，请刷新列表');acceptImport(data)}catch(e){importError.value=e.message}finally{importBusy.value=false}}
+async function exportImportProblems(){
+ if(importBusy.value||!importProblems.value)return
+ importBusy.value=true
+ importError.value=''
+ const token=getToken()
+ try{
+  const file=await fireApi.corrections(importPreview.value.previewId)
+  if(!disposed&&getToken()===token)downloadRecordWorkbook(file,'消防台账待修改-'+maintenanceDay().from+'.xlsx')
+ }catch(e){importError.value=e.message}finally{importBusy.value=false}
+}
+async function commitImport(){
+ if(importBusy.value||!importPreview.value||!selectedSourceKeys.value.length)return
+ importBusy.value=true
+ importError.value=''
+ const id=importPreview.value.previewId
+ try{
+  const result=await fireApi.commit({previewId:id,selectedSourceKeys:selectedSourceKeys.value})
+  selectedSourceKeys.value=[]
+  importFile.value=null
+  if(result.rejected||result.remainingRows){
+   importPreview.value={...importPreview.value,counts:{...importPreview.value.counts,rejected:result.rejected}}
+   acceptImport(await fireApi.importPreview(id))
+  }else{importVisible.value=false;importPreview.value=null}
+  await reload()
+  ElMessage.success('已导入 '+result.imported+' 行，待修改 '+(result.rejected||0)+' 行')
+ }catch(e){importError.value=e.message}finally{importBusy.value=false}
+}
 function qrLink(point=qrPoint.value,asset=qrAsset.value){return fireAssetQrLink(window.location.origin,point.id,asset?.id)}
 async function showQr(point,asset=null){try{qrPoint.value=point;qrAsset.value=asset;qrData.value=await QRCode.toDataURL(qrLink(point,asset),{width:360,margin:2});qrVisible.value=true}catch(e){listError.value=e.message}}
 async function copyQrLink(){try{await navigator.clipboard.writeText(qrLink());ElMessage.success('链接已复制')}catch{ElMessage.error('复制失败，请下载二维码')}}
 async function downloadQr(){try{const blob=await(await fetch(qrData.value)).blob(),name=qrAsset.value?`消防器材-${qrAsset.value.code||qrAsset.value.name}${instanceLabel(qrAsset.value)?'-'+instanceLabel(qrAsset.value):''}.png`:`消防点位-${qrPoint.value.code}.png`;download(blob,name)}catch(e){ElMessage.error('二维码保存失败：'+e.message)}}
 async function printLabels(){if(printing.value)return;if(nativeApp){ElMessage.info('批量标签请在电脑网页生成并打印；App可查看、保存每件器材二维码。');return}const preview=window.open('','_blank');if(!preview){ElMessage.error('打印窗口被浏览器拦截，请允许本网站弹出窗口');return}preview.document.write('<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>正在准备器材标签</title><body>正在生成消防器材二维码，请稍候…</body></html>');preview.document.close();printing.value=true;try{const result=await fireApi.points({areaId:query.areaId||undefined,sectionName:query.sectionName||undefined,q:query.q||undefined,type:query.type||undefined});const entries=firePrintableAssets(result.items,query.type);if(!entries.length)throw new Error('当前区域和器材筛选下没有可打印的实物器材；数量待核或未配置条目不生成实物标签');const labels=new Array(entries.length);let index=0;await Promise.all(Array.from({length:Math.min(4,entries.length)},async()=>{while(index<entries.length){const current=index++,{point,asset}=entries[current];labels[current]={name:[typeName(asset.type),instanceLabel(asset)].filter(Boolean).join(' · '),code:asset.code||asset.name||'未编业务号',location:[point.areaName,location(point)||point.name].filter(Boolean).join(' · '),qr:await QRCode.toDataURL(qrLink(point,asset),{width:240,margin:1})}}}));if(preview.closed)return;preview.document.open();preview.document.write(fireLabelHtml(labels));preview.document.close();preview.document.getElementById('print-labels').onclick=()=>preview.print();preview.focus()}catch(e){if(!preview.closed)preview.document.body.textContent='标签生成失败：'+e.message;listError.value=e.message}finally{printing.value=false}}
 function download(blob,name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.hidden=true;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000)}
-function openIssue(issue,action){if(busy.value||issueBusy.value)return;Object.assign(issueForm,{id:issue.id,action,remark:'',photos:[]});issueError.value='';issuePendingFile.value=null;issueVisible.value=true}
-async function chooseIssuePhoto(event){const file=event.target.files?.[0];event.target.value='';if(!file)return;try{checkFile(file);issuePendingFile.value=file;await uploadIssuePhoto()}catch(e){issueError.value=e.message}}
-async function uploadIssuePhoto(){if(issueBusy.value||!issuePendingFile.value)return;issueBusy.value=true;issueError.value='';try{const photo=await fireApi.photo(activePointId.value,issuePendingFile.value);issueForm.photos.push(photo);issuePendingFile.value=null;await loadPhoto(photo)}catch(e){issueError.value=e.message}finally{issueBusy.value=false}}
-async function saveIssue(){if(issueBusy.value)return;issueError.value='';try{if(!issueForm.remark.trim())throw new Error('请填写处理情况或复核意见');if(issuePendingFile.value)throw new Error('整改照片尚未上传成功，请重试');if(issueForm.action==='resolve'&&!issueForm.photos.length)throw new Error('请至少上传一张整改照片');issueBusy.value=true;await fireApi.issue(issueForm.id,{action:issueForm.action,remark:issueForm.remark.trim(),photoIds:issueForm.photos.map(p=>p.id)});issueVisible.value=false;await Promise.all([refreshCurrent(),openPoint(activePointId.value,'issues',activeAssetId.value)]);ElMessage.success('处理记录已保存')}catch(e){issueError.value=e.message}finally{issueBusy.value=false}}
-const hasUnsubmitted=computed(()=>issueDirty.value||Boolean(recognitionFile.value&&recognitionResponse.value?.status!=='completed'))
-async function confirmIssueLeaving(){if(issueBusy.value||disposed)return false;if(!issueDirty.value)return true;try{await ElMessageBox.confirm('整改处理尚未保存。放弃会丢失本次填写和照片关联，未上传成功的照片需要重新拍摄。','保留整改填写',{confirmButtonText:'放弃填写',cancelButtonText:'继续填写',type:'warning'});return !issueBusy.value&&!disposed}catch{return false}}
-async function closeIssue(done){if(!await confirmIssueLeaving())return;issueVisible.value=false;if(typeof done==='function')done()}
-async function confirmLeaving(){if(busy.value||issueBusy.value||recognitionBusy.value)return false;if(issueDirty.value)return confirmIssueLeaving();if(!hasUnsubmitted.value)return true;try{await ElMessageBox.confirm('照片及识别结果尚未保存，离开将放弃本次拍照与确认内容。','离开点检',{confirmButtonText:'放弃并离开',cancelButtonText:'继续点检',type:'warning'});return true}catch{return false}}
-async function closeDetail(done){if(await confirmLeaving()){issueVisible.value=false;done()}}
-function beforeUnload(event){if(hasUnsubmitted.value||busy.value||issueBusy.value||recognitionBusy.value){event.preventDefault();event.returnValue=''}}
-function sessionChanged(){cancelRecordsExport();const next=getUser(),key=String(user?.id||user?._id||user?.username),nextKey=String(next?.id||next?._id||next?.username);if(nextKey===key)return;disposed=true;listRequest++;detailRequest++;dashboardRequest++;recordsRequest++;issuesRequest++;recognitionAttempt++;recognitionBusy.value=false;clearRecognition();const prefix=`fire-inspection:draft:${encodeURIComponent(key)}:`;try{for(let index=localStorage.length-1;index>=0;index--){const name=localStorage.key(index);if(name?.startsWith(prefix))localStorage.removeItem(name)}}catch{}releasePhotos();detailController?.abort();recognitionController?.abort();recognitionSaving.value=false;detailVisible.value=false;detail.value=null;recordVisible.value=false;recordPreview.value=null;points.value=[];areas.value=[];cycles.value=[];pendingImports.value=[];recordRows.value=[];issueRows.value=[];dashboard.value=null;permissions.value={canRead:false,canManage:false,areaIds:[]};photoRecognition.value={enabled:false,reason:'账号已切换，请重新进入消防点检',periodMonth:''};busy.value=false;issueBusy.value=false;importVisible.value=false;pointEditorVisible.value=false;qrVisible.value=false;issueVisible.value=false;router.replace('/portal')}
+const hasUnsubmitted=computed(()=>Boolean(recognitionFile.value&&recognitionResponse.value?.status!=='completed'))
+async function confirmLeaving(){if(busy.value||recognitionBusy.value)return false;if(!hasUnsubmitted.value)return true;try{await ElMessageBox.confirm('照片及识别结果尚未保存，离开将放弃本次拍照与确认内容。','离开点检',{confirmButtonText:'放弃并离开',cancelButtonText:'继续点检',type:'warning'});return true}catch{return false}}
+async function closeDetail(done){if(await confirmLeaving()){done()}}
+function beforeUnload(event){if(hasUnsubmitted.value||busy.value||recognitionBusy.value){event.preventDefault();event.returnValue=''}}
+function sessionChanged(){cancelRecordsExport();const next=getUser(),key=String(user?.id||user?._id||user?.username),nextKey=String(next?.id||next?._id||next?.username);if(nextKey===key)return;disposed=true;listRequest++;detailRequest++;dashboardRequest++;recordsRequest++;issuesRequest++;recognitionAttempt++;recognitionBusy.value=false;clearRecognition();const prefix=`fire-inspection:draft:${encodeURIComponent(key)}:`;try{for(let index=localStorage.length-1;index>=0;index--){const name=localStorage.key(index);if(name?.startsWith(prefix))localStorage.removeItem(name)}}catch{}releasePhotos();detailController?.abort();recognitionController?.abort();recognitionSaving.value=false;detailVisible.value=false;detail.value=null;recordVisible.value=false;recordPreview.value=null;points.value=[];areas.value=[];cycles.value=[];pendingImports.value=[];recordRows.value=[];issueRows.value=[];dashboard.value=null;permissions.value={canRead:false,canManage:false,areaIds:[]};photoRecognition.value={enabled:false,reason:'账号已切换，请重新进入消防点检',periodMonth:''};busy.value=false;importVisible.value=false;pointEditorVisible.value=false;qrVisible.value=false;router.replace('/portal')}
 onBeforeRouteLeave(confirmLeaving)
 watch(()=>[route.query.point,route.query.asset],([pointId,assetId])=>{if(pointId&&(String(pointId)!==String(activePointId.value)||String(assetId||'')!==String(activeAssetId.value)))openPoint(String(pointId),undefined,assetId?String(assetId):'',true)})
 function periodVisibility(){if((executionMode.value||appMonthOnly)&&document.visibilityState==='visible'&&!disposed&&!busy.value&&!recognitionBusy.value&&!hasUnsubmitted.value)reload()}
@@ -435,5 +461,5 @@ const periodTimer=setInterval(()=>{if((executionMode.value||appMonthOnly)&&!disp
 onMounted(async()=>{document.addEventListener('visibilitychange',periodVisibility);window.addEventListener('beforeunload',beforeUnload);window.addEventListener('auth-changed',sessionChanged);query.status=executionMode.value?'pending':'';await reload();if(route.query.point&&!pageError.value){try{const target=resolveFireScan(window.location.href,window.location.origin);await openPoint(target.pointId,undefined,target.assetId,true)}catch(e){pageError.value=e.message}}})
 onBeforeUnmount(()=>{cancelRecordsExport();clearInterval(periodTimer);document.removeEventListener('visibilitychange',periodVisibility);disposed=true;listRequest++;detailRequest++;dashboardRequest++;recordsRequest++;issuesRequest++;recognitionAttempt++;if(recognitionPreview.value)URL.revokeObjectURL(recognitionPreview.value);recognitionViews.value.forEach(view=>URL.revokeObjectURL(view.url));window.removeEventListener('beforeunload',beforeUnload);window.removeEventListener('auth-changed',sessionChanged);releasePhotos();detailController?.abort();recognitionController?.abort()})
 
-return {recognitionSaving,cancelRecognition,recognitionViews,recognitionChoosingAsset,recognitionPendingChecks,recognitionMissingChecks,recognitionDraft,recognitionCandidates,recognitionMatches,recognitionCodeChanged,recognitionAssetChanged,confirmRecognition,photoRecognition,recognitionBusy,recognitionFile,recognitionPreview,recognitionResponse,recognitionError,recognitionContext,chooseRecognition,recognizePhoto,clearRecognition,sections,sectionChanged,areas,cycles,pendingImports,selectedImportWarnings,permissions,query,points,stats,loading,pageError,listError,exporting,exportError,exportPhase,exportProgress,exportRecords,exportIssues,stopRecordsExport,pointPage,pageSize,displayedPoints,selectedCycle,detailVisible,detail,detailLoading,detailError,activePointId,detailTab,busy,photoUrls,activeAssetId,targetAsset,displayedAssets,managing,manageError,pointEditorVisible,pointForm,importVisible,importBusy,importFile,importPreview,importError,acknowledgeWarnings,selectedSourceKeys,importRows,importPage,displayedImportRows,selectableImportRows,allImportSelected,historyLimit,filteredRecords,visibleRecords,qrVisible,qrData,qrPoint,qrAsset,printing,issueVisible,issueBusy,issueError,issuePendingFile,issueForm,nativeApp,state,canInspect,canRecord,assetState,physicalAsset,instanceLabel,assetTitle,typeName,assetStatus,resultName,issueStatus,issueAction,location,time,bootstrap,reload,reloading,canRefreshDesktop,refreshDesktop,loadPoints,cycleChanged,setStatus,loadPhoto,loadVisiblePhotos,openPoint,detailClosed,historicalAssetName,addAsset,editPoint,savePoint,listAction,chooseImport,acceptImport,toggleImport,toggleAllImport,previewImport,resumeImport,commitImport,qrLink,showQr,copyQrLink,downloadQr,printLabels,openIssue,closeIssue,chooseIssuePhoto,uploadIssuePhoto,saveIssue,hasUnsubmitted,confirmLeaving,closeDetail,executionMode,webTab,dashboard,dashboardLoading,dashboardError,recordRows,recordTotal,recordsLoading,recordsError,recordDates,recordQuery,recordPreview,recordVisible,openRecord,issueRows,issueTotal,issuesLoading,issuesError,issueQuery,refreshCurrent,loadDashboard,loadRecords,loadIssues,changeWebTab,viewAreaRecords}
+return {recognitionSaving,cancelRecognition,recognitionViews,recognitionChoosingAsset,recognitionPendingChecks,recognitionMissingChecks,recognitionDraft,recognitionCandidates,recognitionMatches,recognitionCodeChanged,recognitionAssetChanged,confirmRecognition,photoRecognition,recognitionBusy,recognitionFile,recognitionPreview,recognitionResponse,recognitionError,recognitionContext,chooseRecognition,recognizePhoto,clearRecognition,sections,sectionChanged,areas,cycles,pendingImports,allowedImportKeys,importProblems,exportImportProblems,permissions,query,points,stats,loading,pageError,listError,exporting,exportError,exportPhase,exportProgress,exportRecords,exportIssues,stopRecordsExport,pointPage,pageSize,displayedPoints,selectedCycle,detailVisible,detail,detailLoading,detailError,activePointId,detailTab,busy,photoUrls,activeAssetId,targetAsset,displayedAssets,managing,manageError,pointEditorVisible,pointForm,importVisible,importBusy,importFile,importPreview,importError,selectedSourceKeys,importRows,importPage,displayedImportRows,selectableImportRows,allImportSelected,historyLimit,filteredRecords,visibleRecords,qrVisible,qrData,qrPoint,qrAsset,printing,nativeApp,state,canInspect,canRecord,assetState,physicalAsset,instanceLabel,assetTitle,typeName,resultName,location,time,bootstrap,reload,reloading,canRefreshDesktop,refreshDesktop,loadPoints,cycleChanged,setStatus,loadPhoto,loadVisiblePhotos,openPoint,detailClosed,historicalAssetName,addAsset,editPoint,savePoint,listAction,chooseImport,acceptImport,toggleImport,toggleAllImport,previewImport,resumeImport,commitImport,qrLink,showQr,copyQrLink,downloadQr,printLabels,hasUnsubmitted,confirmLeaving,closeDetail,executionMode,webTab,dashboard,dashboardLoading,dashboardError,recordRows,recordTotal,recordsLoading,recordsError,selectRecordState,recordQuery,recordPreview,recordVisible,openRecord,issueRows,issueTotal,issuesLoading,issuesError,issueQuery,refreshCurrent,loadDashboard,loadRecords,loadIssues,changeWebTab,viewAreaRecords}
 }

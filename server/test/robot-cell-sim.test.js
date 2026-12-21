@@ -91,6 +91,28 @@ test('automatic workcell config is rejected for unrelated backups and input time
  const r=await report('MODULE M\nPROC main()\nWaitTime 1;\nENDPROC\nENDMODULE');assert.equal(createSimulation(r,{routine:'main',automation:{profile:'brewing-cell@1'}}).error.code,'automation-invalid');const initial=createSimulation(r,{routine:'main'});assert.throws(()=>advanceSimulation(r,{state:initial.state,elapsed:Infinity}),/模拟时间/)
 });
 
+test('diagnosis uses only the supplied manual input in an otherwise automatic workcell',async()=>{
+ const guardOpen='di17_huzhao_dakai_daowei';
+ const r=await report(`MODULE M
+ PROC main()
+ ! pFeedWork WobjBarrelL WobjBarrelR tGripOutlet GI112_127_ZaoYuan do22_boji_zz_DK di103_boqi_liao_man do99_bopi_zhuangliao
+ WaitDI di17_huzhao_dakai_daowei,1;
+ SetDO done,1;
+ ENDPROC
+ ENDMODULE`);
+ r.signals=[{name:guardOpen,type:'DI'}];
+ const {state}=createSimulation(r,{routine:'main',automation:{profile:'brewing-cell@1'}});
+ const waiting=advanceSimulation(r,{state});
+ assert.equal(waiting.stop.signal,guardOpen);
+ const automatic=advanceSimulation(r,{state:structuredClone(waiting.state),signals:{[guardOpen]:1}});
+ assert.equal(automatic.stop.type,'wait');
+ assert.equal(automatic.state.signals[guardOpen],0);
+ const manual=advanceSimulation(r,{state:waiting.state,signals:{[guardOpen]:1},manualFeedback:true});
+ assert.equal(manual.stop.type,'end');
+ assert.equal(manual.state.signals.done,1);
+ assert.equal(manual.state.signals.di20_boqi_wuliao,1);
+});
+
 test('bulk volume is conserved across partial final loads and height comes from deposited volume',()=>{
  const {updateCell,consumeCellMotion,potVolume,potHeight}=require('../src/robot-cell-sim');const targetVolume=potVolume(40),cell={targetHeight:40,barrel:'left',capacityLitres:90,bucketVolume:0,depositedVolume:0,suppliedVolume:0,targetVolume,bucketFraction:0,fillCount:0,complete:false,loaded:false,receiving:false};const state={cell,signals:{do99_bopi_zhuangliao:1,go32_47_boqi_zhuansu:1000,go48_63_dasan_zhuansu:1000},globals:{ndiszoffs:800,nlayerthick:40,wobjbarrell:{uframe:{pos:[782,2093,-443]}}},virtualTime:0};
  updateCell(state,[]);assert.ok(cell.height<.001,'commanded offset cannot create material');state.virtualTime=3;updateCell(state,[]);assert.equal(cell.bucketVolume,.09);state.signals.do99_bopi_zhuangliao=0;state.signals.do22_boji_zz_dk=1;updateCell(state,[]);
@@ -159,3 +181,64 @@ test('less than one litre returns for a top-up, preserving the residual and full
  assert.equal(cellBucketEmpty({bucketVolume:.001,targetVolume:1,depositedVolume:0}),false);
  assert.equal(cellBucketEmpty({bucketVolume:.0005,targetVolume:1,depositedVolume:.9995}),false,'the last partial dose must finish rather than repeat an unfillable final load');
 });
+
+test('diagnosis presets inputs before a wait and releases them without forcing outputs',async()=>{
+ const r=await report(`MODULE Signals
+ PROC main()
+ ! pFeedWork WobjBarrelL WobjBarrelR tGripOutlet GI112_127_ZaoYuan do22_boji_zz_DK di103_boqi_liao_man do99_bopi_zhuangliao
+ WaitDI diReady,1;
+ SetDO doDone,1;
+ ENDPROC
+ ENDMODULE`)
+ r.signals=['diReady','giCount','aiHeight','doDone','di20_boqi_wuliao'].map(name=>({name,type:name.slice(0,2).toUpperCase()}))
+ const options={routine:'main',executionMode:'diagnose',automation:{profile:'brewing-cell@1'}}
+ const preset={giCount:5,aiHeight:2.5,doDone:1,di20_boqi_wuliao:0}
+ const {state}=createSimulation(r,{...options,signals:preset})
+ assert.equal(state.signals.gicount,5)
+ assert.equal(state.signals.aiheight,2.5)
+ assert.equal(state.signals.dodone,undefined)
+ assert.equal(state.signals.di20_boqi_wuliao,0)
+ const wait=advanceSimulation(r,{state,signals:{...preset,aiHeight:8.2}})
+ assert.equal(wait.stop.type,'wait')
+ assert.equal(wait.state.signals.aiheight,8.2)
+ const end=advanceSimulation(r,{state:wait.state,signals:{diReady:1}})
+ assert.equal(end.state.signals.di20_boqi_wuliao,1)
+ assert.equal(end.state.signals.gicount,undefined)
+ assert.equal(end.state.signals.aiheight,undefined)
+ assert.equal(end.state.signals.dodone,1)
+ for(const signals of [{diReady:2},{giCount:.7}])assert.equal(createSimulation(r,{...options,signals}).error.code,'signal-invalid')
+})
+
+test('diagnostic return is independent of device feedback and cannot enable injection in verification',async()=>{
+ const r=await report(`MODULE Feed
+ PROC main()
+ ! pFeedWork WobjBarrelL WobjBarrelR tGripOutlet GI112_127_ZaoYuan do22_boji_zz_DK di103_boqi_liao_man do99_bopi_zhuangliao
+ JS_pd1;
+ ENDPROC
+ PROC JS_pd1()
+ SetDO do22_boji_zz_DK,1;
+ SetDO doSpread,1;
+ SetDO doFinished,1;
+ ENDPROC
+ PROC GoFeedCnv2()
+ WaitDI diReady,1;
+ SetDO doReturned,1;
+ ENDPROC
+ ENDMODULE`)
+ r.signals=[{name:'diReady',type:'DI'},{name:'di20_boqi_wuliao',type:'DI'}]
+ for(const automation of [null,{profile:'brewing-cell@1'}]){
+  for(const [executionMode,diagnosticFeed,expected] of [['diagnose',true,true],['diagnose',false,false],['verify',true,false]]){
+   const signals=automation?{}:{di20_boqi_wuliao:1}
+   const {state}=createSimulation(r,{executionMode,automation,diagnosticFeed,routine:'main',signals})
+   const first=advanceSimulation(r,{state,signals})
+   assert.equal(first.events.filter(e=>e.autoFeed).length,Number(expected))
+   assert.equal(first.stop.type,expected?'wait':'end')
+   if(expected){
+    const end=advanceSimulation(r,{state:first.state,signals:{...signals,diReady:1}})
+    assert.equal(end.stop.type,'end')
+    assert.equal(end.events.some(e=>e.autoFeed),false)
+    assert.equal(end.state.signals.doreturned,1)
+   }
+  }
+ }
+})

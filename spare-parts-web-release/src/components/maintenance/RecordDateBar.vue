@@ -12,14 +12,14 @@
    </label>
    <el-button text aria-label="下一周" @click="$emit('shift',7)"><el-icon><ArrowRight/></el-icon></el-button>
   </div>
-  <el-button v-if="exportable" class="mr-export" aria-label="导出Excel" :loading="exporting" @click="$emit('export')">
+  <el-button v-if="exportable" class="mr-export" :aria-label="exportLabel" :loading="exporting" @click="$emit('export')">
    <el-icon><Download/></el-icon><span class="mr-export-label">导出</span>
   </el-button>
  </div>
 </template>
 
 <script setup>
-defineProps({todaySelected:Boolean,weekSelected:Boolean,dateVisible:Boolean,dateLabel:String,from:String,exportable:Boolean,exporting:Boolean})
+defineProps({exportLabel:{type:String,default:'导出Excel'},todaySelected:Boolean,weekSelected:Boolean,dateVisible:Boolean,dateLabel:String,from:String,exportable:Boolean,exporting:Boolean})
 defineEmits(['today','week','date','shift','export'])
 </script>
 

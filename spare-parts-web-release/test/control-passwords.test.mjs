@@ -44,10 +44,11 @@ test('phone labels remain separate while retaining their actual computer anchors
   }
 })
 
-test('desktop uses the model numbers and keeps them selectable when WebGL is unavailable', () => {
+test('both layouts can select a computer and the model preserves selection without WebGL', () => {
   const page = readFileSync(new URL('../src/views/ControlPasswords.vue', import.meta.url), 'utf8')
   const model = readFileSync(new URL('../src/components/ControlRoomModel.vue', import.meta.url), 'utf8')
-  assert.match(page, /<section v-if="appSurface" class="control-picker-panel"/)
+  assert.match(page, /<section class="control-picker-panel"/)
+  assert.match(page, /<el-select[^>]*aria-label="选择电脑"[^>]*@change="select"/)
   assert.doesNotMatch(page, /aria-label="刷新电脑资料"/)
   assert.match(page, /<ControlRoomModel :selected="selected" @select="select"/)
   assert.match(model, /<button v-for="computer in controlComputers" v-show="unavailable \|\| positions\[computer\.id\]\?\.visible"[^>]*type="button"/)

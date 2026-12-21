@@ -20,12 +20,7 @@
         </dl>
       </template>
       <div v-if="hasMetrics && data.from && data.to" class="gpt-date">{{ data.from }} 至 {{ data.to }} · {{ data.timeZone || 'UTC' }}</div>
-      <details v-if="hasMetrics && (data.scope || data.message)" class="gpt-source">
-        <summary>统计口径</summary>
-        <p v-if="data.scope" class="usage-note">{{ data.scope }}</p>
-        <p v-if="data.message" class="usage-note">{{ data.message }}</p>
-      </details>
-      <p v-else-if="data.message && !hasMetrics" class="usage-note">{{ data.message }}</p>
+      <p v-if="data.message && !hasMetrics" class="usage-note">{{ data.message }}</p>
     </template>
     <footer class="usage-card-footer gpt-footer">
       <span>{{ updated }}</span>
@@ -104,9 +99,6 @@ onBeforeUnmount(() => {
 <style scoped>
 .gpt-usage-card .gpt-warning{color:#a32b38}
 .gpt-date{color:#52687d;font-size:11px;line-height:1.5}
-.gpt-source{color:#52687d;font-size:11px}
-.gpt-source>summary{color:#315da2;cursor:pointer}
-.gpt-source p{margin-top:5px}
 .gpt-footer{align-items:center}
 .gpt-footer>.el-button{flex-shrink:0;height:auto;min-height:26px;margin:0;padding:3px 0;font-size:11px}
 @media(max-width:590px){.gpt-footer>.el-button{min-height:44px}}

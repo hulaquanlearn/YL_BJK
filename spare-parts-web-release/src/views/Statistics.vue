@@ -1,227 +1,524 @@
 <template>
-  <div ref="screenEl" class="statistics-page" :class="{'is-fullscreen':fullscreen}" v-loading="loading">
-    <section class="panel statistics-filters" aria-label="统计筛选条件">
-      <el-select v-model="workshopCode" v-if="canSwitchStockWorkshop" clearable placeholder="全部车间" aria-label="筛选车间" @change="changeWorkshopScope"><el-option v-for="item in workshops" :key="item.code" :label="item.name" :value="item.code" /></el-select>
-      <strong v-else>{{ workshops.find(item => item.code === workshopCode)?.name }}</strong>
-      <el-select v-if="usesArea" v-model="scope.warehouseAreaName" clearable filterable placeholder="全部货区" aria-label="筛选货区" @change="load()"><el-option v-for="area in areas" :key="area" :label="area" :value="area"/></el-select>
-      <el-select v-if="usesArea || partTypes.length" v-model="scope.partType" clearable placeholder="全部备件类型" aria-label="筛选备件类型" @change="load()"><el-option v-for="type in partTypes" :key="type" :label="type === '未填写' ? '未分类' : type" :value="type"/></el-select>
-      <div class="filter-actions"><el-button v-if="workshopCode || Object.values(scope).some(Boolean) || days!==30" text @click="resetScope">重置</el-button><el-button text aria-label="全屏查看" title="全屏查看" @click="toggleFullscreen"><el-icon><FullScreen /></el-icon></el-button></div>
+  <main ref="screenEl" class="statistics-page" :class="{ 'is-fullscreen': fullscreen }" v-loading="loading">
+    <section class="stats-panel scope-panel" aria-label="统计筛选条件">
+      <div v-if="canSwitchStockWorkshop" class="scope-switch" role="group" aria-label="筛选车间">
+        <button v-for="item in workshopOptions" :key="item.code" type="button" :aria-pressed="workshopCode === item.code" @click="selectWorkshop(item.code)">{{ item.name }}</button>
+      </div>
+      <strong v-else>{{ workshopName(workshopCode) }}</strong>
+      <div class="scope-filters">
+        <el-select v-if="usesArea && (scope.warehouseAreaName || (workshopCode && areas.length))" v-model="scope.warehouseAreaName" clearable filterable placeholder="全部货区" aria-label="筛选货区" @change="changeFilters">
+          <el-option v-for="area in areas" :key="area" :label="area" :value="area"/>
+        </el-select>
+        <el-select v-if="partTypes.length || scope.partType" v-model="scope.partType" clearable placeholder="全部备件类型" aria-label="筛选备件类型" @change="changeFilters">
+          <el-option v-for="type in partTypes" :key="type" :label="typeName(type)" :value="type"/>
+        </el-select>
+      </div>
+      <div class="heading-actions">
+        <el-button v-if="hasFilters" text @click="resetScope">重置筛选</el-button>
+        <el-button text :aria-label="fullscreen ? '退出全屏' : '全屏查看'" :title="fullscreen ? '退出全屏' : '全屏查看'" @click="toggleFullscreen"><el-icon><FullScreen /></el-icon></el-button>
+      </div>
+      <div v-if="inheritedScope" class="inherited-scope">
+        <span>沿用筛选 · {{ inheritedScope }}</span><el-button link @click="clearInheritedScope">清除</el-button>
+      </div>
     </section>
-    <el-alert v-if="loadError" :title="loadError" type="error" :closable="false" show-icon style="margin-bottom:14px"><el-button link type="danger" @click="load()">重试</el-button></el-alert>
-    <template v-if="loaded">
-      <section class="statistics-charts">
-        <article class="chart-card panel"><header><div><h3>库存健康度</h3><small>按库存记录分类</small></div></header><div class="health-content"><div v-show="data.summary.inventoryRecords" ref="healthEl" class="chart-canvas health-canvas" role="img" aria-label="库存正常、低库存、零库存、订购点未配置记录分布"></div><el-empty v-if="!data.summary.inventoryRecords" :image-size="54" description="暂无库存健康数据"/><div v-if="data.summary.inventoryRecords" class="health-legend"><div><i class="healthy"/><span>库存正常</span><strong>{{formatNumber(data.summary.healthyStock)}}</strong></div><div><i class="near"/><span>低库存</span><strong>{{formatNumber(data.summary.lowPositiveStock)}}</strong></div><div><i class="low"/><span>零库存</span><strong>{{formatNumber(data.summary.zeroStock)}}</strong></div><div><i class="unset"/><span>订购点未配置</span><strong>{{formatNumber(data.summary.unconfiguredStock)}}</strong></div></div></div></article>
-        <article class="chart-card panel"><header><div><h3>出入库操作趋势</h3></div><div class="trend-tools"><span>操作统计周期</span><el-segmented v-model="days" :options="periodOptions" @change="load()"/></div></header><div v-show="data.movementSummary.total" ref="trendEl" class="chart-canvas" role="img" :aria-label="`近${days}天库存操作${data.movementSummary.total}次`"></div><div v-if="!data.movementSummary.total" class="chart-empty">近 {{days}} 天暂无库存操作</div><footer><span>{{days}} 天库存操作</span><strong>{{formatNumber(data.movementSummary.total)}} 次</strong><span>入库 {{formatNumber(data.movementSummary.inbound)}} · 出库 {{formatNumber(data.movementSummary.outbound)}}</span></footer></article>
+
+    <el-alert v-if="loadError" :title="loadError" type="error" :closable="false" show-icon><el-button link type="danger" @click="load()">重试</el-button></el-alert>
+
+    <template v-if="data">
+      <section class="stats-panel workshop-panel" :aria-label="workshopCode ? '车间库存' : '三车间库存对比'">
+        <header class="panel-header">
+          <h2>{{ workshopCode ? workshopName(workshopCode) + '库存' : '三车间库存对比' }}</h2>
+          <span>{{ formatNumber(data.summary.inventoryRecords) }} 条库存记录 · {{ formatNumber(data.summary.materialCategoryCount) }} 种备件</span>
+        </header>
+        <div v-if="!workshopCode" class="workshop-grid">
+          <button v-for="row in workshopRows" :key="row.code" class="workshop-card" type="button" @click="selectWorkshop(row.code)">
+            <span class="workshop-card-title"><strong>{{ row.name }}</strong><el-icon><ArrowRight /></el-icon></span>
+            <span class="workshop-count"><b>{{ formatNumber(row.inventoryRecords) }}</b><small> 库存记录</small></span>
+            <span class="workshop-risks">
+              <span>达到订购点 <strong>{{ formatNumber(row.lowStock) }}</strong></span>
+              <span>零库存 <strong>{{ formatNumber(row.zeroStock) }}</strong></span>
+            </span>
+          </button>
+        </div>
+        <div v-else class="stock-metrics">
+          <div><span>达到订购点</span><strong>{{ formatNumber(data.summary.lowStock) }}</strong></div>
+          <div><span>零库存</span><strong>{{ formatNumber(data.summary.zeroStock) }}</strong></div>
+          <div><span>未设订购点</span><strong>{{ formatNumber(data.summary.missingReorderPoint) }}</strong></div>
+          <div><span>在库数量</span><strong class="unit-total">{{ quantities(data.unitTotals) }}</strong></div>
+        </div>
       </section>
 
-      <section class="statistics-tables">
-        <article ref="lowStockEl" class="table-card panel"><header><div><h3>低库存预警清单</h3><span>共 {{formatNumber(data.summary.lowStock)}} 条</span></div><el-button link type="primary" @click="goScoped('/replenishment')">查看补货清单 <el-icon><ArrowRight /></el-icon></el-button></header><el-table class="web-data-table" :data="data.lowStockParts.slice(0,3)" max-height="320" empty-text="当前没有低库存备件"><el-table-column label="备件" min-width="185"><template #default="{row}"><button class="part-link" type="button" @click="locate(row)"><strong>{{row.materialDesc||row.materialCode}}</strong><small>{{row.materialCode}}</small></button></template></el-table-column><el-table-column v-if="usesArea || data.lowStockParts.some(textPartLocation)" :label="usesArea ? '货区 / 库位' : '存放位置'" min-width="122"><template #default="{row}">{{ usesTextPartLocation(row.workshopCode || workshopCode) ? textPartLocation(row) : [row.warehouseAreaName,row.locationCode || row.locationNote].filter(Boolean).join(' · ') }}</template></el-table-column><el-table-column label="当前库存" align="right" width="112"><template #default="{row}"><strong class="low-quantity">{{row.totalStock}} {{row.unit||''}}</strong></template></el-table-column></el-table></article>
-        <article v-if="usesArea" class="table-card panel"><header><div><h3>车间 / 货区明细</h3></div></header><el-table class="workshop-breakdown-table web-data-table" :data="breakdownRows" empty-text="当前筛选范围暂无明细" @row-click="showTypeDetails"><el-table-column prop="workshopName" label="车间" min-width="100"/><el-table-column label="货区" min-width="105"><template #default="{row}">{{ usesTextPartLocation(row.workshopCode) ? '—' : row.warehouseAreaName }}</template></el-table-column><el-table-column label="备件类型" min-width="100"><template #default="{row}">{{ row.partType === '未填写' ? '未分类' : row.partType }}</template></el-table-column><el-table-column prop="partTypes" label="种类" align="right" width="70"/><el-table-column label="库存数量" min-width="196" align="right"><template #default="{row}">{{quantities(row.unitTotals)}}</template></el-table-column><el-table-column prop="totalValue" label="已知库存价值" align="right" width="144"><template #default="{row}">{{formatMoney(row.totalValue)}}</template></el-table-column></el-table></article>
-        <article v-else class="table-card panel"><header><div><h3>制曲库存汇总</h3></div></header>
-          <dl class="statistics-workshop-summary"><div><dt>备件种类</dt><dd>{{ formatNumber(data.summary.materialCategoryCount) }} 种</dd></div><div><dt>库存数量</dt><dd>{{ quantities(data.unitTotals) }}</dd></div></dl>
-        </article>
-      </section>
+      <div class="stats-content">
+        <section class="stats-panel risk-panel" aria-labelledby="stats-risk-heading">
+          <header class="panel-header">
+            <h2 id="stats-risk-heading">库存待处理</h2>
+            <el-button link type="primary" @click="goScoped('/replenishment')">补货清单 <el-icon><ArrowRight /></el-icon></el-button>
+          </header>
+          <div class="risk-switch" role="group" aria-label="库存待处理类型">
+            <button v-for="item in riskOptions" :key="item.key" type="button" :title="item.description" :aria-pressed="riskKind === item.key" @click="selectRisk(item.key)">
+              {{ item.label }} <strong>{{ formatNumber(data.summary[item.count]) }}</strong>
+            </button>
+          </div>
+          <el-alert v-if="riskError" title="库存明细读取失败" type="error" :closable="false"><el-button link @click="loadRisk()">重试</el-button></el-alert>
+          <el-table v-loading="riskLoading" class="web-data-table risk-table" :data="riskRows" row-key="_id" :empty-text="riskError ? '请重试读取明细' : '当前范围暂无符合条件的记录'">
+            <el-table-column label="备件" min-width="185">
+              <template #default="{ row }">
+                <button type="button" class="record-link" @click="openRecord(row)"><strong>{{ row.materialDesc || row.materialCode }}</strong><small>{{ row.materialCode }}</small></button>
+              </template>
+            </el-table-column>
+            <el-table-column :label="workshopCode ? '存放位置' : '车间 / 存放位置'" min-width="155">
+              <template #default="{ row }">
+                <strong v-if="!workshopCode" class="record-workshop">{{ row.workshopName || workshopName(row.workshopCode) }}</strong>
+                <span class="record-location">{{ locationOf(row) }}</span>
+              </template>
+            </el-table-column>
+            <el-table-column label="当前库存" width="94" align="right"><template #default="{ row }"><strong :class="{ 'zero-quantity': Number(row.totalStock) <= 0 }">{{ quantity(row.totalStock, row.unit) }}</strong></template></el-table-column>
+            <el-table-column label="订购点" width="86" align="right"><template #default="{ row }">{{ row.reorderPoint == null ? '未设置' : quantity(row.reorderPoint, row.unit) }}</template></el-table-column>
+          </el-table>
+          <div v-if="riskRows.length" class="stats-pagination">
+            <span>共 {{ formatNumber(riskTotal) }} 条</span>
+            <el-pagination v-if="riskTotal > riskPageSize" v-model:current-page="riskPage" :page-size="riskPageSize" :total="riskTotal" layout="prev, pager, next" :pager-count="5" @current-change="loadRisk()" />
+          </div>
+        </section>
+
+        <section class="stats-panel activity-panel" aria-labelledby="stats-activity-heading">
+          <header class="panel-header">
+            <h2 id="stats-activity-heading">库存流水</h2>
+            <el-segmented v-model="days" :options="periodOptions" aria-label="流水统计周期" @change="load()"/>
+          </header>
+          <div class="activity-metrics">
+            <button v-for="item in activityMetrics" :key="item.label" type="button" :class="item.tone" :disabled="!item.type || !item.count" @click="goScoped('/movements', item.type)"><span>{{ item.label }}</span><strong>{{ formatNumber(item.count) }}</strong></button>
+          </div>
+          <div v-if="hasTransfers" ref="trendEl" class="stats-trend" role="img" :aria-label="trendLabel"></div>
+          <div v-else class="activity-empty">无入库或出库记录</div>
+          <p v-if="otherMovements" class="other-movements">其他库存操作 {{ formatNumber(otherMovements) }} 次</p>
+          <footer class="activity-footer"><el-button link type="primary" @click="goScoped('/movements')">查看流水 <el-icon><ArrowRight /></el-icon></el-button></footer>
+        </section>
+      </div>
+
+      <details v-if="breakdownRows.length" class="stats-panel stock-breakdown">
+        <summary><strong>库存结构</strong></summary>
+        <el-table :data="breakdownRows" :span-method="breakdownCellSpan" class="web-data-table" max-height="420">
+          <el-table-column v-if="!workshopCode" prop="workshopName" label="车间" min-width="100"/>
+          <el-table-column v-if="usesArea" label="货区" min-width="120"><template #default="{ row }">{{ row.warehouseAreaName || '—' }}</template></el-table-column>
+          <el-table-column label="备件类型" min-width="125"><template #default="{ row }"><button type="button" class="record-link type-link" @click="showTypeDetails(row)">{{ typeName(row.partType) }}</button></template></el-table-column>
+          <el-table-column prop="partTypes" label="种类" align="right" width="72"/>
+          <el-table-column label="库存数量" min-width="180" align="right"><template #default="{ row }">{{ quantities(row.unitTotals) }}</template></el-table-column>
+          <el-table-column label="已知库存价值" min-width="126" align="right"><template #default="{ row }">{{ row.missingPrice === row.inventoryRecords ? '—' : formatMoney(row.totalValue) }}</template></el-table-column>
+        </el-table>
+      </details>
     </template>
-    <el-dialog v-model="detailsVisible" :title="`${detailsType} · 库存明细`" width="min(1100px,95vw)" align-center :append-to-body="!fullscreen">
-      <el-table class="web-data-table" v-loading="detailsLoading" :data="detailRows" stripe max-height="55vh"><el-table-column prop="materialCode" label="物料编码" width="124" class-name="table-code"/><el-table-column prop="materialDesc" label="名称" min-width="190"/><el-table-column v-if="detailsUseArea" prop="warehouseAreaName" label="货区" min-width="105"/><el-table-column v-if="detailsUseArea" prop="locationCode" label="库位" width="82" class-name="table-code"/><el-table-column v-else label="存放位置" min-width="120"><template #default="{row}">{{ textPartLocation(row) || '—' }}</template></el-table-column><el-table-column label="数量" width="88" align="right"><template #default="{row}">{{ row.totalStock }} {{ row.unit }}</template></el-table-column><el-table-column label="不含税单价" width="114" align="right"><template #default="{row}">{{ !showPartPrice(row) ? '—' : formatMoney(row.price) }}</template></el-table-column><el-table-column label="库存价值" width="120" align="right"><template #default="{row}">{{ !showPartPrice(row) ? '—' : formatMoney(Number(row.price)*Number(row.totalStock)) }}</template></el-table-column></el-table>
-      <el-pagination v-model:current-page="detailsPage" :page-size="20" :total="detailsTotal" layout="total, prev, pager, next" @current-change="loadDetails"/>
+
+    <el-dialog v-model="detailsVisible" :title="detailsTitle" width="min(1080px,94vw)" align-center :append-to-body="!fullscreen">
+      <el-alert v-if="detailsError" title="库存明细读取失败" type="error" :closable="false"><el-button link @click="loadDetails">重试</el-button></el-alert>
+      <el-table v-loading="detailsLoading" :data="detailRows" class="web-data-table" max-height="55vh">
+        <el-table-column label="备件" min-width="200"><template #default="{ row }"><button type="button" class="record-link" @click="openRecord(row)"><strong>{{ row.materialDesc }}</strong><small>{{ row.materialCode }}</small></button></template></el-table-column>
+        <el-table-column label="存放位置" min-width="130"><template #default="{ row }">{{ locationOf(row) }}</template></el-table-column>
+        <el-table-column label="数量" width="90" align="right"><template #default="{ row }">{{ quantity(row.totalStock, row.unit) }}</template></el-table-column>
+        <el-table-column label="不含税单价" width="112" align="right"><template #default="{ row }">{{ showPartPrice(row) ? formatMoney(row.price) : '—' }}</template></el-table-column>
+        <el-table-column label="库存价值" width="120" align="right"><template #default="{ row }">{{ showPartPrice(row) ? formatMoney(Number(row.price) * Number(row.totalStock)) : '—' }}</template></el-table-column>
+      </el-table>
+      <div v-if="detailsTotal" class="stats-pagination"><span>共 {{ formatNumber(detailsTotal) }} 条</span><el-pagination v-if="detailsTotal > 20" v-model:current-page="detailsPage" :page-size="20" :total="detailsTotal" layout="prev, pager, next" :pager-count="5" @current-change="loadDetails"/></div>
     </el-dialog>
-  </div>
+  </main>
 </template>
 
 <script setup>
-import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import * as echarts from 'echarts/core'
-import { LineChart, PieChart } from 'echarts/charts'
-import { GridComponent, TitleComponent, TooltipComponent } from 'echarts/components'
+import { BarChart } from 'echarts/charts'
+import { GridComponent, TooltipComponent } from 'echarts/components'
 import { CanvasRenderer } from 'echarts/renderers'
 import { getStats, getFilters, getParts } from '../api'
-import { canReadAllStockWorkshops, defaultInventoryWorkshop, inventoryRouteQuery, inventoryScope, stockReadScope } from '../utils/inventory-scope.mjs'
+import { canReadAllStockWorkshops, inventoryRouteQuery, inventoryScope, stockReadScope } from '../utils/inventory-scope.mjs'
 import { showPartPrice, textPartLocation, usesTextPartLocation } from '../utils/inventory-presentation.mjs'
 import { useVisiblePageRefresh } from '../utils/visible-page-refresh.mjs'
 import { isAppSurface } from '../app/surface.mjs'
 import { getUser } from '../auth'
 
-echarts.use([LineChart, PieChart, GridComponent, TitleComponent, TooltipComponent, CanvasRenderer])
+echarts.use([BarChart, GridComponent, TooltipComponent, CanvasRenderer])
 
-const router = useRouter()
 const route = useRoute()
-const loading = ref(false)
-const loaded = ref(false), loadError = ref(''), screenEl = ref(null), fullscreen = ref(false)
-const days = ref(30)
+const router = useRouter()
 const stockUser = getUser()
 const canSwitchStockWorkshop = canReadAllStockWorkshops(stockUser)
-const initialScope = stockReadScope(stockUser, { ...inventoryScope(route.query), workshopCode: typeof route.query.workshopCode === 'string' ? route.query.workshopCode : route.query.scope ? '' : defaultInventoryWorkshop(stockUser) })
-const { workshopCode: initialWorkshop, ...initialFilters } = initialScope
+const workshops = [{ code: 'raw_grain', name: '原粮车间' }, { code: 'qu_making', name: '制曲车间' }, { code: 'brewing', name: '酿酒车间' }]
+const workshopOptions = [{ code: '', name: '全部车间' }, ...workshops]
+const workshopName = code => workshops.find(item => item.code === code)?.name || '当前车间'
+const routeScope = inventoryScope(route.query)
+const { workshopCode: initialWorkshop, ...initialFilters } = stockReadScope(stockUser, {
+  ...routeScope,
+  workshopCode: workshops.some(item => item.code === routeScope.workshopCode) ? routeScope.workshopCode : ''
+})
 const workshopCode = ref(initialWorkshop)
 const usesArea = computed(() => !usesTextPartLocation(workshopCode.value))
-const scope=reactive(initialFilters)
-if (!usesArea.value) {
-  scope.warehouseAreaName = ''
-  if (scope.partType === '未填写') scope.partType = ''
+const scope = reactive(initialFilters)
+if (!usesArea.value) scope.warehouseAreaName = ''
+const areas = ref([])
+const partTypes = ref([])
+const inheritedScope = computed(() => [
+  scope.searchKeyword,
+  ({ zero: '零库存', low: '低库存', normal: '库存正常', unconfigured: '有库存未设订购点' })[scope.stockStatus],
+  scope.lowStock && '达到订购点'
+].filter(Boolean).join(' · '))
+
+const periodOptions = [7, 30, 90].map(value => ({ label: `${value} 天`, value }))
+const initialDays = Number(route.query.days)
+const days = ref([7, 30, 90].includes(initialDays) ? initialDays : 30)
+const hasFilters = computed(() => Boolean((canSwitchStockWorkshop && workshopCode.value) || Object.values(scope).some(Boolean) || days.value !== 30))
+const screenEl = ref(null)
+const fullscreen = ref(false)
+const data = ref(null)
+const loading = ref(false)
+const loadError = ref('')
+const trendEl = ref(null)
+let loadToken = 0
+let chart
+let observer
+
+const riskPageSize = 6
+const riskOptions = [
+  { key: 'replenish', label: '达到订购点', count: 'lowStock', query: { lowStock: '1' }, description: '当前库存低于或等于订购点，含已设订购点的零库存。' },
+  { key: 'zero', label: '零库存', count: 'zeroStock', query: { stockStatus: 'zero' }, description: '含零库存及负库存。' },
+  { key: 'unconfigured', label: '有库存未设订购点', count: 'unconfiguredStock', query: { stockStatus: 'unconfigured' } }
+]
+const riskKind = ref('replenish')
+const activeRisk = computed(() => riskOptions.find(item => item.key === riskKind.value))
+const riskRows = ref([])
+const riskPage = ref(1)
+const riskTotal = ref(0)
+const riskLoading = ref(false)
+const riskError = ref(false)
+let riskToken = 0
+
+const detailsVisible = ref(false)
+const detailsTitle = ref('')
+const detailsLoading = ref(false)
+const detailsError = ref(false)
+const detailRows = ref([])
+const detailsTotal = ref(0)
+const detailsPage = ref(1)
+const detailsScope = ref({})
+let detailToken = 0
+
+const workshopRows = computed(() => workshops.map(workshop => {
+  const areas = (data.value?.scopeBreakdown || []).filter(area => area.workshopCode === workshop.code)
+  return {
+    ...workshop,
+    inventoryRecords: areas.reduce((total, area) => total + area.inventoryRecords, 0),
+    lowStock: areas.reduce((total, area) => total + area.lowStock, 0),
+    zeroStock: areas.reduce((total, area) => total + area.zeroStock, 0)
+  }
+}))
+const breakdownRows = computed(() => (data.value?.scopeBreakdown || []).flatMap(area => area.typeSummaries.map(type => ({
+  ...type, workshopCode: area.workshopCode, workshopName: area.workshopName, warehouseAreaName: area.warehouseAreaName
+}))))
+const breakdownWorkshopSpans = computed(() => {
+  const rows = breakdownRows.value
+  const spans = Array(rows.length).fill(0)
+  for (let start = 0; start < rows.length;) {
+    let end = start + 1
+    while (end < rows.length && rows[end].workshopCode === rows[start].workshopCode) end++
+    spans[start] = end - start
+    start = end
+  }
+  return spans
+})
+function breakdownCellSpan({ column, rowIndex }) {
+  if (column.property === 'workshopName') {
+    const rowspan = breakdownWorkshopSpans.value[rowIndex]
+    return [rowspan, rowspan ? 1 : 0]
+  }
 }
-const areas=ref([]),partTypes=ref([])
-const lowStockEl=ref(null)
-const detailsVisible=ref(false),detailsLoading=ref(false),detailsType=ref(''),detailRows=ref([]),detailsTotal=ref(0),detailsPage=ref(1),detailsScope=ref({})
-const detailsUseArea=computed(()=>!usesTextPartLocation(detailsScope.value.workshopCode))
-let loadToken=0,detailToken=0
-function quantities(items=[]){return items.map(i=>`${formatNumber(i.total)} ${i.unit}`).join('、')||'暂无数量'}
-function formatMoney(value){return Number(value||0).toLocaleString('zh-CN',{style:'currency',currency:'CNY'})}
-function resetScope(){Object.keys(scope).forEach(key=>scope[key]='');days.value=30;load()}
-function changeWorkshopScope(){scope.warehouseAreaName='';scope.partType='';partTypes.value=[];load()}
+const movement = computed(() => data.value?.movementSummary || {})
+const loadedDays = computed(() => data.value?.movementPeriodDays || days.value)
+const hasTransfers = computed(() => Boolean(movement.value.inbound || movement.value.outbound))
+const hasMovementBreakdown = computed(() => movement.value.inventoryAdjustment != null && movement.value.initial != null)
+const otherMovements = computed(() => hasMovementBreakdown.value ? Math.max(0, movement.value.adjustment - movement.value.inventoryAdjustment - movement.value.initial) : 0)
+const activityMetrics = computed(() => [
+  { label: '入库', tone: 'incoming', type: 'in', count: movement.value.inbound },
+  { label: '出库', tone: 'outgoing', type: 'out', count: movement.value.outbound },
+  ...(hasMovementBreakdown.value ? [
+    { label: '盘点调整', type: 'inventory_adjustment', count: movement.value.inventoryAdjustment },
+    { label: '初始建账', type: 'initial', count: movement.value.initial }
+  ] : [{ label: '盘点、建账及其他', count: movement.value.adjustment }])
+])
+const trendLabel = computed(() => `近 ${loadedDays.value} 天入库 ${movement.value.inbound} 次，出库 ${movement.value.outbound} 次`)
+const formatNumber = value => Number(value || 0).toLocaleString('zh-CN', { maximumFractionDigits: 4 })
+const formatMoney = value => Number(value || 0).toLocaleString('zh-CN', { style: 'currency', currency: 'CNY' })
+const quantity = (value, unit) => [formatNumber(value), unit].filter(Boolean).join(' ')
+const quantities = (items = []) => items.map(item => quantity(item.total, item.unit)).join('、') || '—'
+const typeName = type => type === '未填写' ? '未分类' : type
+const currentScope = () => ({ ...scope, workshopCode: workshopCode.value })
+
+function locationOf(row) {
+  const workshop = row.workshopCode || workshopCode.value
+  if (usesTextPartLocation(workshop)) return textPartLocation(row) || '未记录位置'
+  return [...new Set([row.warehouseAreaName, row.locationCode || row.locationNote].filter(Boolean))].join(' · ') || '未记录位置'
+}
+
+function openRecord(row) {
+  router.push({
+    path: '/inventory',
+    query: inventoryRouteQuery({ workshopCode: row.workshopCode || workshopCode.value }, {
+      inventoryId: String(row._id || row.inventoryId),
+      searchKeyword: row.materialCode
+    })
+  })
+}
+
+function goScoped(path, type) {
+  const extra = {}
+  if (path === '/movements') {
+    const trend = data.value.movementTrend
+    extra.dateFrom = trend[0]?.date
+    extra.dateTo = trend[trend.length - 1]?.date
+    extra.activeOnly = '1'
+    extra.effectiveOnly = '1'
+    extra.type = type
+  }
+  router.push({ path, query: inventoryRouteQuery(currentScope(), extra) })
+}
+
+function updateRoute() {
+  return router.replace({ query: inventoryRouteQuery(currentScope(), { days: days.value === 30 ? '' : days.value }) })
+}
+function selectWorkshop(code) {
+  if (code === workshopCode.value) return
+  workshopCode.value = code
+  scope.warehouseAreaName = ''
+  areas.value = []
+  partTypes.value = []
+  changeFilters()
+}
+function clearInheritedScope() {
+  Object.assign(scope, { searchKeyword: '', stockStatus: '', lowStock: '' })
+  changeFilters()
+}
+function resetScope() {
+  if (canSwitchStockWorkshop) workshopCode.value = ''
+  Object.keys(scope).forEach(key => { scope[key] = '' })
+  days.value = 30
+  changeFilters()
+}
+function changeFilters() {
+  riskPage.value = 1
+  data.value = null
+  riskToken++
+  riskRows.value = []
+  load()
+}
+
+function selectRisk(kind) {
+  riskKind.value = kind
+  riskPage.value = 1
+  loadRisk()
+}
+async function loadRisk({ background = false } = {}) {
+  const token = ++riskToken
+  riskLoading.value = !background
+  riskError.value = false
+  const filter = activeRisk.value.query
+  // A status inherited from another screen remains part of the statistics scope.
+  const impossibleStatus = filter.stockStatus && scope.stockStatus && filter.stockStatus !== scope.stockStatus
+  try {
+    const result = impossibleStatus ? { data: [], total: 0 } : await getParts({
+      ...currentScope(), ...filter, sort: 'stockAsc', page: riskPage.value, pageSize: riskPageSize
+    }, { silentError: true })
+    if (token !== riskToken) return
+    riskRows.value = result.data || []
+    riskTotal.value = result.total || 0
+    const lastPage = Math.max(1, Math.ceil(riskTotal.value / riskPageSize))
+    if (riskPage.value > lastPage) {
+      riskPage.value = lastPage
+      await loadRisk({ background })
+    }
+  } catch {
+    if (token === riskToken) {
+      riskRows.value = []
+      riskError.value = true
+    }
+  } finally {
+    if (token === riskToken) riskLoading.value = false
+  }
+}
 
 function showTypeDetails(row) {
-  const workshop = row.workshopCode || workshopCode.value
-  const area = usesTextPartLocation(workshop) ? '' : row.warehouseAreaName || scope.warehouseAreaName
-  detailsType.value = row.partType === '未填写' ? '未分类' : row.partType
-  detailsScope.value={...scope,workshopCode:workshop,warehouseAreaName:area,partType:row.partType}
+  const warehouseAreaName = usesTextPartLocation(row.workshopCode) ? '' : row.warehouseAreaName
+  detailsTitle.value = [row.workshopName, warehouseAreaName, typeName(row.partType)].filter(Boolean).join(' · ')
+  detailsScope.value = { ...scope, workshopCode: row.workshopCode, warehouseAreaName, partType: row.partType }
   detailsPage.value = 1
+  detailsTotal.value = 0
   detailRows.value = []
   detailsVisible.value = true
-  return loadDetails()
+  loadDetails()
 }
-async function loadDetails(){const token=++detailToken;detailsLoading.value=true;try{const result=await getParts({...detailsScope.value,page:detailsPage.value,pageSize:20});if(token!==detailToken)return;detailRows.value=result.data||[];detailsTotal.value=result.total||0}catch{if(token===detailToken)detailRows.value=[]}finally{if(token===detailToken)detailsLoading.value=false}}
-const workshops = [{ code: 'raw_grain', name: '原粮车间' }, { code: 'qu_making', name: '制曲车间' }, { code: 'brewing', name: '酿酒车间' }]
-const periodOptions = [{ label: '7天', value: 7 }, { label: '30天', value: 30 }, { label: '90天', value: 90 }]
-const trendEl = ref(null)
-const healthEl = ref(null)
-const data = reactive({
-  summary: { materialCategoryCount: 0, inventoryRecords: 0, lowStock: 0, zeroStock: 0, lowPositiveStock: 0, healthyStock: 0, unconfiguredStock: 0, totalValue: 0, missingPrice: 0, missingReorderPoint: 0 },
-  typeSummaries: [], scopeBreakdown: [], unitTotals: [], areaOverview: [], lowStockParts: [], movementSummary: { total: 0, inbound: 0, outbound: 0, adjustment: 0 }, movementTrend: [], topMovingParts: []
-})
-const breakdownRows=computed(()=>data.scopeBreakdown.flatMap(area=>(area.typeSummaries||[]).map(type=>({...type,workshopCode:area.workshopCode,workshopName:area.workshopName,warehouseAreaName:area.warehouseAreaName}))))
-let trendChart
-let healthChart
-let resizeObserver
-
-const fontFamily = 'Microsoft YaHei, PingFang SC, sans-serif'
-function formatNumber(value) { return Number(value || 0).toLocaleString('zh-CN',{maximumFractionDigits:4}) }
-function goScoped(path,extraFilters={}) {
-  const extra={...extraFilters}
-  if(path==='/movements'){const end=new Date(),start=new Date();start.setDate(end.getDate()-days.value+1);extra.dateFrom=dateKey(start);extra.dateTo=dateKey(end);extra.activeOnly='1'}
-  router.push({ path, query:inventoryRouteQuery({...scope,workshopCode:workshopCode.value},extra) })
-}
-function dateKey(date){return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`}
-function locate(item) {
-  const workshop = item.workshopCode || workshopCode.value
-  if (usesTextPartLocation(workshop)) {
-    router.push({ path:'/inventory', query:inventoryRouteQuery({workshopCode:workshop},{inventoryId:String(item._id || item.inventoryId),searchKeyword:item.materialCode}) })
-    return
+async function loadDetails() {
+  const token = ++detailToken
+  detailsLoading.value = true
+  detailsError.value = false
+  try {
+    const result = await getParts({ ...detailsScope.value, page: detailsPage.value, pageSize: 20 }, { silentError: true })
+    if (token !== detailToken) return
+    detailRows.value = result.data || []
+    detailsTotal.value = result.total || 0
+  } catch {
+    if (token === detailToken) {
+      detailRows.value = []
+      detailsError.value = true
+    }
+  } finally {
+    if (token === detailToken) detailsLoading.value = false
   }
-  router.push({ path: '/warehouse-3d', query: { partId: item._id || item.inventoryId, ...(item.workshopCode||workshopCode.value ? { workshopCode: item.workshopCode||workshopCode.value } : {}) } }) }
-function axisStyle() { return { axisLine: { lineStyle: { color: '#dce2ea' } }, axisTick: { show: false }, axisLabel: { color: '#687386', fontFamily, fontSize: 11 }, splitLine: { lineStyle: { color: '#edf0f4' } } } }
-async function toggleFullscreen(){try{if(document.fullscreenElement)await document.exitFullscreen();else await screenEl.value.requestFullscreen()}catch{ElMessage.warning('当前浏览器不支持全屏，请使用浏览器全屏功能')}}
-function fullscreenChanged(){fullscreen.value=document.fullscreenElement===screenEl.value;nextTick(resizeCharts)}
-function renderTrend(replace) {
-  trendChart ||= echarts.init(trendEl.value)
-  const labels = data.movementTrend.map(item => item.date.slice(5))
-  trendChart.setOption({
-    animationDuration: 700,
-    color: ['#15936b', '#c91f2c', '#d97706'],
-    tooltip: { trigger: 'axis', backgroundColor: '#172033', borderWidth: 0, textStyle: { color: '#fff', fontFamily } },
-    grid: { left: 42, right: 18, top: 20, bottom: 34 },
-    xAxis: { type: 'category', boundaryGap: false, data: labels, ...axisStyle(), splitLine: { show: false } },
-    yAxis: { type: 'value', minInterval: 1, ...axisStyle() },
+}
+
+function drawTrend() {
+  if (!trendEl.value) return
+  chart ||= echarts.init(trendEl.value)
+  const rows = data.value.movementTrend
+  chart.setOption({
+    animation: false,
+    color: ['#168366', '#be3245'],
+    tooltip: { trigger: 'axis', confine: true, valueFormatter: value => `${value} 次` },
+    grid: { left: 32, right: 14, top: 12, bottom: 30 },
+    xAxis: { type: 'category', data: rows.map(item => item.date.slice(5)), axisTick: { show: false }, axisLabel: { hideOverlap: true, color: '#556171' } },
+    yAxis: { type: 'value', minInterval: 1, splitNumber: 3, axisLabel: { color: '#556171' }, splitLine: { lineStyle: { color: '#e9edf1' } } },
     series: [
-      { name: '入库', type: 'line', symbol: 'circle', showSymbol:days.value<=7, symbolSize: 6, lineStyle: { width: 3 }, data: data.movementTrend.map(item => item.in) },
-      { name: '出库', type: 'line', symbol: 'circle', showSymbol:days.value<=7, symbolSize: 6, lineStyle: { width: 3 }, data: data.movementTrend.map(item => item.out) },
-      { name: '盘点调整', type: 'line', symbol: 'diamond', showSymbol:days.value<=7, symbolSize: 6, lineStyle: { width: 2, type: 'dashed' }, data: data.movementTrend.map(item => item.adjustment) }
+      { name: '入库', type: 'bar', barMaxWidth: 12, data: rows.map(item => item.in) },
+      { name: '出库', type: 'bar', barMaxWidth: 12, data: rows.map(item => item.out) }
     ]
-  }, replace)
+  })
+}
+watch(trendEl, element => {
+  observer?.disconnect()
+  chart?.dispose()
+  chart = null
+  if (!element) return
+  drawTrend()
+  if (typeof ResizeObserver !== 'undefined') {
+    observer = new ResizeObserver(() => chart?.resize())
+    observer.observe(element)
+  }
+}, { flush: 'post' })
+
+async function toggleFullscreen() {
+  try {
+    if (fullscreen.value) await document.exitFullscreen()
+    else await screenEl.value.requestFullscreen()
+  } catch {
+    ElMessage.warning('当前浏览器无法进入全屏')
+  }
+}
+function fullscreenChanged() {
+  fullscreen.value = document.fullscreenElement === screenEl.value
 }
 
-function renderHealth(replace) {
-  healthChart ||= echarts.init(healthEl.value)
-  const total = Number(data.summary.inventoryRecords) || 0
-  healthChart.setOption({
-    animationDuration: 700,
-    color: ['#20a477', '#f2b52b', '#d8333f', '#8794a5'],
-    tooltip: { trigger: 'item', formatter: '{b}<br/>{c} 条（{d}%）', backgroundColor: '#172033', borderWidth: 0, textStyle: { color: '#fff', fontFamily } },
-    title: { text: formatNumber(total), subtext: '库存记录', left: 'center', top: '37%', textStyle: { color: '#172033', fontFamily, fontSize: 22, fontWeight: 800 }, subtextStyle: { color: '#758095', fontFamily, fontSize: 11 } },
-    series: [{ type: 'pie', radius: ['53%', '73%'], center: ['50%', '50%'], avoidLabelOverlap: true, itemStyle: { borderColor: '#fff', borderWidth: 4 }, label: { show: false }, emphasis: { scaleSize: 8 }, data: [
-      { name: '库存正常', value: Number(data.summary.healthyStock) || 0 },
-      { name: '低库存', value: Number(data.summary.lowPositiveStock) || 0 },
-      { name: '零库存', value: Number(data.summary.zeroStock) || 0 },
-      { name: '订购点未配置', value: Number(data.summary.unconfiguredStock) || 0 }
-    ] }]
-  }, replace)
-}
-
-async function renderCharts({trend, health, replace}) {
-  if (!trend && !health) return
-  await nextTick()
-  if (trend && trendEl.value) renderTrend(replace)
-  if (health && healthEl.value) renderHealth(replace)
-  resizeCharts()
-}
-async function load({background = false} = {}) {
-  const token=++loadToken
+async function load({ background = false } = {}) {
+  const token = ++loadToken
   if (!background) {
     loading.value = true
     loadError.value = ''
+    updateRoute()
   }
   try {
-    const options = { silentError: background }
+    const options = { silentError: true }
     const [result, filters] = await Promise.all([
-      getStats({ ...scope, days: days.value, workshopCode: workshopCode.value }, options),
-      getFilters({ workshopCode: workshopCode.value }, options),
+      getStats({ ...scope, workshopCode: workshopCode.value, days: days.value }, options),
+      getFilters({ workshopCode: workshopCode.value }, options)
     ])
     if (token !== loadToken || (background && detailsVisible.value)) return
-    if(!result.data?.summary)throw new Error('统计接口未返回完整数据')
+    if (!result.data?.summary) throw new Error('统计接口未返回完整数据')
+    const trendChanged = JSON.stringify(data.value?.movementTrend) !== JSON.stringify(result.data.movementTrend)
+    if (!background || JSON.stringify(data.value) !== JSON.stringify({ ...result.data, generatedAt: data.value?.generatedAt })) data.value = result.data
     const nextAreas = filters.data?.areas || []
-    const types = filters.data?.partTypes || []
-    const nextTypes = usesArea.value ? types : types.filter(type => type && type !== '未填写')
-    const renderAll = !background || !loaded.value
-    const previousTrend = data.movementTrend
-    const previousSummary = data.summary
+    const nextTypes = filters.data?.partTypes || []
     if (!background || JSON.stringify(areas.value) !== JSON.stringify(nextAreas)) areas.value = nextAreas
     if (!background || JSON.stringify(partTypes.value) !== JSON.stringify(nextTypes)) partTypes.value = nextTypes
-    for (const [key, value] of Object.entries({...result.data, scopeBreakdown:result.data.scopeBreakdown || []})) {
-      if (!background || JSON.stringify(data[key]) !== JSON.stringify(value)) data[key] = value
-    }
-    loaded.value = true
     loadError.value = ''
-    await renderCharts({trend:renderAll || data.movementTrend !== previousTrend,
-      health:renderAll || data.summary !== previousSummary, replace:!background})
-  } catch(error) {
-    if (token === loadToken && (!background || !loadError.value && !detailsVisible.value)) {
-      loadError.value = loaded.value ? '统计加载失败，当前显示上次成功获取的数据。' : error.message || '统计加载失败。'
-    }
+    await nextTick()
+    if (token !== loadToken) return
+    if (trendChanged) drawTrend()
+    await loadRisk({ background })
+  } catch {
+    if (token === loadToken) loadError.value = data.value ? '统计刷新失败，当前显示上次读取的数据。' : '统计加载失败，请重试。'
   } finally {
-    if (token === loadToken && !background) loading.value = false
+    if (token === loadToken) loading.value = false
   }
 }
-useVisiblePageRefresh(() => load({background:true}), {
+useVisiblePageRefresh(() => load({ background: true }), {
   enabled: !isAppSurface(),
-  canRefresh: () => !loading.value && !detailsVisible.value,
-  intervalMs: 15000,
+  canRefresh: () => !loading.value && !riskLoading.value && !detailsVisible.value,
+  intervalMs: 15000
 })
-function resizeCharts() { trendChart?.resize(); healthChart?.resize() }
-onMounted(() => { window.addEventListener('resize', resizeCharts);document.addEventListener('fullscreenchange',fullscreenChanged);if(typeof ResizeObserver!=='undefined'){resizeObserver=new ResizeObserver(resizeCharts);resizeObserver.observe(screenEl.value)}load() })
-onBeforeUnmount(() => { loadToken++;detailToken++;window.removeEventListener('resize', resizeCharts);document.removeEventListener('fullscreenchange',fullscreenChanged);resizeObserver?.disconnect();trendChart?.dispose(); healthChart?.dispose() })
+onMounted(() => {
+  document.addEventListener('fullscreenchange', fullscreenChanged)
+  load()
+})
+onBeforeUnmount(() => {
+  loadToken++
+  riskToken++
+  detailToken++
+  document.removeEventListener('fullscreenchange', fullscreenChanged)
+  observer?.disconnect()
+  chart?.dispose()
+})
 </script>
 
 <style scoped>
-.statistics-workshop-summary{display:grid;gap:14px;padding:14px;margin:0}.statistics-workshop-summary>div{display:flex;justify-content:space-between;gap:12px}.statistics-workshop-summary dd{margin:0;font-weight:700}
-.statistics-page{--stats-ink:#172033;--stats-muted:#758095;--stats-line:#e3e7ed;color:var(--stats-ink);min-height:100%;padding:18px 22px 24px;background:#f4f5f7}
-.statistics-page.is-fullscreen{width:100%;height:100%;overflow:auto;padding:22px 28px;border-radius:0}
-.statistics-page .panel{border:1px solid var(--stats-line);border-radius:14px;background:#fff;box-shadow:0 4px 16px rgba(23,32,51,.035)}
-.statistics-filters{display:grid;grid-template-columns:repeat(3,minmax(150px,1fr)) auto;gap:10px;align-items:center;margin-bottom:16px;padding:12px 14px}
-.filter-actions{display:flex;justify-content:flex-end;gap:8px;white-space:nowrap}
-.statistics-charts{display:grid;grid-template-columns:minmax(300px,.9fr) minmax(0,1.5fr);gap:12px;margin-bottom:12px}
-.chart-card{min-width:0;overflow:hidden;padding:0}
-.chart-card>header,.table-card>header{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:15px 17px 8px}
-.chart-card h3,.table-card h3{margin:0;font-size:15px;font-weight:700}
-.chart-card header small,.table-card header span{display:block;margin-top:4px;color:#8791a0;font-size:11px}
-.health-content{display:grid;grid-template-columns:minmax(140px,.95fr) minmax(150px,1fr);align-items:center;gap:8px;padding:0 15px 12px}
-.chart-canvas{width:100%;height:230px}.health-canvas{height:210px}
-.health-legend{display:grid;gap:13px}.health-legend>div{display:grid;grid-template-columns:10px minmax(0,1fr) auto;gap:8px;align-items:center;color:#596579;font-size:12px}.health-legend i{width:9px;height:9px;border-radius:50%}.health-legend i.healthy{background:#20a477}.health-legend i.near{background:#f2b52b}.health-legend i.low{background:#d8333f}.health-legend i.unset{background:#8794a5}.health-legend strong{color:#172033;font-size:13px;font-variant-numeric:tabular-nums}
-.trend-tools{display:flex;align-items:center;gap:9px}.trend-tools>span{color:#687386;font-size:11px;white-space:nowrap}.trend-tools :deep(.el-segmented){--el-segmented-item-selected-bg-color:#c91f2c;--el-segmented-item-selected-color:#fff}.chart-card>footer{display:flex;align-items:center;gap:10px;padding:0 16px 13px;color:#7d8796;font-size:11px}.chart-card>footer strong{color:#172033;font-size:14px}.chart-empty{min-height:170px;display:flex;align-items:center;justify-content:center;padding:20px;color:#929baa;text-align:center;font-size:13px}
-.statistics-tables{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}.table-card{min-width:0;overflow:hidden;padding-bottom:6px}.table-card>header{min-height:56px}.table-card>header>div{min-width:0}.table-card :deep(.el-table){--el-table-header-bg-color:#f7f8fa;--el-table-header-text-color:#596579;--el-table-text-color:#263247;--el-table-border-color:#edf0f4;--el-table-row-hover-bg-color:#fafbfc;font-size:12px}.table-card :deep(.el-table th.el-table__cell){font-weight:650}.table-card :deep(.el-table td.el-table__cell),.table-card :deep(.el-table th.el-table__cell){padding:8px 0}.part-link{display:block;max-width:100%;padding:0;border:0;background:none;color:#263247;text-align:left;cursor:pointer}.part-link strong,.part-link small,.table-subline{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.part-link strong{font-size:12px;font-weight:650}.part-link small,.table-subline{margin-top:3px;color:#8791a0;font-size:11px}.low-quantity{color:#bd2630}.statistics-tables .table-card:last-child :deep(.el-table__body tr){cursor:pointer}
-.statistics-page button:focus-visible{outline:2px solid #409eff;outline-offset:2px}.statistics-page :deep(.el-empty__description p){color:#8791a0}.statistics-page :deep(.el-dialog){color:#172033}.statistics-page :deep(.el-pagination){margin-top:16px}
-@media(max-width:1180px){.statistics-charts{grid-template-columns:1fr}.chart-canvas{height:250px}}
-@media(max-width:820px){.statistics-tables{grid-template-columns:1fr}.statistics-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.filter-actions{grid-column:1/-1;justify-content:flex-start}}
-@media(max-width:560px){.statistics-page,.statistics-page.is-fullscreen{padding:12px}.statistics-filters{grid-template-columns:1fr}.filter-actions{grid-column:auto;justify-content:flex-start}.health-content{grid-template-columns:1fr;justify-items:center}.health-canvas{max-width:250px}.health-legend{width:100%;padding:0 8px 8px}.chart-card>header{align-items:flex-start}.trend-tools{align-items:flex-end;flex-direction:column;gap:4px}.chart-canvas{height:220px}}
+.statistics-page{--stats-ink:#172331;--stats-muted:#546171;--stats-line:#e1e5e9;--stats-accent:#b92239;display:grid;gap:14px;align-content:start;min-width:0;padding:18px 20px 24px;color:var(--stats-ink);background:#f4f5f7}
+.statistics-page.is-fullscreen{height:100%;overflow:auto}
+.panel-header,.workshop-card-title,.workshop-risks,.activity-footer,.stats-pagination{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.panel-header>span,.stats-pagination,.other-movements{margin:0;color:var(--stats-muted);font-size:12px}
+.heading-actions,.scope-filters,.risk-switch,.scope-switch{display:flex;gap:7px;align-items:center;flex-wrap:wrap}
+.stats-panel{min-width:0;border:1px solid var(--stats-line);border-radius:12px;background:white;overflow:hidden}
+.scope-panel{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;padding:12px 15px}
+.heading-actions{margin-left:auto}
+.scope-filters .el-select{width:175px}
+.scope-switch button,.risk-switch button{padding:7px 11px;border:1px solid transparent;border-radius:7px;background:#f3f5f7;color:#384758;font:inherit;font-size:13px;cursor:pointer}
+.scope-switch button[aria-pressed=true],.risk-switch button[aria-pressed=true]{border-color:#ebc3ca;background:#fff2f4;color:#a91e35;font-weight:700}
+.inherited-scope{display:flex;align-items:center;gap:10px;width:100%;color:var(--stats-muted);font-size:12px}
+.panel-header{min-height:50px;padding:12px 15px}
+.panel-header h2{margin:0;font-size:16px;line-height:1.25}
+.workshop-grid,.stock-metrics,.activity-metrics{display:grid;gap:10px;padding:0 15px 14px;grid-template-columns:repeat(3,minmax(0,1fr))}
+.workshop-card,.stock-metrics>div,.activity-metrics>button{min-width:0;padding:11px 13px;border:1px solid var(--stats-line);border-radius:9px;background:#fafbfc;color:inherit;text-align:left;font:inherit}
+.workshop-card{cursor:pointer}
+.workshop-card:hover{border-color:#d4a9b2;background:#fffafa}
+.workshop-card-title{color:#263548;font-size:14px}
+.workshop-count{display:flex;align-items:baseline;gap:6px;margin:5px 0 8px}
+.workshop-count b,.stock-metrics strong,.activity-metrics strong{font-size:25px;line-height:1.15;font-variant-numeric:tabular-nums}
+.workshop-count small,.workshop-risks,.stock-metrics span,.activity-metrics span{color:var(--stats-muted);font-size:12px}
+.workshop-risks{justify-content:flex-start;gap:8px 18px;flex-wrap:wrap}
+.workshop-risks strong,.zero-quantity{color:var(--stats-accent)}
+.stock-metrics{grid-template-columns:repeat(4,minmax(0,1fr))}
+.stock-metrics>div,.activity-metrics>button{display:grid;gap:4px}
+.activity-metrics>button:not(:disabled){cursor:pointer}
+.activity-metrics>button:not(:disabled):hover{border-color:currentColor}
+.stock-metrics .unit-total{font-size:14px;line-height:1.45;overflow-wrap:anywhere}
+.stats-content{display:grid;grid-template-columns:minmax(0, 2fr) minmax(305px, 1fr);align-items:start;gap:14px}
+.risk-switch{padding:0 15px 12px}
+.risk-switch strong{padding-left:4px;font-variant-numeric:tabular-nums}
+.risk-table :deep(.el-table__cell){padding:7px 0}
+.record-link{display:grid;gap:3px;width:100%;padding:0;border:0;background:none;color:#22384d;text-align:left;cursor:pointer;font:inherit}
+.record-link:hover,.type-link{color:var(--stats-accent)}
+.record-link strong{display:-webkit-box;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.4;overflow-wrap:anywhere}
+.record-link small,.record-location{color:var(--stats-muted);font-size:12px}
+.record-workshop,.record-location{display:block}
+.record-workshop{font-size:12px;font-weight:650}
+.stats-pagination{min-height:44px;padding:6px 15px;flex-wrap:wrap}
+.activity-metrics{grid-template-columns:repeat(2,minmax(0,1fr));padding-bottom:8px}
+.activity-metrics .incoming{background:#edf8f3;border-color:#d6eae1;color:#12664e}
+.activity-metrics .outgoing{background:#fff2f4;border-color:#f0dbe1;color:#a92238}
+.activity-metrics strong{font-size:22px}
+.activity-panel{align-self:stretch;display:flex;flex-direction:column}
+.activity-empty{display:grid;place-items:center;flex:1;min-height:75px;padding:12px 15px;color:var(--stats-muted);text-align:center;font-size:13px}
+.stats-trend{flex:1 0 155px;margin:2px 10px 0}
+.activity-footer{justify-content:flex-end;border-top:1px solid var(--stats-line);padding:8px 15px}
+.other-movements{padding:5px 15px 9px}
+.activity-panel :deep(.el-segmented){--el-segmented-item-selected-bg-color:#b92239;--el-segmented-item-selected-color:#fff}
+.stock-breakdown summary{padding:14px 15px;cursor:pointer}
+.statistics-page button:focus-visible,.stock-breakdown summary:focus-visible{outline:2px solid #377bbb;outline-offset:2px}
+@media(max-width:1050px){.stats-content{grid-template-columns:1fr}.activity-metrics{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:620px){.statistics-page{padding:12px 10px;gap:10px}.scope-panel{padding:10px}.scope-filters{width:100%}.scope-filters .el-select{width:auto;flex:1;min-width:120px}.scope-switch{gap:4px}.scope-switch button{padding:7px 8px;font-size:12px}.panel-header{flex-wrap:wrap;row-gap:7px}.workshop-grid{grid-template-columns:1fr;gap:7px}.workshop-card{display:grid;grid-template-columns:1fr auto;gap:5px 10px}.workshop-card-title{justify-content:flex-start;gap:5px}.workshop-count{margin:0}.workshop-count b{font-size:20px}.workshop-risks{grid-column:1/-1}.stock-metrics,.activity-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.risk-switch button{padding:6px 7px;font-size:12px}}
 </style>

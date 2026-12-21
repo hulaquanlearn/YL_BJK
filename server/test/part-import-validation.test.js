@@ -37,7 +37,7 @@ test('free-text storage without a location code is not treated as a duplicate sh
   assert.equal(errors.length, 0);
 });
 
-test('error workbook keeps every original row and adds actionable columns', async () => {
+test('error workbook keeps only rejected rows and the original row number and adds actionable columns', async () => {
   const source = new ExcelJS.Workbook();
   const sheet = source.addWorksheet('原粮车间备件台账');
   sheet.addRow(['物料编码', '物料名称', '六位库位码']);
@@ -53,11 +53,11 @@ test('error workbook keeps every original row and adds actionable columns', asyn
   const report = new ExcelJS.Workbook();
   await report.xlsx.load(reportBuffer);
   const result = report.worksheets[0];
-  assert.equal(result.rowCount, 3);
-  assert.equal(result.getRow(2).getCell(4).value, '通过');
-  assert.equal(result.getRow(3).getCell(4).value, '需修改');
-  assert.match(String(result.getRow(3).getCell(5).value), /011401/);
-  assert.match(String(result.getRow(3).getCell(6).value), /未占用货位/);
+  assert.equal(result.rowCount, 2);
+  assert.equal(result.getRow(2).getCell(1).value, 'B-002');
+  assert.equal(result.getRow(2).getCell(4).value, 3);
+  assert.match(String(result.getRow(2).getCell(5).value), /011401/);
+  assert.match(String(result.getRow(2).getCell(6).value), /未占用货位/);
 });
 
 test('free-text duplicate material/area/note is rejected but different storage notes remain separate', () => {

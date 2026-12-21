@@ -12,6 +12,9 @@ function listHandler(pool) {
     express: {Router:()=>router}, '../db':{pool},
     '../utils': {...utils, asyncHandler:fn=>fn},
     '../inventory-order-view': require('../src/inventory-order-view'),
+    '../business-record-archive': require('../src/business-record-archive'),
+    '../stock-movement-archive': require('../src/stock-movement-archive'),
+    '../inventory-count-photos': require('../src/inventory-count-photos'),
     '../inventory-guards': {}, '../auth':{requireRole:()=>()=>{}},
     '../workshop-scope': require('../src/workshop-scope'),
     '../qu-inventory-count': require('../src/qu-inventory-count'),
@@ -37,6 +40,7 @@ test('inventory orders page beyond 200 carries separate unfiltered status counts
   assert.deepEqual(calls[0].params,['raw_grain','2026-09-05']);
   assert.deepEqual(calls[2].params,['raw_grain','2026-09-05',20,220]);
   assert.match(calls[2].sql,/ORDER BY createTime DESC,id DESC LIMIT \? OFFSET \?/);
+  assert.ok(calls.slice(0,3).every(call=>call.sql.includes('business_record_archive')));
   assert.equal(body.data.length,1);
 });
 
@@ -47,4 +51,17 @@ test('legacy limit stays supported and explicit pageSize is capped', async () =>
   assert.equal(body.page,1);assert.equal(body.pageSize,80);assert.equal(body.summary.completed,0);
   await handler({user:{role:'admin'},query:{pageSize:'9999'}},{json:value=>body=value});
   assert.equal(body.pageSize,200);
+});
+
+test('a linked inventory order uses the exact number inside the authorized workshop', async () => {
+  const calls = [];
+  const handler = listHandler({ query: async (sql, params) => {
+    calls.push({ sql, params: [...params] });
+    if (sql.includes('AS completed')) return [[{ total: 0 }]];
+    if (sql.startsWith('SELECT COUNT')) return [[{ total: 0 }]];
+    return [[]];
+  } });
+  await handler({ user: { role:'brewing' }, query: { orderNo:' INV-105 ' } }, { json: value => value });
+  assert.ok(calls.every(call => call.sql.includes('workshop_code = ?') && call.sql.includes('inventoryNo = ?')));
+  assert.deepEqual(calls[0].params, ['brewing','INV-105']);
 });

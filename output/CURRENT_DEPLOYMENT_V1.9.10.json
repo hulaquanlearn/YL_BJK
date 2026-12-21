@@ -1,41 +1,488 @@
 {
-  "id": "professional-inspection-20261120-qu-r2",
+  "id": "inboxnav-20261221-071260133f8c",
   "status": "deployed-and-verified",
-  "at": "2026-11-20T02:40:50.907Z",
-  "checks": 9507,
-  "webFiles": 1072,
-  "changedWebFiles": 35,
-  "removedObsoleteWebFiles": 34,
-  "apiFiles": 3,
-  "restarted": [
-    "spare-parts-api"
-  ],
-  "protectedFiles": 2386,
-  "androidManifestPreserved": true,
-  "indexSha256": "439d54eb49d1781e9724dd450f0b386abf74a48ab9c8ba369d3e5bc16e9cdffd",
-  "rollback": "/opt/spare-parts/rollback/professional-inspection-20261120-qu-r2",
-  "integration": {
-    "status": "passed",
-    "checks": 63,
-    "productionAccounts": {
-      "allowed": 6,
-      "denied": 14,
-      "chengZishuoVerified": true
-    },
-    "temporaryMysqlRecords": 2,
-    "businessRowsUnchanged": true,
-    "counts": {
-      "issues": 0,
-      "photos": 0
-    }
-  },
-  "recycledStaging": "/opt/spare-parts/recycle-bin/professional-inspection-20261120-staging-1795142525284",
+  "at": "2026-12-21T14:00:32+08:00",
+  "baseline": "workbar-20261221-e9a820b724b7",
+  "indexSha256": "7b7b093031c0bd9112c51f6560f76751c677516d4b0fe42f8e22f25a05c56dea",
+  "changedWebFiles": 57,
+  "apiFiles": 0,
+  "packageJsonSha256": "1a49785539158f827467bab677858b532437c2f9082b47056a96fc09a1e8ef7b",
+  "sqlFiles": 0,
+  "rollback": "/opt/spare-parts/rollback/inboxnav-20261221-071260133f8c",
   "android": {
-    "id": "app-icons-20261120",
-    "at": "2026-11-20T07:57:07.769Z",
-    "version": "1.9.10-android.28",
-    "sha256": "564a9a909b76ccdf10f87a6ce12e68ab93b3977b541b5c498b7e40c0b8a145d0",
-    "rollback": "/opt/spare-parts/rollback/app-icons-20261120",
-    "status": "deployed-and-verified"
+    "at": "2026-12-20T23:10:11+08:00",
+    "version": "1.9.10-android.42",
+    "channel": "project",
+    "sha256": "31ed72a91f7876ae172fde6b78817f9441a54858f617f4a4318e6a9990763773",
+    "rollback": "/opt/spare-parts/rollback/android-20261220-42-31ed72a91f78"
+  },
+  "previousRecorded": {
+    "id": "workbar-20261221-e9a820b724b7",
+    "status": "deployed-and-verified",
+    "at": "2026-12-21T13:48:26+08:00",
+    "baseline": "working-20261221-204f5c9a18f7",
+    "indexSha256": "f66323dce39c3e727b1bf543e3f8b9ac4dd83bd891d48ea97d1cb7d6a75ff6ab",
+    "changedWebFiles": 56,
+    "apiFiles": 0,
+    "packageJsonSha256": "1a49785539158f827467bab677858b532437c2f9082b47056a96fc09a1e8ef7b",
+    "sqlFiles": 0,
+    "rollback": "/opt/spare-parts/rollback/workbar-20261221-e9a820b724b7",
+    "android": {
+      "at": "2026-12-20T23:10:11+08:00",
+      "version": "1.9.10-android.42",
+      "channel": "project",
+      "sha256": "31ed72a91f7876ae172fde6b78817f9441a54858f617f4a4318e6a9990763773",
+      "rollback": "/opt/spare-parts/rollback/android-20261220-42-31ed72a91f78"
+    },
+    "previousRecorded": {
+      "id": "working-20261221-204f5c9a18f7",
+      "status": "deployed-and-verified",
+      "at": "2026-12-21T13:43:32+08:00",
+      "baseline": "report-20261221-cd2efb11c78a",
+      "indexSha256": "b8489d4f55eaaf95f5552ec91239aefd4c1b89ca07113e21728f42fd650314fc",
+      "changedWebFiles": 56,
+      "apiFiles": 0,
+      "packageJsonSha256": "1a49785539158f827467bab677858b532437c2f9082b47056a96fc09a1e8ef7b",
+      "sqlFiles": 0,
+      "rollback": "/opt/spare-parts/rollback/working-20261221-204f5c9a18f7",
+      "android": {
+        "at": "2026-12-20T23:10:11+08:00",
+        "version": "1.9.10-android.42",
+        "channel": "project",
+        "sha256": "31ed72a91f7876ae172fde6b78817f9441a54858f617f4a4318e6a9990763773",
+        "rollback": "/opt/spare-parts/rollback/android-20261220-42-31ed72a91f78"
+      },
+      "previousRecorded": {
+        "id": "report-20261221-cd2efb11c78a",
+        "status": "deployed-and-verified",
+        "at": "2026-12-21T13:35:45+08:00",
+        "baseline": "login-20261220-78bd459e9611",
+        "indexSha256": "c5898bd03a5e1e348ef8161feb0c3e2b4ebfbf58d70f843120700c9fa12750bd",
+        "changedWebFiles": 56,
+        "apiFiles": 0,
+        "packageJsonSha256": "1a49785539158f827467bab677858b532437c2f9082b47056a96fc09a1e8ef7b",
+        "sqlFiles": 0,
+        "rollback": "/opt/spare-parts/rollback/report-20261221-cd2efb11c78a",
+        "android": {
+          "at": "2026-12-20T23:10:11+08:00",
+          "version": "1.9.10-android.42",
+          "channel": "project",
+          "sha256": "31ed72a91f7876ae172fde6b78817f9441a54858f617f4a4318e6a9990763773",
+          "rollback": "/opt/spare-parts/rollback/android-20261220-42-31ed72a91f78"
+        },
+        "previousRecorded": {
+          "id": "login-20261220-78bd459e9611",
+          "status": "deployed-and-verified",
+          "at": "2026-12-20T23:05:09+08:00",
+          "baseline": "review-20261220-2af653d04e5e",
+          "indexSha256": "8878986a5a3cd38458469c46f1245c439419434464860154aa0cb07622334557",
+          "changedWebFiles": 0,
+          "apiFiles": 1,
+          "apiSha256": {
+            "routes/auth.js": "78bd459e9611b4db5d510f6b30df7a094acbae2fcd66d5e07005fccc458c1490"
+          },
+          "packageJsonSha256": "1a49785539158f827467bab677858b532437c2f9082b47056a96fc09a1e8ef7b",
+          "sqlFiles": 0,
+          "rollback": "/opt/spare-parts/rollback/login-20261220-78bd459e9611",
+          "android": {
+            "at": "2026-12-20T23:10:11+08:00",
+            "version": "1.9.10-android.42",
+            "channel": "project",
+            "sha256": "31ed72a91f7876ae172fde6b78817f9441a54858f617f4a4318e6a9990763773",
+            "rollback": "/opt/spare-parts/rollback/android-20261220-42-31ed72a91f78"
+          },
+          "previousRecorded": {
+            "id": "review-20261220-2af653d04e5e",
+            "status": "deployed-and-verified",
+            "at": "2026-12-20T22:36:26+08:00",
+            "baseline": "audit-20261220-cf496034732b",
+            "indexSha256": "8878986a5a3cd38458469c46f1245c439419434464860154aa0cb07622334557",
+            "changedWebFiles": 56,
+            "apiFiles": 4,
+            "apiSha256": {
+              "raw-staff-access.js": "929134db7773a4be57b4e89ae1bca7b2797dc73ed2f5f839ffb15e17bb1b7de7",
+              "workshop-scope.js": "3bf168844c96df65c8fec63f0310eb7f2c497463fc7b627e21bce13c2e348177",
+              "fire-records-export.js": "0fef4d522de45e38bc8f05f9ae03c54465a8a32f4f2a623e3702818e47468c34",
+              "inquiry-intent.js": "5b0ee45249a8f1fe3e342917be27b470b0ba3dff23e9015b0ce0ecda16a200d1"
+            },
+            "packageJsonSha256": "1a49785539158f827467bab677858b532437c2f9082b47056a96fc09a1e8ef7b",
+            "sqlFiles": 0,
+            "rollback": "/opt/spare-parts/rollback/review-20261220-2af653d04e5e",
+            "previousRecorded": {
+              "id": "audit-20261220-cf496034732b",
+              "status": "deployed-and-verified",
+              "at": "2026-12-20T21:56:49+08:00",
+              "baseline": "ledger-20261220-ad3736292871",
+              "indexSha256": "e7cf9dd88d0995d93258fe1c80c9eebb991cb00592c8b079ad4bbc4bea6a8ab8",
+              "changedWebFiles": 58,
+              "apiFiles": 5,
+              "apiSha256": {
+                "routes/fire-inspection.js": "b69880a405e49aa43379ad22df107e8a07acd416c9c3ba98dfdd8ce3ce9f6f32",
+                "fire-query.js": "f4a3488c78f764776cd375b2da685147dbd56a5e447c877584e6800b2000d7e1",
+                "fire-store.js": "743ebc276bfb083a5eaf8d5d0204f12ba2f018a87c19ce953e7601a334a5ad19",
+                "fire-month-recycle.js": "320de450e20b3713409a0c45e738a1f6595fdd041fae9904711ffdb589a5b6c6",
+                "business-data-catalog.js": "51a944f2014541a4097be128972fa8406229007a7a5ef1fc57321550c8add316"
+              },
+              "sqlFiles": 2,
+              "rollback": "/opt/spare-parts/rollback/audit-20261220-cf496034732b",
+              "previousRecorded": {
+                "id": "ledger-20261220-ad3736292871",
+                "status": "deployed-and-verified",
+                "at": "2026-12-20T21:27:03+08:00",
+                "baseline": "mobile-dialogs-20261220-c41a84d204e4",
+                "indexSha256": "b4addad17653e7db7c3272938af3016f6b29f272a2156b15bb20793f5aa4875d",
+                "changedWebFiles": 57,
+                "apiFiles": 4,
+                "apiSha256": {
+                  "fire-import.js": "4dfee1a3f385aaf699ad55c9b6a887a449d25237a962e5847afc2cbe98deac89",
+                  "import-workbook.js": "ce69ee65a7b1459586d3bf2b8943f01f42ca66a9ae0e3bf8bbecbd18bfaa1011",
+                  "routes/parts.js": "4ec91a21ba7d47f96a051d8ac31712be44e7ca120320627ee86b14a1b0e94163",
+                  "routes/fire-inspection.js": "e9e6286aedf77aaa3e38c0e61b76d58995813c80aecc466064cd94f19b5a4a5f"
+                },
+                "rollback": "/opt/spare-parts/rollback/ledger-20261220-ad3736292871",
+                "previousRecorded": {
+                  "id": "desktop-dialogs-20261220-08f117bce36e",
+                  "status": "deployed-and-verified",
+                  "at": "2026-12-20T21:14:22+08:00",
+                  "baseline": "qqmail-20261220-3cd23ae1e311",
+                  "indexSha256": "d3d8b231aac9d39667bf5aa2a9e99cc70bb7512eefeaa3e3a1830cb293d6d5dd",
+                  "changedWebFiles": 57,
+                  "rollback": "/opt/spare-parts/rollback/desktop-dialogs-20261220-08f117bce36e",
+                  "previousRecorded": {
+                    "id": "maintenance-word-20261220-word779aac88dbf0",
+                    "status": "deployed-and-verified",
+                    "at": "2026-12-20T20:48:24+08:00",
+                    "baseline": "repair-dual-20261220-android38",
+                    "indexSha256": "552e498a9c938e8e47bdeb89dd614075d17949ea88580f8c45221560887856cf",
+                    "changedWebFiles": 58,
+                    "apiFiles": 7,
+                    "apiSha256": {
+                      "app.js": "e2273378a0952a75d15b0447dc95c5c39e3c276aaab0508dcf934440c0ccb19d",
+                      "maintenance-records-schema.js": "dfbcbcad4ad77a49cab36ec0c482b7a964201e85910d52d24c15e54419423ba7",
+                      "maintenance-records-store.js": "798e0b91492f2bfb524c45b8f24641c03032490bb1726d689406d75c2bfd5027",
+                      "routes/maintenance-records.js": "aa0a91637cb5972d7a93aff5faa5e9ee290362356c69886f4e49e37bbd4ad921",
+                      "maintenance-standards.js": "255af4c5fdff8090d52d35512d2bf6a2ec187fe427859b7ff332106d5147698e",
+                      "maintenance-standard-word.js": "aa17b1cd84db724b18163f0f45e47f3ba975c8cdfc8d3c903a68aa7a82e113ba",
+                      "maintenance-standard-template.json": "2db1f9d39fa1aed7f8161829ea48a271188bcf52bf6eff7f485949e5296b0265"
+                    },
+                    "restarted": [
+                      "spare-parts-api"
+                    ],
+                    "rollback": "/opt/spare-parts/rollback/maintenance-word-20261220-word779aac88dbf0",
+                    "recycledStaging": "/opt/spare-parts/recycle-bin/maintenance-word-20261220-word779aac88dbf0",
+                    "androidManifestPreserved": true,
+                    "android": {
+                      "id": "android39-profile-20261220",
+                      "version": "1.9.10-android.39",
+                      "sha256": "51b7bd1fe1dc1d6cd9000c150946f283ce885ae3d95e8bcfa71f0b8945c36880",
+                      "rollback": "/opt/spare-parts/rollback/android39-profile-20261220",
+                      "status": "deployed-and-verified"
+                    },
+                    "verification": {
+                      "server": 808,
+                      "web": 1132,
+                      "overlayRetest": 189,
+                      "anonymous401": 4,
+                      "realDevice": false,
+                      "productionSampleRecords": false
+                    },
+                    "previousRecordedSnapshot": {
+                      "id": "repair-dual-20261220-android38",
+                      "status": "deployed-and-verified",
+                      "at": "2026-12-20T20:14:06+08:00",
+                      "baseline": "repair-fields-20261220-sitede5d9b7985d5",
+                      "indexSha256": "50240889bebc2b53a0be1cd720f592fb0aaae34445a43971e2e927c97bca096a",
+                      "changedWebFiles": 0,
+                      "apiFiles": 5,
+                      "apiSha256": {
+                        "repair-alerts.js": "d302f6935ed898edf5af1eda441e53cbfd801fbb66d565d3480f36237f3644e5",
+                        "repair-push.js": "c52fe15cebd3bcc2f00ff0c20a1d8aff213e1b171fe87c00f4bc54a757453c36",
+                        "repair-orders.js": "f726fd639e6d804d0a8d6a75b54ec5bb49fd608cbebb5be832109faf89472dad",
+                        "routes/repair-orders.js": "7c90df26621758664d3558d2130ac68412e35c0c202610586eae4c2a215bbe78",
+                        "app.js": "aee53ccc4843cadb456e5714e3143de1c7b284d0a66eba3d578ea60bce06da29"
+                      },
+                      "restarted": [
+                        "spare-parts-api"
+                      ],
+                      "rollback": "/opt/spare-parts/rollback/repair-dual-20261220-android38",
+                      "recycledStaging": "/opt/spare-parts/recycle-bin/repair-dual-20261220-android38",
+                      "androidManifestPreserved": false,
+                      "android": {
+                        "id": "repair-dual-20261220-android38",
+                        "version": "1.9.10-android.38",
+                        "sha256": "1c737d9ec9d70697f7f3ac7ddaf8dbd5b48bee577258ca46346720795b90715a",
+                        "rollback": "/opt/spare-parts/rollback/repair-dual-20261220-android38",
+                        "status": "deployed-and-verified"
+                      },
+                      "verification": {
+                        "server": 805,
+                        "androidAlerts": 22,
+                        "androidNavigation": 50,
+                        "androidStartup": 76,
+                        "androidUpdate": 44,
+                        "androidFiling": 118,
+                        "anonymous401": 5,
+                        "realDevice": false,
+                        "realMail": false
+                      },
+                      "previousRecordedSnapshot": {
+                        "id": "repair-fields-20261220-sitede5d9b7985d5",
+                        "status": "deployed-and-verified",
+                        "at": "2026-12-20T19:50:09+08:00",
+                        "baseline": "repair-management-20261220-hub6f3bd698c167",
+                        "indexSha256": "50240889bebc2b53a0be1cd720f592fb0aaae34445a43971e2e927c97bca096a",
+                        "changedWebFiles": 58,
+                        "apiFiles": 7,
+                        "apiSha256": {
+                          "maintenance-records-export.js": "fe3832579bb50163cb6add402154be93a25f4ba6260d3e5f631bc0eb29437a5a",
+                          "maintenance-records-store.js": "79a33664fefa46cf160b0c64aa5d16a0374b9aae45a1a8002b61632194f80916",
+                          "maintenance-records.js": "abe373ad6897fe8dbc5fdb7eb95ba9d42a162e6143ef3ef9d1742a0aab707dc8",
+                          "repair-orders.js": "2c0cfe63ad2e10da72a23e02de4f96cfea339e9bccbe0277218732d306a14484",
+                          "repair-scope.js": "ba24960bb8f791a2eb6abecc2a2fc9aaacf1c0248d4a97cb34bf400f73944d7d",
+                          "routes/maintenance-records.js": "faef05d6eb6260e69db399bc7198b58fdea029c7c72e5305fc8314edfbf1e251",
+                          "routes/repair-orders.js": "a7082c2f639afe5e40c4713a9b18e3611695e394108aca5f9609dbd9d728d548"
+                        },
+                        "migration": "repair_orders.site_json JSON NULL",
+                        "restarted": [
+                          "spare-parts-api"
+                        ],
+                        "rollback": "/opt/spare-parts/rollback/repair-fields-20261220-sitede5d9b7985d5",
+                        "recycledStaging": "/opt/spare-parts/recycle-bin/repair-fields-20261220-sitede5d9b7985d5",
+                        "androidManifestPreserved": true,
+                        "android": {
+                          "id": "repair-scope-20261217-wsb3831d68e866",
+                          "version": "1.9.10-android.37",
+                          "sha256": "ae6f35538721bfdfec67573634509ddb0e9478f639c14be33ac659b35b71f180",
+                          "rollback": "/opt/spare-parts/rollback/repair-scope-20261217-wsb3831d68e866",
+                          "status": "deployed-and-verified"
+                        },
+                        "verification": {
+                          "web": 1132,
+                          "server": 795,
+                          "serverTargeted": 77,
+                          "preview": "synthetic desktop and mobile",
+                          "publicPages": 3,
+                          "anonymous401": 6,
+                          "workshopScopes": true
+                        },
+                        "previousRecordedSnapshot": {
+                          "id": "repair-management-20261220-hub6f3bd698c167",
+                          "status": "deployed-and-verified",
+                          "at": "2026-12-20T19:32:42+08:00",
+                          "baseline": "repair-history-20261217-rr80fb36688b74",
+                          "indexSha256": "af6d925ed4564a52cfc70d32eca3580a6eac523601ee1aa59a92a8f91879f155",
+                          "changedWebFiles": 58,
+                          "apiFiles": 3,
+                          "apiSha256": {
+                            "maintenance-records-store.js": "1b250c1ea1fb5f806caf11f9fe53b9ac2236414f6946355fbb09478a5f06f58f",
+                            "maintenance-records.js": "79b4be3fe776f66f66dd9bc7c13b36f8546146b7c087754fee867f45745a7f9f",
+                            "repair-orders.js": "636cf285c9aac3ea1b0cbdc4d50db3a0c78bd71deb452160945ac6a88492dec3"
+                          },
+                          "restarted": [
+                            "spare-parts-api"
+                          ],
+                          "rollback": "/opt/spare-parts/rollback/repair-management-20261220-hub6f3bd698c167",
+                          "recycledStaging": "/opt/spare-parts/recycle-bin/repair-management-20261220-hub6f3bd698c167",
+                          "androidManifestPreserved": true,
+                          "android": {
+                            "id": "repair-scope-20261217-wsb3831d68e866",
+                            "version": "1.9.10-android.37",
+                            "sha256": "ae6f35538721bfdfec67573634509ddb0e9478f639c14be33ac659b35b71f180",
+                            "rollback": "/opt/spare-parts/rollback/repair-scope-20261217-wsb3831d68e866",
+                            "status": "deployed-and-verified"
+                          },
+                          "verification": {
+                            "webTestsPassed": 1131,
+                            "apiTestsPassed": 793,
+                            "apiRelatedTestsPassed": 75,
+                            "liveFiles": 61,
+                            "anonymousDenials": 6
+                          },
+                          "previousRecordedSnapshot": {
+                            "id": "repair-history-20261217-rr80fb36688b74",
+                            "status": "deployed-and-verified",
+                            "at": "2026-12-17T14:31:45+08:00",
+                            "baseline": "repair-scope-20261217-wsb3831d68e866",
+                            "batches": [
+                              "repair-records-20261217-rr80fb36688b74",
+                              "repair-history-20261217-rr80fb36688b74"
+                            ],
+                            "indexSha256": "6489ddb19c39127c426f1f4f7c6c4ccdf860800961eb282cc3dd63f651ac219c",
+                            "changedWebFiles": 57,
+                            "apiFiles": 10,
+                            "apiSha256": {
+                              "maintenance-knowledge-feedback.js": "d12e1daee0f39310fc121e8048551d374dc73ae4b2b30142d82c8c2e1587fcc6",
+                              "maintenance-records-export.js": "df35ff9e70b47730f8e49e4d3954b3876788c555929116d1b5c3ce05de696862",
+                              "maintenance-records-schema.js": "5bda6b1de978333ecfda3f6d57145d8a911fedeb8d46fbc5e451061895a50600",
+                              "maintenance-records-store.js": "2047cd5515474a849149386903687115c21583252b836eb7a9661a759754a540",
+                              "maintenance-records.js": "a889abe15bb2ea849b5b6f52c99761c8d9110e4a1f586022348afc3a779eb5cb",
+                              "maintenance-references.js": "ce0417d975a1eb019c00b6f5cdc4096002db8740fffb502fbd28c55b2a3bf0c5",
+                              "repair-orders.js": "30718463f645b7de253741d6bfc8a2edc7cf11ec113d822e7347c6d1c1814ae8",
+                              "repair-scope.js": "b915712b9c98ab97db3886beadcecd33a1f8833f73c4dce699e086c0ecfc75a8",
+                              "routes/maintenance-records.js": "147d03b96c940c9c055a85d0d75f1224ad5e6e5b7f96ff328890b6828b1f9453",
+                              "routes/repair-orders.js": "5def9ada0871fc2874fbc5193585104aa70f7e63cd008ad67841a542c7176438"
+                            },
+                            "restarted": [
+                              "spare-parts-api"
+                            ],
+                            "rollback": "/opt/spare-parts/rollback/repair-history-20261217-rr80fb36688b74",
+                            "mainRollback": "/opt/spare-parts/rollback/repair-records-20261217-rr80fb36688b74",
+                            "recycledStaging": "/opt/spare-parts/recycle-bin/repair-history-20261217-rr80fb36688b74",
+                            "mainRecycledStaging": "/opt/spare-parts/recycle-bin/repair-records-20261217-rr80fb36688b74",
+                            "androidManifestPreserved": true,
+                            "android": {
+                              "id": "repair-scope-20261217-wsb3831d68e866",
+                              "version": "1.9.10-android.37",
+                              "sha256": "ae6f35538721bfdfec67573634509ddb0e9478f639c14be33ac659b35b71f180",
+                              "rollback": "/opt/spare-parts/rollback/repair-scope-20261217-wsb3831d68e866",
+                              "status": "deployed-and-verified"
+                            },
+                            "verification": {
+                              "webTestsPassed": 1129,
+                              "webMaintenanceTestsPassed": 12,
+                              "apiTestsPassedBeforeHistoryPatch": 791,
+                              "apiRelatedTestsPassed": 52,
+                              "liveFiles": 67,
+                              "anonymousDenials": 6
+                            },
+                            "previousRecordedSnapshot": {
+                              "id": "repair-scope-20261217-wsb3831d68e866",
+                              "status": "deployed-and-verified",
+                              "at": "2026-12-17T14:14:35+08:00",
+                              "baseline": "messages-20261216-a0efb40abd70",
+                              "indexSha256": "20e74259c38651a26cb83b4e3154179160c2d57b901a13df970d1877b6a4eb61",
+                              "changedWebFiles": 57,
+                              "apiFiles": 15,
+                              "apiSha256": {
+                                "maintenance-assistant.js": "7a15b4ea7a33fccd9f0485c50ef7685a8ccc265c6c80d46d55fbea18a5733a78",
+                                "maintenance-corrections.js": "aab6c5d84a5e52d56c984581ac549d5d6951153dfaada6788f6d2bb6f8115c68",
+                                "maintenance-knowledge-feedback.js": "d98c92e94420821ce20edb5214069e9890841fd7ee20154c4538991113f50f8c",
+                                "maintenance-records-export.js": "3c9fd3f932272ba8a73c2d67dd97fd8247e7855a9fdcf89c5cdd8f3f8b3d0ba1",
+                                "maintenance-records-schema.js": "9b83a559dce99c042f79669e9b3ff3241de3d0ef14296b5c75094145f867d9c5",
+                                "maintenance-records-store.js": "9593ba44bc47a4c4a989b389f9643c5ce53fc8c7af620f76c2eb6f471f1e1a14",
+                                "maintenance-records.js": "b48202a9f426292ac11f787d189200096a52fe4b24ee86d9dc9ccde9b0d4ff67",
+                                "maintenance-references.js": "668382190145ab8a47f67957369292eb51572a78bfcc8a9fe8a5c3e37c7fdef1",
+                                "messages.js": "b7a117834a043a6f6f580ecff3e093c65d11a1ac3b124bc0979c745404a3a890",
+                                "repair-orders.js": "22d1515f04b03d5079bcbd525161cef66e84dea30ccbf275d4ed0bb55d1f1d6b",
+                                "repair-push.js": "a179acd8d83be7a06dce71ba6664ff203d0d65052c823fd084ab51da1711510d",
+                                "routes/inquiry.js": "9c1e91e0f79267727dfce5920338f423018d4c0b6658dafd62bfb135bc6bc3f8",
+                                "routes/maintenance-records.js": "e74a3d7484227b1de980faec11d24df5a4d4a105bcc2798a6f88a594132617c9",
+                                "routes/repair-orders.js": "7261c6d502eb5bc54a239c88922af4498b038752f971ba806ce50fa16581c0ea",
+                                "repair-scope.js": "0b4d4f497452bc8e1b4cfe3b655af61d45b01c16537b4f07ab5cccc3ebef2dd7"
+                              },
+                              "restarted": [
+                                "spare-parts-api"
+                              ],
+                              "rollback": "/opt/spare-parts/rollback/repair-scope-20261217-wsb3831d68e866",
+                              "recycledStaging": "/opt/spare-parts/recycle-bin/repair-scope-20261217-wsb3831d68e866",
+                              "androidManifestPreserved": false,
+                              "android": {
+                                "id": "repair-scope-20261217-wsb3831d68e866",
+                                "version": "1.9.10-android.37",
+                                "sha256": "ae6f35538721bfdfec67573634509ddb0e9478f639c14be33ac659b35b71f180",
+                                "rollback": "/opt/spare-parts/rollback/repair-scope-20261217-wsb3831d68e866",
+                                "status": "deployed-and-verified"
+                              },
+                              "verification": {
+                                "webTestsPassed": 1129,
+                                "apiRelatedTestsPassed": 788,
+                                "androidSource": 8,
+                                "emulator": 334,
+                                "liveFiles": 74,
+                                "anonymousDenials": 6
+                              },
+                              "previousRecordedSnapshot": {
+                                "id": "fix-home-20261212-9430be3ef94b",
+                                "status": "deployed-and-verified",
+                                "at": "2026-12-12T16:41:53+08:00",
+                                "baseline": "home-20261212-15b27ad2cd02",
+                                "indexSha256": "df952a750d3ceb6465c72b6caaf027be1b649cbf7e07d1c461b60841006e1e82",
+                                "webEntryAndScripts": 89,
+                                "changedWebFiles": 57,
+                                "apiFiles": 3,
+                                "apiSha256": {
+                                  "routes/inquiry.js": "2cf2423e8baccbbda4864efc46758f984a9db33ce8fc3545d6f8e641c6f6bd3e",
+                                  "inquiry-quantity.js": "8e875212edfa1a0d65bfbde4e367682c9e052f0bb319d701d58bee2efb215786",
+                                  "inquiry-intent.js": "5f8cc5e152576f2484a10b32fe404bf4d85350b1a450bbedac017b8bc3a1059d"
+                                },
+                                "restarted": [
+                                  "spare-parts-api"
+                                ],
+                                "rollback": "/opt/spare-parts/rollback/fix-home-20261212-9430be3ef94b",
+                                "recycledStaging": "/opt/spare-parts/recycle-bin/fix-home-20261212-9430be3ef94b",
+                                "androidManifestPreserved": true,
+                                "android": {
+                                  "id": "android-workbench-20261212-34",
+                                  "version": "1.9.10-android.34",
+                                  "sha256": "ec58a7b75df6426d43572c7970a1ea7f4fc6987d653096c08c9698d9eb577665",
+                                  "rollback": "/opt/spare-parts/rollback/android-workbench-20261212-34",
+                                  "status": "deployed-and-verified"
+                                },
+                                "verification": {
+                                  "webTestsPassed": 1088,
+                                  "webExcluded": [
+                                    "web-runtime.test.mjs"
+                                  ],
+                                  "apiRelatedTestsPassed": 107,
+                                  "publicHashes": 96,
+                                  "anonymousDenials": 4,
+                                  "liveAccountTested": false,
+                                  "liveModelTested": false
+                                },
+                                "previousRecordedSnapshot": {
+                                  "id": "professional-inspection-20261120-qu-r2",
+                                  "status": "deployed-and-verified",
+                                  "at": "2026-11-20T02:40:50.907Z",
+                                  "checks": 9507,
+                                  "webFiles": 1072,
+                                  "changedWebFiles": 35,
+                                  "removedObsoleteWebFiles": 34,
+                                  "apiFiles": 3,
+                                  "restarted": [
+                                    "spare-parts-api"
+                                  ],
+                                  "protectedFiles": 2386,
+                                  "androidManifestPreserved": true,
+                                  "indexSha256": "439d54eb49d1781e9724dd450f0b386abf74a48ab9c8ba369d3e5bc16e9cdffd",
+                                  "rollback": "/opt/spare-parts/rollback/professional-inspection-20261120-qu-r2",
+                                  "integration": {
+                                    "status": "passed",
+                                    "checks": 63,
+                                    "productionAccounts": {
+                                      "allowed": 6,
+                                      "denied": 14,
+                                      "chengZishuoVerified": true
+                                    },
+                                    "temporaryMysqlRecords": 2,
+                                    "businessRowsUnchanged": true,
+                                    "counts": {
+                                      "issues": 0,
+                                      "photos": 0
+                                    }
+                                  },
+                                  "recycledStaging": "/opt/spare-parts/recycle-bin/professional-inspection-20261120-staging-1795142525284",
+                                  "android": {
+                                    "id": "android-workbench-20261210-33",
+                                    "at": "2026-12-10T01:24:08.696Z",
+                                    "version": "1.9.10-android.33",
+                                    "sha256": "94a6b5bbfb961d2f30a2aa2eeece6e148d27f22cd1ef56f8384a6d3f74565fa3",
+                                    "rollback": "/opt/spare-parts/rollback/android-workbench-20261210-33",
+                                    "status": "deployed-and-verified"
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
   }
 }

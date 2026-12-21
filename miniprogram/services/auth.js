@@ -16,7 +16,7 @@ function clearSession() {
 }
 function isAdmin() { return getUser()?.role === 'admin'; }
 function isViewer() { return getUser()?.role === 'viewer'; }
-function requireWrite(allowed = canEditAnyWorkshop()) {
+function requireWrite(allowed = canEditWorkshop(userWorkshopCode())) {
   if (allowed) return true;
   wx.showModal({ title:'权限不足', content:'当前账号不能修改备件；盘点请到盘点页。', showCancel:false });
   return false;
@@ -27,17 +27,23 @@ function userWorkshopCode() {
 }
 function canEditAnyWorkshop() { return isAdmin() || Boolean(WORKSHOP_ROLES[getUser()?.role]); }
 function canEditWorkshop(workshopCode) {
-  return isAdmin() || (Boolean(WORKSHOP_ROLES[getUser()?.role]) && WORKSHOP_ROLES[getUser().role] === String(workshopCode || ''));
+  const user = getUser();
+  return isAdmin() || (Boolean(WORKSHOP_ROLES[user?.role]) && WORKSHOP_ROLES[user.role] === String(workshopCode || '')
+    && !['read','deny'].includes(user.featurePermissions?.inventory));
 }
 function isRawEmployee(user = getUser()) { return user?.role === 'viewer' && user.staffWorkshopCode === 'raw_grain' && user.staffPosition !== 'shift_leader'; }
 function staffPositionLabel(user) { return ({employee:'员工',maintenance:'维修人员（车间）',manufacturer_maintenance:'维修人员（厂家）',group_leader:'线长 / 组长',shift_leader:'班长 / 工段长'})[user?.staffPosition] || '人员'; }
+function canReadInventoryOrders() {
+  if (isAdmin()) return true;
+  if (isRawEmployee() || getUser()?.featurePermissions?.['inventory-count'] === 'deny') return false;
+  return Boolean(userWorkshopCode()) && (isViewer() || Object.hasOwn(WORKSHOP_ROLES, getUser()?.role));
+}
 function canSubmitInventory() {
-  if (isRawEmployee()) return false;
-  return canEditAnyWorkshop() || (isViewer() && Boolean(userWorkshopCode()));
+  return isAdmin() || (canReadInventoryOrders() && getUser()?.featurePermissions?.['inventory-count'] !== 'read');
 }
 function requireInventorySubmit() {
   if (canSubmitInventory()) return true;
-  wx.showModal({ title:'权限不足', content:'请先由管理员分配所属车间，才能提交盘点单。', showCancel:false });
+  wx.showModal({ title:'权限不足', content:canReadInventoryOrders() ? '当前账号只能查看盘点记录，不能提交实盘。' : '请联系管理员核对所属车间及盘点权限。', showCancel:false });
   return false;
 }
 
@@ -56,7 +62,7 @@ function requireLogin(options = {}) {
   }
   const pages = typeof getCurrentPages === 'function' ? getCurrentPages() : [];
   const route = pages[pages.length - 1]?.route;
-  if (isRawEmployee() && route && !['pages/login/login','pages/home/home','pages/index/index','pages/detail/detail','pages/locationGuide/locationGuide','pages/webview/webview','pages/account/account'].includes(route)) {
+  if (isRawEmployee() && route && !['pages/login/login','pages/home/home','pages/index/index','pages/detail/detail','pages/locationGuide/locationGuide','pages/webview/webview','pages/account/account','pages/messages/messages'].includes(route)) {
     wx.reLaunch({url:'/pages/home/home'});
     return false;
   }
@@ -69,10 +75,10 @@ function requireLogin(options = {}) {
     });
     return false;
   }
-  if (options.editor && !canEditAnyWorkshop()) {
+  if (options.editor && !(options.inventory ? canEditWorkshop(userWorkshopCode()) : canEditAnyWorkshop())) {
     wx.showModal({
       title: '无权限',
-      content: '当前账号没有备件修改权限',
+      content: options.inventory ? '当前账号没有备件修改权限' : '当前账号无权管理账号',
       showCancel: false,
       complete: () => wx.navigateBack({ fail: () => wx.reLaunch({ url: '/pages/home/home' }) })
     });
@@ -81,7 +87,15 @@ function requireLogin(options = {}) {
   return true;
 }
 
+function canRepair(user=getUser(),write=false) {
+  if(user?.role==='admin')return true;
+  if (isRawEmployee(user)) return false;
+  const rule=user?.featurePermissions?.['repair-orders'];
+  const scope=user?.role==='viewer'?user.staffWorkshopCode:user?.role;
+  return Object.hasOwn(WORKSHOP_ROLES,scope) && rule!=='deny' && !(write&&rule==='read');
+}
 module.exports = {
+  canRepair,
   isRawEmployee,
   staffPositionLabel,
   getToken,
@@ -94,6 +108,7 @@ module.exports = {
   userWorkshopCode,
   canEditAnyWorkshop,
   canEditWorkshop,
+  canReadInventoryOrders,
   canSubmitInventory,
   requireInventorySubmit,
   goLogin,

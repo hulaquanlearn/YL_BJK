@@ -18,6 +18,7 @@ const { requireAuth, requireAssetAuth, assertAuthConfig } = require('./auth');
 const { privateResponse, createAccessLimits } = require('./data-protection');
 const { enforceReadOnly } = require('./workshop-scope');
 const { partAssetReadScope } = require('./part-asset-permissions');
+const featurePermissions = require('./feature-permissions');
 
 assertAuthConfig();
 
@@ -53,7 +54,10 @@ app.get('/api/health', async (_req, res) => {
 });
 
 app.use('/api/auth', authRouter);
+app.use('/api/auth/avatar',requireAuth,accessLimits.account,require('./avatar').router(pool));
+require('./repair-alerts').mount(app,pool,accessLimits);
 app.use('/api', requireAuth);
+app.use('/api', featurePermissions.enforceFeaturePermissions);
 app.use('/api', require('./ai-channels').router());
 app.use('/api', require('./ai-channels').middleware());
 app.use('/api', require('./ai-call-audit').auditMiddleware());
@@ -62,22 +66,32 @@ app.use('/api', require('./ai-call-audit').auditMiddleware());
 app.use('/api/fire-inspection', accessLimits.account, accessLimits.hourly,
   (req, res, next) => /\/export$/.test(req.path) ? accessLimits.download(req, res, next) : next(),
   require('./routes/fire-inspection').createRouter(pool));
+app.use('/api/messages', accessLimits.account, accessLimits.hourly, require('./routes/messages').createRouter(pool));
 // Independent technician policy; inventory write grants remain unchanged.
+app.use('/api/repair-orders', accessLimits.account, accessLimits.hourly, require('./routes/repair-orders').createRouter(pool));
 app.use('/api/maintenance-records', accessLimits.account, accessLimits.hourly,
-  (req,res,next)=>req.path==='/export'?accessLimits.download(req,res,next):next(),
+  (req,res,next)=>(req.path==='/export'||/^\/standards\/\d+\/export\/?$/i.test(req.path))?accessLimits.download(req,res,next):next(),
   require('./routes/maintenance-records').createRouter());
 app.use('/api/professional-inspection', accessLimits.account, accessLimits.hourly,
   (req,res,next)=>req.path==='/export'?accessLimits.download(req,res,next):next(),
   require('./routes/professional-inspection').createRouter());
 app.use('/api', require('./raw-staff-access').enforceRawEmployeeAccess);
 app.use('/api', accessLimits.account, accessLimits.hourly);
-app.use('/api', (req, res, next) => /\/(download|preview|import-template|export)$/.test(req.path)
-  ? accessLimits.download(req, res, next) : next());
+app.use('/api', (req, res, next) => {
+  // PDF.js requests independent pieces, not a new download for each page.
+  // Auth, feature/workshop permissions, IP/account minute/hour limits remain.
+  const previewRange = req.method === 'GET' && /^\/knowledge\/\d+\/preview$/.test(req.path)
+    && /^bytes=\d*-\d*$/.test(req.headers.range || '');
+  return !previewRange && /\/(download|preview|import-template|export)$/.test(req.path)
+    ? accessLimits.download(req, res, next) : next();
+});
 app.use('/api/data-management', require('./routes/data-management').createRouter());
 app.use('/api/robot-program', require('./routes/robot-program').createRouter());
 app.use('/api/personal-usage', require('./routes/personal-usage').createRouter());
 app.use('/api/control-passwords', require('./routes/control-passwords').createRouter());
+app.use('/api/tool-ledger', require('./routes/tool-ledger').createRouter(pool));
 app.use('/api', enforceReadOnly);
+app.use('/api/users/feature-permissions', require('./routes/feature-permissions').createRouter(pool));
 app.use('/api/users', usersRouter);
 app.use('/api', partsRouter);
 app.use('/api', inventoryRouter);
@@ -112,12 +126,20 @@ async function start() {
   await checkDatabase();
   console.log('MySQL connected');
   await ensureSchema();
+  await featurePermissions.ensureSchema(pool);
+  await require('./tool-ledger').ensureSchema(pool);
+  await require('./fire-month-recycle').ensureSchema(pool);
+  await require('./inventory-count-photos').ensureSchema(pool);
+  await require('./repair-orders').ensureSchema(pool);
+  await require('./messages').ensureSchema(pool);
+  await require('./avatar').ensureSchema(pool);
   console.log('Schema check complete');
   const fireRecordArchive = startFireRecordArchive(pool);
-  await fireRecordArchive.ready;
+  // Retention may delete a full month of photos. Do not block unrelated requests.
   const server = app.listen(config.port, '127.0.0.1', () => {
     console.log(`Spare parts API listening on 127.0.0.1:${config.port}`);
   });
+  server.once('close', require('./repair-push').start(pool));
   server.once('close', fireRecordArchive.stop);
   return server;
 }

@@ -49,6 +49,9 @@ test('legacy clients submitting equal abnormal rows persist all actual counts wi
   } };
   const router = Object.fromEntries(['get', 'post', 'patch', 'delete'].map(method => [method, (url, ...chain) => handlers.set(`${method} ${url}`, chain.at(-1))]));
   const mocks = { express: { Router: () => router }, '../db': { pool: { getConnection: async () => connection } }, '../utils': { ...require('../src/utils'), asyncHandler: fn => fn }, '../inventory-order-view': require('../src/inventory-order-view'), '../inventory-guards': require('../src/inventory-guards'), '../auth': { requireRole: () => () => {} }, '../workshop-scope': require('../src/workshop-scope'), '../qu-inventory-count': require('../src/qu-inventory-count'), '../qu-inventory-count-export': require('../src/qu-inventory-count-export') };
+  mocks['../inventory-count-photos'] = require('../src/inventory-count-photos');
+  mocks['../business-record-archive'] = require('../src/business-record-archive');
+  mocks['../stock-movement-archive'] = require('../src/stock-movement-archive');
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../src/routes/inventory.js'), 'utf8'), { require: name => mocks[name], module: { exports: {} }, console });
   const all = quantities.map(([partId, snapshotStock]) => ({ partId, snapshotStock }));
   let body;

@@ -1,5 +1,14 @@
 const { ApiError } = require('./utils');
 
+const MOVEMENT_VOID_JOINS = `LEFT JOIN stock_movement_voids original_void ON original_void.movement_id = sm.id
+    LEFT JOIN stock_movement_voids reversal_void ON reversal_void.reversal_id = sm.id`;
+const MOVEMENT_VOID_FIELDS = `CAST(original_void.reversal_id AS CHAR) AS reversal_id,
+    CAST(reversal_void.movement_id AS CHAR) AS reverses_id,
+    COALESCE(original_void.voided_at, reversal_void.voided_at) AS voided_at,
+    CAST(COALESCE(original_void.voided_by, reversal_void.voided_by) AS CHAR) AS voided_by,
+    COALESCE(original_void.reason, reversal_void.reason) AS void_reason`;
+const ACTIVE_MOVEMENT = 'original_void.movement_id IS NULL AND reversal_void.reversal_id IS NULL';
+
 function parseMovementReason(value) {
   const reason = String(value || '').trim();
   if (!reason) throw new ApiError(400, '请填写出入库原因');
@@ -25,6 +34,12 @@ function toMovement(row) {
     batchNo: row.batch_no || '',
     operatorName: row.operator_name || '系统',
     relatedOrderNo: row.related_order_no || '',
+    voidState: row.reversal_id ? 'voided' : row.reverses_id ? 'reversal' : 'active',
+    reversalId: row.reversal_id == null ? null : String(row.reversal_id),
+    reversesId: row.reverses_id == null ? null : String(row.reverses_id),
+    voidedAt: row.voided_at || null,
+    voidedBy: row.voided_by == null ? null : String(row.voided_by),
+    voidReason: row.void_reason || '',
     createdAt: row.created_at
   };
 }
@@ -48,4 +63,4 @@ function toMovementDetail(row) {
   };
 }
 
-module.exports = { parseMovementReason, toMovement, toMovementDetail };
+module.exports = { parseMovementReason, toMovement, toMovementDetail, MOVEMENT_VOID_JOINS, MOVEMENT_VOID_FIELDS, ACTIVE_MOVEMENT };

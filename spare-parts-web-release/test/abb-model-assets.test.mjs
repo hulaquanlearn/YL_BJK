@@ -15,5 +15,9 @@ test('delivery compression preserves every CAD buffer byte, material, node and e
    if(ext){const decoded=new Uint8Array(view.byteLength);MeshoptDecoder.decodeGltfBuffer(decoded,ext.count,ext.byteStride,after.binary.subarray(ext.byteOffset,ext.byteOffset+ext.byteLength),ext.mode,ext.filter);assert.equal(Buffer.compare(Buffer.from(decoded),expected),0,name+' buffer '+i)}
    else assert.deepEqual(after.binary.subarray(view.byteOffset,view.byteOffset+view.byteLength),expected,name+' image '+i)
   }
+  if(name==='tool-640'||name==='tool-700'){
+   const compressed=after.json.bufferViews.flatMap(view=>view.extensions?.EXT_meshopt_compression??[])
+   assert.ok(new Set(compressed.map(view=>view.byteOffset)).size<compressed.length,name+' reuses identical compressed buffers')
+  }
  }
 })

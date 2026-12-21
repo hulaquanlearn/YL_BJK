@@ -2,11 +2,13 @@ package cn.digitalworkbench.mobile;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.ClipData;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.provider.MediaStore;
+import android.provider.Settings;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebView;
@@ -24,6 +26,7 @@ final class NativeFireTools {
     private static final String FIRE_PATH = "/fire-inspection";
     private static final String MAINTENANCE_PATH = "/maintenance-records";
     private static final String PROFESSIONAL_PATH = "/professional-inspection";
+    private static final String INVENTORY_COUNT_PATH = "/inventory-count";
     private final Activity activity;
     private final WebView web;
     private final String origin;
@@ -51,10 +54,11 @@ final class NativeFireTools {
         return fieldCameraPage(path) || (FIRE_PATH.equals(path) && fireAccess.getAsBoolean());
     }
     private static boolean fieldCameraPage(String path) {
-        return MAINTENANCE_PATH.equals(path) || PROFESSIONAL_PATH.equals(path);
+        return MAINTENANCE_PATH.equals(path) || PROFESSIONAL_PATH.equals(path) || INVENTORY_COUNT_PATH.equals(path);
     }
     static boolean fieldCameraRequest(String path, String[] types, int mode, boolean captureEnabled) {
         if (!fieldCameraPage(path) || !acceptsImages(types)) return false;
+        if (INVENTORY_COUNT_PATH.equals(path)) return captureEnabled;
         // Both field forms use a single JPEG input for capture and a multi-format input for the album.
         return captureEnabled || (mode == WebChromeClient.FileChooserParams.MODE_OPEN
                 && types.length == 1 && "image/jpeg".equalsIgnoreCase(types[0]));
@@ -127,7 +131,25 @@ final class NativeFireTools {
         if (!awaitingPermission || fileCallback == null) return true;
         awaitingPermission = false;
         if (grants.length > 0 && grants[0] == PackageManager.PERMISSION_GRANTED) capture();
-        else { finishFile(null, false); toast("未允许相机权限，请允许后重新拍照。"); }
+        else {
+            String page = filePage, account = fileScope;
+            finishFile(null, false);
+            if (!unchanged(page, account) || grants.length == 0) return true;
+            if (activity.shouldShowRequestPermissionRationale(Manifest.permission.CAMERA)) {
+                toast("未开启相机，可重新拍照。");
+            } else {
+                new AppDialog.Builder(activity)
+                        .setTitle("相机权限已关闭")
+                        .setNegativeButton("取消", null)
+                        .setPositiveButton("去设置", (dialog, button) -> {
+                            if (!unchanged(page, account)) return;
+                            Intent settings = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                    Uri.fromParts("package", activity.getPackageName(), null));
+                            try { activity.startActivity(settings); }
+                            catch (RuntimeException e) { toast("请在系统设置中开启相机。"); }
+                        }).show();
+            }
+        }
         return true;
     }
     private void finishFile(Uri[] values, boolean keepPhoto) {

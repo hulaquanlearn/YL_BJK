@@ -37,22 +37,41 @@ router.post('/login', loginLimiter, asyncHandler(async (req, res) => {
   if (!valid || !Number(user.enabled)) throw new ApiError(401, '用户名或密码错误');
 
   const connection = await pool.getConnection();
-  let token, current;
+  let token, account;
   try {
     await connection.beginTransaction();
     const [latest] = await connection.query(
       `SELECT id, username, password_hash, display_name, role, staff_workshop_code, staff_position,
               enabled, token_version, inquiry_unlimited FROM app_users WHERE id = ? FOR UPDATE`, [user.id]);
-    current = latest[0];
+    const current = latest[0];
     if (!current || !Number(current.enabled) || current.password_hash !== user.password_hash
       || Number(current.token_version) !== Number(user.token_version)) throw new ApiError(401, '账号状态已变化，请重新登录');
+    // 首次登录就返回与 /auth/me 相同的角色和个人设置，避免首屏短暂显示受限入口。
+    if (current.role === 'admin') {
+      account = publicUser(current);
+    } else {
+      const role = 'role:' + current.role;
+      const subject = 'account:' + current.id;
+      const [settings] = await connection.query(
+        'SELECT subject, rules, entry_visibility FROM app_feature_permissions WHERE subject IN (?, ?)',
+        [role, subject]
+      );
+      const inherited = settings.find(item => item.subject === role);
+      const individual = settings.find(item => item.subject === subject);
+      account = publicUser({
+        ...current,
+        role_feature_rules: inherited?.rules,
+        role_entry_visibility: inherited?.entry_visibility,
+        account_feature_rules: individual?.rules,
+        account_entry_visibility: individual?.entry_visibility
+      });
+    }
     await connection.query('UPDATE app_users SET last_login_at = NOW() WHERE id = ?', [user.id]);
     token = await createSession(user.id, connection, req);
     await connection.commit();
   } catch (error) { await connection.rollback(); throw error; }
   finally { connection.release(); }
   setAssetCookie({get:()=>`Bearer ${token}`}, res);
-  const account = publicUser(current);
   account.fireAccess = await require('../fire-access').loadFireAccess(account, pool);
   res.json({ success: true, data: { token, user: account } });
 }));

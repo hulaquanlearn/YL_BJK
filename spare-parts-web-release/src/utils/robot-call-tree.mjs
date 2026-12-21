@@ -1,3 +1,5 @@
+import { inspectRapidRoutine } from './rapid-routine-analysis.mjs'
+
 const array=value=>Array.isArray(value)?value:[]
 const lower=value=>String(value||'').toLowerCase()
 const positive=value=>Number.isSafeInteger(Number(value))&&Number(value)>0
@@ -78,18 +80,28 @@ export function buildRobotCallTree(files=[],options={}){
   for(const node of nodes){const key=node.taskId+'\0'+lower(node.name);if(!names.has(key))names.set(key,[]);names.get(key).push(node)}
   for(const node of nodes){
     const lines=linesByFile.get(String(node.fileId))||[],dynamicLines=new Set()
-    for(const [index,raw] of node.rawCalls.entries()){
+    const visible=name=>(names.get(node.taskId+'\0'+lower(name))||[]).filter(target=>!target.local||String(target.fileId)===String(node.fileId))
+    const inspected=inspectRapidRoutine(lines,node,visible)
+    node.operations=inspected.operations
+    const systemCalls=new Set(node.operations.filter(operation=>operation.name).map(operation=>operation.name+':'+operation.ref.startLine))
+    const rawCalls=new Map(node.rawCalls.map(call=>[lower(call.name)+':'+call.line,call]))
+    for(const call of inspected.calls){
+      const key=lower(call.name)+':'+call.line
+      rawCalls.set(key,{...rawCalls.get(key),...call})
+    }
+    for(const [index,raw] of [...rawCalls.values()].entries()){
       const line=Number(raw.line),source=lines[line-1]||''
       if(!positive(line)||line<node.startLine||line>node.endLine)continue
       const name=text(raw.name)||'未命名调用',dynamic=raw.dynamic===true||/dynamic/i.test(text(raw.kind)||text(raw.type))||/%/.test(name)||/^\s*%/.test(source)||/^CallByVar$/i.test(name)
+      if(!dynamic&&(/^\s*[a-z_]\w*\s*:\s*(?:!.*)?$/i.test(source)||systemCalls.has(lower(name)+':'+line)))continue
       const call={id:node.id+':call:'+index,name,line,ref:{fileId:node.fileId,startLine:line,endLine:line},status:'unresolved',targetId:null,candidateIds:[],cyclic:false,recursive:false,reason:''}
       if(dynamic){call.status='dynamic';call.reason='动态调用，无法静态确定被调用例程';dynamicLines.add(line)}
       else{
-        const possible=(names.get(node.taskId+'\0'+lower(name))||[]).filter(target=>!target.local||String(target.fileId)===String(node.fileId))
+        const possible=visible(name).filter(target=>!raw.fromSource||target.kind===raw.fromSource)
         const qualified=text(raw.module||raw.moduleName),candidates=qualified?possible.filter(target=>lower(target.moduleName)===lower(qualified)):possible
         const supplied=array(raw.targets).map(target=>byId.get(routineId(target.fileId,target.line??target.startLine))).filter(target=>target&&target.taskId===node.taskId&&lower(target.name)===lower(name)&&(!target.local||String(target.fileId)===String(node.fileId)))
         const unique=[...new Set(supplied.map(target=>target.id))]
-        if(candidates.length===1&&unique.length===1&&candidates[0].id===unique[0]){call.status='resolved';call.targetId=unique[0]}
+        if(candidates.length===1&&(raw.fromSource||unique.length===1&&candidates[0].id===unique[0])){call.status='resolved';call.targetId=candidates[0].id}
         else if(candidates.length>1||unique.length>1){call.status='ambiguous';call.candidateIds=candidates.map(target=>target.id);call.reason='同一任务存在多个同名定义，未建立确定调用关系'}
         else call.reason='未在同一任务解析到唯一例程定义；可能是系统指令、外部例程或未解析调用'
       }
@@ -117,3 +129,4 @@ export function groupRobotCallSites(calls = [], incoming = false) {
   }
   return [...groups.values()].map(group => ({ ...group, count: group.sites.length }))
 }
+

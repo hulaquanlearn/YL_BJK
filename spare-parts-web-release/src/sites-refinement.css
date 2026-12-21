@@ -325,12 +325,6 @@ button:focus-visible,a:focus-visible{outline:2px solid #287caa;outline-offset:3p
   border-bottom-color: var(--line);
 }
 
-@media (min-width: 761px) {
-  #app .app-shell:not(.mobile-workspace, .mini-embedded) .inventory-page > .table-panel > .table-toolbar {
-    padding-inline-end: 0;
-  }
-}
-
 #app .app-shell:not(.mobile-workspace, .mini-embedded) .desktop-inventory-table td.el-table__cell {
   padding-block: 7px;
 }

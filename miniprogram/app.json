@@ -12,6 +12,9 @@
     "pages/aiAgent/aiAgent",
     "pages/locationGuide/locationGuide",
     "pages/account/account",
+    "pages/repair/repair",
+    "pages/messages/messages",
+    "pages/mail/mail",
     "pages/users/users",
     "pages/webview/webview"
   ],

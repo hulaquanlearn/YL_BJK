@@ -26,7 +26,7 @@ function stockSubject(overrides = {}) {
   }
   vm.createContext(context)
   vm.runInContext(section(inventory, 'async function loadOperationOptions()', '\nasync function refreshAll()'), context)
-  vm.runInContext(section(inventory, 'function openStock(', '\nfunction openBatch()'), context)
+  vm.runInContext(section(inventory, 'function openStock(', '\nasync function openBatch()'), context)
   return { ...context, messages, writes }
 }
 
@@ -87,13 +87,14 @@ function countSubject(overrides = {}) {
   const context = {
     ref:value=>({value}), shallowRef:value=>({value}), reactive:value=>value, computed:get=>({get value(){return get()}}),
     onBeforeUnmount(){}, onMounted(){}, onBeforeRouteLeave(){}, getUser:()=>({role:'qu_making'}),
+    nextTick:async()=>{}, document:{getElementById:()=>null},
     useRoute:()=>({query:{}}), isAppSurface:()=>true, useAppPullRefresh(){}, AbortController,
     navigator:{userAgent:'DigitalWorkbenchAndroid/1.9.10'}, assignedInventoryWorkshop, validStockCount, inventoryQuantitiesDiffer,
     getParts(){}, collectParts:async()=>[], createInventoryOrder:async payload=>{payloads.push(payload);await overrides.request?.()},
     ...overrides
   }
   const source=check.match(/<script setup>([\s\S]*?)<\/script>/)[1].replace(/^import .+$/gm,'')
-  vm.runInNewContext(source+'\nthis.subject={draft,save,saving,saveError,setCount,setLedgerField,difference,recognize,photo,parts,form}',context)
+  vm.runInNewContext(source+'\nthis.subject={draft,save,saving,saveError,rowError,displayParts,setCount,setLedgerField,difference,recognize,photo,parts,form}',context)
   return {...context.subject,payloads}
 }
 
@@ -115,7 +116,8 @@ test('Qu inventory reports use the editable book count without replacing the liv
   s.setCount(part,'6')
   assert.equal(s.difference(part),-1)
   await s.save()
-  assert.match(s.saveError.value,/差异原因/)
+  assert.equal(s.rowError.value.field,'differenceReason')
+  assert.equal(s.displayParts.value[0]._id,part._id)
   assert.equal(s.payloads.length,0)
   s.setLedgerField(part,'differenceReason',' 柜内实盘  ')
   s.setLedgerField(part,'maxStock','')
@@ -137,7 +139,8 @@ test('desktop direct Qu entry uses Qu scope and requires whole count quantities'
   const part={_id:1,materialDesc:'按钮',totalStock:1,maxStock:4,reorderPoint:2}
   s.setCount(part,'1.1')
   await s.save()
-  assert.match(s.saveError.value,/实盘数量必须是非负整数/)
+  assert.equal(s.rowError.value.field,'actualStock')
+  assert.match(s.rowError.value.message,/非负整数/)
   assert.equal(s.payloads.length,0)
   s.setCount(part,'1')
   await s.save()

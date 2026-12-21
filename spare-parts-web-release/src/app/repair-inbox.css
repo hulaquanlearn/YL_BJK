@@ -1,0 +1,44 @@
+body.workbench-mobile .app-task-page:has(.repair-inbox)>.mobile-app-header {display:none}
+body.workbench-mobile #app .app-task-page .page-content[data-page="/messages"]:has(.repair-inbox) {
+  background:white;padding:0 12px 16px;
+}
+body .inbox-panel.repair-inbox {--accent:#aa263d;border:0;border-radius:0;padding:0;max-width:none;min-height:calc(100dvh - 16px)}
+.repair-inbox .working-nav a {display:grid;place-items:center;color:white;font-size:21px;height:48px}
+.repair-inbox.inbox-panel .inbox-tools {display:flex;gap:0;margin:0 -12px;border-bottom:1px solid #e6e8ed}
+.inbox-panel.repair-inbox .inbox-tools button {
+  justify-content:center;flex:1;position:relative;border:0;height:48px;color:#353d48;font-size:16px;padding:0;
+}
+.inbox-panel.repair-inbox .inbox-tools button[aria-pressed=true] {color:var(--accent);font-weight:700}
+.repair-inbox .inbox-tools button[aria-pressed=true]::after {
+  content:"";position:absolute;bottom:0;height:3px;width:58%;max-width:80px;border-radius:2px;background:currentColor;
+}
+.repair-inbox .inbox-tools b {
+  font:600 12px/18px system-ui;min-width:18px;padding:0 5px;border-radius:12px;color:white;background:var(--accent);
+}
+.inbox-panel.repair-inbox .read-all {
+  display:flex;gap:5px;align-items:center;color:var(--accent);font-size:14px;margin-left:auto;padding:12px 4px;
+}
+.inbox-panel.repair-inbox button.inbox-ticket {
+  position:relative;display:grid;gap:8px;width:100%;text-align:left;border-bottom:1px solid #e5e8ed;
+  padding:18px 4px 15px;color:#202733;font:15px/1.5 system-ui,sans-serif;overflow-wrap:anywhere;
+}
+.inbox-ticket.urgent::before {
+  content:"";position:absolute;top:20px;left:-9px;height:22px;width:3px;border-radius:3px;background:var(--accent);
+}
+.inbox-ticket .inbox-equipment,.inbox-ticket .inbox-location,.inbox-ticket .inbox-reporter {
+  display:flex;align-items:center;gap:7px;min-width:0;
+}
+.inbox-equipment strong {font-size:17px;line-height:1.4}
+.inbox-equipment em {flex:none;padding:1px 7px;color:var(--accent);background:#fbecee;border-radius:5px;font:600 13px/20px system-ui}
+.inbox-equipment time {margin-left:auto;flex:none;color:#737c89;font-size:13px}
+.inbox-ticket .inbox-location,.inbox-ticket .inbox-reporter {color:#646f7f;font-size:14px}
+.inbox-location .el-icon {font-size:16px;flex:none}
+.inbox-fault {display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.inbox-reporter span:last-child {
+  flex:none;margin-left:auto;display:flex;align-items:center;gap:4px;color:var(--accent);
+  border:1px solid currentColor;border-radius:6px;padding:6px 9px;
+}
+@media(max-width:355px) {
+  .inbox-panel.repair-inbox .inbox-tools button {font-size:15px}
+  .inbox-ticket .inbox-equipment {flex-wrap:wrap}
+}

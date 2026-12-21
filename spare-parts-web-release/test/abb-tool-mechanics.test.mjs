@@ -47,7 +47,7 @@ for(const type of ['tool-640','tool-700'])test(type+' cylinder eyes follow the g
  const before=rig.rotorCenter.clone();rig.setRotor(1.2);assert.ok(new T.Box3().setFromObject(source(root,73)).getCenter(new T.Vector3()).distanceTo(before)<.001)
 })
 test('current feeder places its suspended outlet within robot reach; steel preserves the yellow belt and pots stay separate',async()=>{
- assert.deepEqual(robotPlantEquipment.map(asset=>asset.id),['feed-station','infrared-camera'])
+ assert.deepEqual(robotPlantEquipment.map(asset=>asset.id),['feed-station','irc5-cabinet','infrared-camera'])
  const asset=robotPlantEquipment[0],station=asset.create();station.position.fromArray(asset.position);station.updateMatrixWorld(true)
  const outlet=new T.Vector3().fromArray(station.userData.outlet.bottomCenter).applyMatrix4(station.matrixWorld)
  assert.ok(Math.hypot(outlet.x,outlet.z)<2.5,'receiving station stays within nominal robot reach');assert.ok(outlet.y>1.85&&outlet.y<2)
@@ -66,4 +66,68 @@ for(const type of ['tool-640','tool-700'])test(type+' belt surface and both drum
  rig.setBeltTravel(.08);assert.ok(rig.beltTexture.offset.x>0);rig.drums.forEach((n,i)=>{assert.notDeepEqual(n.matrixWorld.elements,initial[i].elements);assert.ok(new T.Box3().setFromObject(n).getCenter(new T.Vector3()).distanceTo(centers[i])<.002)});
  assert.deepEqual(Array.from(rig.belt.geometry.attributes.position.array),positions);assert.deepEqual(rig.frame.matrixWorld.elements,frame.elements);
  rig.setBeltTravel(-.08);assert.ok(rig.beltTexture.offset.x<0);rig.setBeltTravel(0);rig.drums.forEach((n,i)=>assert.ok(n.matrixWorld.elements.every((v,j)=>Math.abs(v-initial[i].elements[j])<1e-8)));
+})
+
+test('IRC5 single cabinet stands on the floor in metres and loads independently',async()=>{
+ const asset=robotPlantEquipment.find(a=>a.id==='irc5-cabinet')
+ assert.equal(asset.url,'/models/abb-irb6700/irc5-cabinet.glb')
+ const cabinet=await load('irc5-cabinet')
+ const bounds=new T.Box3().setFromObject(cabinet),size=bounds.getSize(new T.Vector3())
+ assert.ok(Math.abs(bounds.min.y)<1e-5)
+ assert.ok(Math.abs(size.x-.7105)<.001&&Math.abs(size.y-.963)<.001&&Math.abs(size.z-.708)<.001)
+ cabinet.position.fromArray(asset.position)
+ cabinet.rotation.y=asset.rotationY
+ assert.ok(bounds.setFromObject(cabinet).max.x < -.8)
+})
+
+test('cabinet callouts track all nine assemblies, stay apart and isolate the chosen part',async()=>{
+ const {createCabinetInterior,cabinetParts,cabinetLabels}=await import('../src/utils/irc5-interior.mjs')
+ const root=createCabinetInterior()
+ root.updateMatrixWorld(true)
+ const anchors=cabinetParts.map(part=>({part,center:new T.Box3().setFromObject(root.getObjectByName(part[0])).getCenter(new T.Vector3())}))
+ for(const [w,h] of [[865,612],[350,380],[315,185]]){
+  const camera=new T.PerspectiveCamera(35,w/h,5,10000),target=new T.Vector3(177,5,280)
+  camera.position.copy(target).addScaledVector(new T.Vector3(-.155,.07,1).normalize(),1.65*Math.max(1120,1550/camera.aspect))
+  camera.lookAt(target)
+  camera.updateMatrixWorld()
+  const all=cabinetLabels(anchors,camera,w,h)
+  assert.equal(new Set(all.map(l=>l.id)).size,9)
+  for(const [i,a] of all.entries()){
+   assert.ok(a.left>=0&&a.top>=0&&a.left+a.w<=w&&a.top+a.h<=h)
+   assert.ok(a.title.includes(a.part[1]))
+   assert.ok(all.slice(i+1).every(b=>Math.abs(a.left-b.left)>=a.w||Math.abs(a.top-b.top)>=a.h))
+   assert.deepEqual(cabinetLabels(anchors,camera,w,h,a.id).map(l=>l.id),[a.id])
+  }
+  camera.lookAt(camera.position.clone().multiplyScalar(2))
+  camera.updateMatrixWorld()
+  assert.equal(cabinetLabels(anchors,camera,w,h).length,0)
+ }
+})
+
+test('cabinet front faces the workcell aisle and nine interior parts can be picked',async()=>{
+ const asset=robotPlantEquipment.find(a=>a.id==='irc5-cabinet')
+ const normal=new T.Vector3(0,0,1).applyAxisAngle(new T.Vector3(0,1,0),asset.rotationY)
+ assert.ok(normal.x<-.99)
+ const {createCabinetInterior,cabinetParts}=await import('../src/utils/irc5-interior.mjs')
+ assert.deepEqual(asset.position,[-2,0,0])
+ const scene=createCabinetInterior()
+ scene.updateMatrixWorld(true)
+ assert.equal(cabinetParts.length,9)
+ const part=id=>scene.getObjectByName(id)
+ for(const [id] of cabinetParts){
+  const group=part(id)
+  const bounds=new T.Box3().setFromObject(group)
+  assert.ok(!bounds.isEmpty(),id)
+  const normal=new T.Vector3(0,0,1).applyQuaternion(group.quaternion)
+  const center=bounds.getCenter(new T.Vector3())
+  const ray=new T.Raycaster(center.clone().addScaledVector(normal,1000),normal.negate())
+  assert.ok(ray.intersectObject(group,true).some(hit=>hit.object.userData.part===id),id)
+ }
+ assert.ok(part('A21').position.y>part('A42').position.y)
+ assert.equal(part('A21').rotation.y,-Math.PI/2)
+ assert.equal(part('A42').rotation.y,-Math.PI/2)
+ assert.equal(part('A43').rotation.y,Math.PI/2)
+ assert.ok(part('G3').position.z<part('A31').position.z)
+ assert.ok(part('G2').position.y>part('G1').position.y)
+ assert.ok(part('A31').position.y>part('A41').position.y)
 })

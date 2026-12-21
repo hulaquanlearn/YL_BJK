@@ -1,14 +1,26 @@
 <template>
-  <section ref="fullscreenHost" :class="{'model-fullscreen':fullscreen,'program-open':programOpen && !guide}" class="robot-viewer" aria-label="ABB机器人三维模型">
-    <header class="robot-toolbar"><span class="robot-metrics">6轴 · 150kg · 工作半径3.20m</span><div class="robot-toolbar-right">
+  <section ref="fullscreenHost" :class="{'model-fullscreen':fullscreen,'program-open':programOpen && !guide,'program-active':programMode && !guide}" class="robot-viewer abb-workcell" aria-label="ABB机器人三维模型">
+    <Irc5Interior v-if="cabinetOpen" @close="cabinetOpen=false"/>
+    <header class="robot-toolbar"><span class="robot-metrics">{{toolEnabled?(toolId==='tool-700'?'700 布料头':'640 布料头'):'未安装工具'}} · {{programMode?(programDisplay.status || '待运行'):'模型浏览'}}</span><div class="robot-toolbar-right">
       <button :aria-pressed="drawer" @click="drawer=!drawer">系统与部件</button>
-      <ElSelect ref="toolSelect" v-model="toolId" @change="closeToolSelect" aria-label="选择机器人工具" :disabled="!ready || programRunning" class="robot-tool-select workbench-picker" popper-class="workbench-picker-menu" fit-input-width :show-arrow="false" :offset="6"><ElOption value="none" label="不显示工具" @click="closeToolSelect"/><ElOption v-for="tool in robotTools" :key="tool.id" :value="tool.id" :label="tool.label" @click="closeToolSelect"/></ElSelect>
-      <div class="robot-tool-menu"><button class="robot-menu-trigger" :aria-expanded="toolbarMenu==='scene'" @click="toolbarMenu=toolbarMenu==='scene'?'':'scene'">场景设置</button><div v-if="toolbarMenu==='scene'" class="robot-tool-menu-body"><button :aria-pressed="potEnabled" :disabled="!ready" @click="togglePot">甑锅模型</button><button :aria-pressed="plantEnabled" :disabled="!ready || plantLoading" @click="togglePlant">接料设备</button><button :aria-pressed="!hidden.has('infrared-camera')" :disabled="!ready" @click="toggleVisibility('infrared-camera')">红外相机</button><button :aria-pressed="framesEnabled" @click="toggleFrames">坐标系</button><button :aria-pressed="labelsEnabled" @click="labelsEnabled=!labelsEnabled">标签</button></div></div>
-      <div class="robot-tool-menu"><button class="robot-menu-trigger" :aria-expanded="toolbarMenu==='equipment'" @click="toolbarMenu=toolbarMenu==='equipment'?'':'equipment'">设备动作</button><div v-if="toolbarMenu==='equipment'" class="robot-tool-menu-body"><button :disabled="!ready || receivingMotion || programRunning" @click="showReceivingPose">回归接料位</button><button :disabled="!potEnabled" :aria-pressed="lidTargets.left>0" @click="toggleLid('left')">左甑液压锅盖</button><button :disabled="!potEnabled" :aria-pressed="lidTargets.right>0" @click="toggleLid('right')">右甑液压锅盖</button><button :disabled="!toolEnabled || programRunning" :aria-pressed="guardTarget>0" @click="guardTarget=guardTarget?0:1">布料斗挡料护罩</button><button :disabled="!toolEnabled || programRunning" :aria-pressed="rotorRunning" @click="rotorRunning=!rotorRunning">布料斗打散轴</button><button :disabled="!toolEnabled || programRunning" :aria-pressed="manualBeltDirection===1" @click="manualBeltDirection=manualBeltDirection===1?0:1">布料斗皮带正转</button><button :disabled="!toolEnabled || programRunning" :aria-pressed="manualBeltDirection===-1" @click="manualBeltDirection=manualBeltDirection===-1?0:-1">布料斗皮带反转</button><button :disabled="!plantEnabled || programRunning" :aria-pressed="feedGateTarget>0" @click="feedGateTarget=feedGateTarget?0:1">暂存斗弧形挡料板</button><button :disabled="!plantEnabled || programRunning" :aria-pressed="manualChainRunning" @click="manualChainRunning=!manualChainRunning">暂存斗链板行走</button></div></div>
-      <button :aria-pressed="programMode" :aria-expanded="programOpen" :disabled="!ready" @click="toggleProgram">程序运行</button>
+      <ElSelect ref="toolSelect" v-model="toolId" @change="closeToolSelect" aria-label="选择机器人工具" :disabled="!ready || actionsLocked" class="robot-tool-select workbench-picker" popper-class="workbench-picker-menu" fit-input-width :show-arrow="false" :offset="6"><ElOption value="none" label="不显示工具" @click="closeToolSelect"/><ElOption v-for="tool in robotTools" :key="tool.id" :value="tool.id" :label="tool.label" @click="closeToolSelect"/></ElSelect>
+      <div class="robot-tool-menu"><button class="robot-menu-trigger" :aria-expanded="toolbarMenu==='scene'" @click="toolbarMenu=toolbarMenu==='scene'?'':'scene'">场景设置</button><div v-if="toolbarMenu==='scene'" class="robot-tool-menu-body"><button :aria-pressed="!hidden.has('irc5-cabinet')" :disabled="!ready" @click="toggleVisibility('irc5-cabinet')">IRC5 控制柜</button><button :aria-pressed="potEnabled" :disabled="!ready" @click="togglePot">甑锅模型</button><button :aria-pressed="plantEnabled" :disabled="!ready || plantLoading" @click="togglePlant">接料设备</button><button :aria-pressed="!hidden.has('infrared-camera')" :disabled="!ready" @click="toggleVisibility('infrared-camera')">红外相机</button><button :aria-pressed="lidsTransparent" :disabled="!potEnabled" @click="toggleLidTransparency">锅盖半透明</button><button v-if="programMode" :aria-pressed="traceEnabled" @click="traceEnabled=!traceEnabled">三维轨迹</button><button :aria-pressed="framesEnabled" @click="toggleFrames">坐标系</button><button :aria-pressed="labelsEnabled" @click="labelsEnabled=!labelsEnabled">标签</button></div></div>
+      <div class="robot-tool-menu"><button class="robot-menu-trigger" :aria-expanded="toolbarMenu==='equipment'" @click="toolbarMenu=toolbarMenu==='equipment'?'':'equipment'">设备动作</button><div v-if="toolbarMenu==='equipment'" class="robot-tool-menu-body"><small v-if="actionsLocked">请结束或重置程序后再操作设备。</small><button :disabled="!ready || receivingMotion || actionsLocked" @click="showReceivingPose">回归接料位</button><button :disabled="!potEnabled || actionsLocked" :aria-pressed="lidTargets.left>0" @click="toggleLid('left')">左甑液压锅盖</button><button :disabled="!potEnabled || actionsLocked" :aria-pressed="lidTargets.right>0" @click="toggleLid('right')">右甑液压锅盖</button><button :disabled="!toolEnabled || actionsLocked" :aria-pressed="guardTarget>0" @click="guardTarget=guardTarget?0:1">布料斗挡料护罩</button><button :disabled="!toolEnabled || actionsLocked" :aria-pressed="rotorRunning" @click="rotorRunning=!rotorRunning">布料斗打散轴</button><button :disabled="!toolEnabled || actionsLocked" :aria-pressed="manualBeltDirection===1" @click="manualBeltDirection=manualBeltDirection===1?0:1">布料斗皮带正转</button><button :disabled="!toolEnabled || actionsLocked" :aria-pressed="manualBeltDirection===-1" @click="manualBeltDirection=manualBeltDirection===-1?0:-1">布料斗皮带反转</button><button :disabled="!plantEnabled || actionsLocked" :aria-pressed="feedGateTarget>0" @click="feedGateTarget=feedGateTarget?0:1">暂存斗弧形挡料板</button><button :disabled="!plantEnabled || actionsLocked" :aria-pressed="manualChainRunning" @click="manualChainRunning=!manualChainRunning">暂存斗链板行走</button></div></div>
+      <div class="robot-tool-menu">
+        <button class="robot-menu-trigger" :disabled="!ready" :aria-expanded="toolbarMenu==='view'" @click="toolbarMenu=toolbarMenu==='view'?'':'view'">观察视角</button>
+        <div v-if="toolbarMenu==='view'" class="robot-tool-menu-body">
+          <button v-for="(name,key) in views" :key="key" :aria-pressed="viewMode===key" :disabled="viewUnavailable(key)" @click="setView(key)">{{name}}</button>
+        </div>
+      </div>
+      <button aria-label="程序运行" :aria-pressed="programMode" :aria-expanded="programOpen" :disabled="!ready" @click="toggleProgram">{{programMode&&!programOpen?'展开程序':'程序运行'}}</button>
+      <RouterLink class="robot-program-analysis" :to="programAnalysisRoute">程序分析 ↗</RouterLink>
     </div></header>
     <div v-if="toolLoading || toolFailure" class="robot-tool-status" :role="toolFailure?'alert':'status'">{{toolLoading?toolProgress:toolFailure}}<button v-if="toolFailure" @click="loadTool">重试</button></div>
-    <div v-if="plantFailure" class="robot-tool-status" role="alert">{{plantFailure}}<button @click="loadPlant('feed-station')">重试</button></div>
+    <template v-for="(state,id) in plantStatus" :key="id">
+      <div v-if="state.error || !hidden.has(id)" class="robot-tool-status" :role="state.error?'alert':'status'">
+        {{state.text}}<button v-if="state.error" @click="toggleVisibility(id)">重试</button>
+      </div>
+    </template>
     <div class="abb-model-workspace" :class="{'has-drawer':drawer}">
       <AbbRobotGuide v-if="guide" :mode="guide" :joints="joints" :joint-limits="activeLimits" :motion-playing="motionPlaying" :program-running="programRunning" :program-status="programStatus" :program-current="programCurrent" :program-context="programContext" :program-speed="programSpeed" @program-command="handleProgramCommand" @target="pendantTarget=$event" @jog="jogJoint" @demo="setMotionDemo" @home="homeRobot" @move="moveRobot" @stop="stopMotion" @close="guide=''"/>
       <aside v-if="drawer" class="robot-tree" aria-label="机器人系统与部件">
@@ -16,10 +28,10 @@
         <div class="robot-tree-scroll"><section v-for="group in groups" :key="group.label"><h2>{{group.label}}</h2><div v-for="part in groupParts(group)" :key="part.id" class="robot-part" :class="{selected:selected===part.id}"><button :aria-pressed="selected===part.id" :disabled="!ready || part.id==='tool' && (toolLoading || !!toolFailure)" @click="selectPart(part.id)">{{part.label}}</button><button :aria-label="(hidden.has(part.id)?'显示':'隐藏')+part.label" :aria-pressed="!hidden.has(part.id)" :disabled="!ready || part.id==='tool' && (toolLoading || !!toolFailure)" @click="toggleVisibility(part.id)">{{hidden.has(part.id)?'○':'◉'}}</button><p v-if="selected===part.id" class="robot-part-description">{{part.description}}</p></div></section></div>
         <button class="robot-show-all" :disabled="!ready || !hidden.size" @click="showAll">显示全部部件</button>
       </aside>
-      <aside v-if="programMounted" v-show="programOpen && !guide" class="robot-program-pane" aria-label="当前模型程序运行"><AbbProgramControl ref="programControl" @close-panel="programOpen=false" @exit-mode="exitProgramMode" :actions-target="programMode && !guide ? programActionTarget : null" :speed-target="programMode && !guide ? programSpeedTarget : null" :tool-type="toolId==='none'?lastToolId:toolId" v-model:override-percent="programSpeed" v-model:playback-rate="playbackRate" :joints="joints" :motion-allowed="ready && !receivingMotion" :speed-percent="programSpeed*playbackRate" :prepare-cell="prepareProgramCell" :reset-pose="resetProgramPose" @reset-pot="resetProgramPot" @cell="setProgramCell" @tool-signals="setProgramToolSignals" @running="setProgramRunning" @status="programStatus=$event" @location="programCurrent=$event" @context="programContext=$event" interlock-reason="请等待接料定位完成" @move="moveRobot" @stop="stopMotion"/></aside>
+      <aside v-if="programMounted" v-show="programOpen && !guide" class="robot-program-pane" aria-label="当前模型程序运行"><AbbProgramControl @attention="showProgramAttention" @locked="programLocked=$event" v-model:trace-enabled="traceEnabled" @trace="showProgramTrace" ref="programControl" :actions-target="programMode && !guide ? programActionTarget : null" :speed-target="programMode && !guide ? programSpeedTarget : null" :signals-target="fullscreen?fullSignalsTarget:programSignalsTarget" :tool-type="toolId==='none'?lastToolId:toolId" v-model:override-percent="programSpeed" v-model:playback-rate="playbackRate" :joints="joints" :motion-allowed="ready && !receivingMotion" :speed-percent="programSpeed*playbackRate" :prepare-cell="prepareProgramCell" :reset-pose="resetProgramPose" @reset-pot="resetProgramPot" @cell="setProgramCell" @tool-signals="setProgramToolSignals" @running="setProgramRunning" @status="programStatus=$event" @location="programCurrent=$event" @context="programContext=$event" interlock-reason="请等待接料定位完成" @move="moveRobot" @stop="stopMotion"/><div v-show="fullscreen" ref="fullSignalsTarget" class="abb-inline-signals"></div></aside>
       <Teleport :to="pendantTarget || 'body'" :disabled="!pendantTarget"><div class="robot-stage"><div ref="host" :class="{'click-panning':clickPanning}" class="robot-canvas" @contextmenu.prevent @pointerdown="pointerDown" @pointerup="pick"/>
-        <template v-if="labelsEnabled && guide!=='pendant'"><svg class="robot-leaders" aria-hidden="true"><g v-for="label in labels.filter(item=>!selected || item.id===selected)" :key="label.id"><path :d="label.path"/><circle :cx="label.anchorX" :cy="label.anchorY" r="3.5"/></g></svg><button v-for="label in labels" :key="label.id" class="robot-label" :aria-pressed="selected===label.id" :style="{left:label.x+'px',top:label.y+'px',width:label.width+'px',height:label.height+'px'}" @click="selectPart(label.id)">{{label.text}}</button></template>
-        <div v-if="loading" class="robot-status" role="status">正在加载 ABB 机器人模型…</div>
+        <template v-if="labelsEnabled && !programMode && !programRunning && guide!=='pendant'"><svg class="robot-leaders" aria-hidden="true"><g v-for="label in labels.filter(item=>!selected || item.id===selected)" :key="label.id"><path :d="label.path"/><circle :cx="label.anchorX" :cy="label.anchorY" r="3.5"/></g></svg><button v-for="label in labels" :key="label.id" class="robot-label" :aria-pressed="selected===label.id" :style="{left:label.x+'px',top:label.y+'px',width:label.width+'px',height:label.height+'px'}" @click="selectPart(label.id)">{{label.text}}</button></template>
+        <div v-if="loading" class="robot-status" role="status">{{modelProgress}}</div>
         <div v-else-if="failure" class="robot-status" role="alert"><p>{{failure}}</p><button @click="retry">重新加载</button></div>
         <div v-if="selectedInfo" class="robot-info" role="status"><header><strong>{{selectedInfo.label}}</strong><button aria-label="关闭机器人部件说明" @click="selectPart('')">×</button></header><ModelPartDescription :description="selectedInfo.description" /></div>
         <span v-if="lidMessage" class="robot-receiving-message" role="status">{{lidMessage}}</span><span class="robot-hint">{{clickPanning?'平移中：移动鼠标 · 再次右键或 Esc 退出':(freeView?'拖动360°翻转':'拖动旋转')+' · 右键单击后移动鼠标平移 · 滚轮或双指缩放'}}</span><span v-if="receivingMessage" class="robot-receiving-status" role="status">{{receivingMessage}}</span>
@@ -27,12 +39,15 @@
     </div>
     <footer class="robot-controls" :class="{'program-mode':programMode && !guide}"><div ref="programSpeedTarget" v-show="programMode && !guide" class="robot-program-speed-slot"></div><label v-if="!programMode || guide">结构展开 <input type="range" min="0" max="100" :disabled="!ready" :value="spread" aria-label="机器人结构展开程度" @input="setSpread($event.target.value)"><output>{{Math.round(spread)}}%</output></label><span v-if="programMode && !guide" class="robot-program-status" role="status"><span class="robot-status-heading"><strong>{{programDisplay.status || '请选择程序并启动'}}</strong><small v-if="programDisplay.current?.line">{{programDisplay.current.file||programDisplay.current.fileId}} · 第 {{programDisplay.current.line}} 行</small></span><span class="robot-source-line"><code v-if="programDisplay.current?.code" class="robot-current-code" :title="programDisplay.current.code">{{programDisplay.current.code}}</code></span></span><span v-else class="robot-disassembly-status" aria-live="polite">{{robotDisassemblyStatus(spread/100,spreadAnimation?.to===0)}}</span><div class="robot-action-group"><div ref="programActionTarget" v-show="programMode && !guide" class="robot-program-action-slot"></div><template v-if="!programMode || guide"><button class="robot-primary" :disabled="!ready" @click="expandRobot">拆开</button><button :disabled="!ready" @click="reset">复位</button><button :disabled="!ready" @click="setView('front')">正视</button><button :disabled="!ready" @click="setView('top')">俯视</button></template><template v-if="!programMode || guide"><button :aria-pressed="freeView" :disabled="!ready" @click="toggleFreeView">360°查看</button><button :aria-pressed="rotating" :disabled="!ready" @click="rotating=!rotating">旋转</button></template><button :aria-pressed="fullscreen" @click="toggleFullscreen">{{fullscreen?'退出全屏':'全屏'}}</button></div></footer>
   </section>
+  <div ref="programSignalsTarget" v-show="programMode && !guide && !fullscreen" class="robot-program-signals-slot"></div>
 </template>
 <script setup>
+import Irc5Interior from './Irc5Interior.vue'
 import ModelPartDescription from './ModelPartDescription.vue'
 import {sampleJointPath} from '../../utils/abb-motion-sampling.mjs'
 import {createMaterialSimulation} from '../../utils/abb-material-simulation.mjs'
 import {ref,computed,watch,nextTick,onMounted,onBeforeUnmount,defineAsyncComponent,shallowRef,reactive,provide} from 'vue'
+import {createProgramPath} from '../../utils/abb-program-path.mjs'
 import * as THREE from 'three'
 import {useRoute} from 'vue-router'
 import {ElSelect,ElOption} from 'element-plus'
@@ -63,11 +78,23 @@ const freeView=ref(false),toolbarMenu=ref(''),clickPanning=ref(false);let clickP
 const lidTargets=reactive({left:1,right:1}),lidMessage=ref('');
 const playbackRate=ref(1),programSpeed=ref(100),programStatus=ref(''),programRunning=ref(false);let materialSimulation=null,programCell=null,chainPhase=0
 const programMounted=ref(route.query.program==='1'),programCurrent=shallowRef(null),programContext=shallowRef({})
+const programAnalysisRoute=computed(()=>({
+ path:'/robot-program',
+ query:{
+  backup:programSelection.backupId||undefined,
+  file:programCurrent.value?.fileId,
+  line:programCurrent.value?.line,
+  routine:programCurrent.value?.routineId||programSelection.routineId||undefined,
+ }
+}))
 const activeLimits=computed(()=>programContext.value?.frames?.jointLimits||robotJointLimits)
 const programDisplay=shallowRef({status:'',current:null}),programPresenter=createProgramDisplay({publish:value=>{programDisplay.value=value}})
 watch([programStatus,programCurrent,programRunning],([status,current,running])=>programPresenter.push({status,current,running}),{flush:'post'})
 onBeforeUnmount(()=>programPresenter.dispose())
-const programActionTarget=ref(),programSpeedTarget=ref()
+const fullSignalsTarget=ref(),programLocked=ref(false),traceEnabled=ref(true)
+const actionsLocked=computed(()=>programRunning.value||programLocked.value)
+const modelProgress=ref('正在连接 ABB 机器人…')
+const programActionTarget=ref(),programSpeedTarget=ref(),programSignalsTarget=ref()
 const programMode=ref(route.query.program==='1'),programOpen=ref(route.query.program==='1'),programControl=ref(),receivingMotion=ref(false),receivingMessage=ref('')
 const receivingFlange=robotFlangeMatrix(robotReceivingJoints)
 const atReceiving=computed(()=>{const pose=robotFlangeMatrix(joints.value,activeLimits.value),position=new THREE.Vector3().setFromMatrixPosition(pose),target=new THREE.Vector3().setFromMatrixPosition(receivingFlange),rotation=new THREE.Quaternion().setFromRotationMatrix(pose),reference=new THREE.Quaternion().setFromRotationMatrix(receivingFlange);return position.distanceTo(target)<.015&&rotation.angleTo(reference)<THREE.MathUtils.degToRad(5)})
@@ -78,11 +105,13 @@ const guardTarget=ref(0),rotorRunning=ref(false);const manualBeltDirection=ref(0
 const manualChainRunning=ref(false),feedGateTarget=ref(0);let feedGateAmount=0
 let demoFrames=[],demoElapsed=0,lastLabelTime=0,lastDemoFit=0,segmentDuration=1.5,motionContinuous=false,motionDone=null,motionRate=()=>1,spreadAnimation=null,sceneDirty=true,labelsDirty=true,labelViewKey=''
 const anchorTracker=createModelAnchorTracker(),animationClock=createModelAnimationClock()
-const plantLoading=ref(false),plantFailure=ref(''),plantEnabled=computed(()=>!hidden.value.has('feed-station'))
+const cabinetOpen=ref(false)
+const plantStatus=reactive({})
+const plantLoading=ref(false),plantEnabled=computed(()=>!hidden.value.has('feed-station'))
 const toolSelect=ref()
 function closeToolSelect(){toolSelect.value?.blur()}
 const host=ref(),drawer=ref(false),rotating=ref(false),loading=ref(true),failure=ref(''),ready=ref(false)
-const spread=ref(0),selected=ref(''),hidden=ref(new Set(['tool','pot-left','pot-right','feed-station','infrared-camera']))
+const spread=ref(0),selected=ref(''),hidden=ref(new Set(['tool','pot-left','pot-right','feed-station','infrared-camera','irc5-cabinet']))
 const guide=defineModel('guide',{default:''})
 const framesEnabled=ref(false),frameObjects=[]
 const toolId=ref('none'),lastToolId=ref('tool-640'),toolLoading=ref(false),toolProgress=ref(''),toolFailure=ref(''),potEnabled=ref(false),toolEnabled=ref(false)
@@ -102,6 +131,17 @@ function warmPendant(){
 }
 function disposeModel(root){root?.traverse(o=>{if(o.isInstancedMesh)o.dispose();o.geometry?.dispose();if(o.material)for(const m of Array.isArray(o.material)?o.material:[o.material]){m.map?.dispose();m.dispose()}})}
 function toggleFrames(){sceneDirty=true;framesEnabled.value=!framesEnabled.value;for(const frame of frameObjects)frame.visible=framesEnabled.value}
+let programPath
+function showProgramTrace(points){
+ if(!scene||disposed)return
+ if(!programPath&&points.length){
+  programPath=createProgramPath()
+  scene.add(programPath.root)
+ }
+ programPath?.update(points)
+ sceneDirty=true
+}
+watch(programMode,active=>{if(programPath){programPath.root.visible=active;sceneDirty=true}})
 function createFrames(){
   for(const frame of robotFrames){
     const group=new THREE.Group();group.name=frame.id+'-coordinates';group.position.fromArray(frame.position);group.visible=framesEnabled.value
@@ -115,7 +155,13 @@ function createFrames(){
     model.getObjectByName(frame.parent).add(group);frameObjects.push(group)
   }
 }
-function selectPart(id){selected.value=id;if(id&&hidden.value.has(id))toggleVisibility(id);paint()}
+function selectPart(id){
+ if(id==='irc5-cabinet'){
+  if(hidden.value.has(id))toggleVisibility(id)
+  cabinetOpen.value=true
+  return
+ }
+ selected.value=id;if(id&&hidden.value.has(id))toggleVisibility(id);paint()}
 function paint(){
  sceneDirty=true;labelsDirty=true
  for(const mesh of meshes){
@@ -124,31 +170,74 @@ function paint(){
  }
 }
 function toggleVisibility(id){
+  if(id==='tool'&&actionsLocked.value){
+   const next=new Set(hidden.value)
+   if(next.has(id))next.delete(id);else next.add(id)
+   hidden.value=next
+   if(toolModel)toolModel.visible=!next.has(id)
+   paint();return
+  }
   if(id==='tool'){toolId.value=toolId.value==='none'?lastToolId.value:'none';return}
   const next=new Set(hidden.value);next.has(id)?next.delete(id):next.add(id);hidden.value=next
-  if(id==='feed-station'&&!next.has(id)&&!programRunning.value)showReceivingPose()
   const node=model?.getObjectByName(id);if(node)node.visible=!next.has(id);else if(robotPlantEquipment.some(part=>part.id===id)&&!next.has(id))loadPlant(id)
   if(id.startsWith('pot-')){potEnabled.value=robotPotStations.some(s=>!next.has(s.id));if(potModel)potModel.visible=potEnabled.value}
   if(next.has(selected.value))selected.value='';paint()
+  if(id==='irc5-cabinet'&&node)fit()
 }
 const plantRequests=new Map()
 async function loadPlant(id){
  const existing=model?.getObjectByName(id);if(existing){existing.visible=!hidden.value.has(id);return existing}
  if(plantRequests.has(id))return plantRequests.get(id)
  const asset=robotPlantEquipment.find(a=>a.id===id);if(!asset||!model)return
- const owner=model;plantLoading.value=true;plantFailure.value=''
- const task=Promise.resolve().then(()=>{try{const root=asset.create();if(disposed||model!==owner){disposeModel(root);return}const group=new THREE.Group();group.name=id;group.add(root);group.position.fromArray(asset.position);group.rotation.y=asset.rotationY||0;group.visible=!hidden.value.has(id);registerMeshes(group,id);for(const mesh of meshes)if(mesh.userData.partId===id)mesh.userData.baseColor=mesh.material.color.clone();model.add(group);paint();fit()}catch(error){plantFailure.value='上甑喂料机暂时无法显示，请重试。'}finally{plantRequests.delete(id);plantLoading.value=plantRequests.size>0}})
+ const owner=model,label=robotEquipmentParts.find(part=>part.id===id)?.label||'设备'
+ plantLoading.value=true
+ const onProgress=progress=>{
+  if(!disposed&&model===owner)plantStatus[id]={text:modelLoadingText(progress,label)}
+ }
+ if(asset.url)onProgress()
+ else delete plantStatus[id]
+ const task=Promise.resolve().then(async()=>{
+  try{
+   const root=asset.url?await loadAbbModel(asset.url,{signal:request.signal,onProgress}):asset.create()
+   if(disposed||model!==owner){disposeModel(root);return}const group=new THREE.Group();group.name=id;group.add(root);group.position.fromArray(asset.position);group.rotation.y=asset.rotationY||0;group.visible=!hidden.value.has(id);registerMeshes(group,id);for(const mesh of meshes)if(mesh.userData.partId===id)mesh.userData.baseColor=mesh.material.color.clone();model.add(group);paint();if(group.visible)fit()
+  }catch(error){
+   if(disposed||model!==owner||error.name==='AbortError'||hidden.value.has(id))return
+   hidden.value=new Set([...hidden.value,id])
+   plantStatus[id]={error:true,text:label+'暂时无法显示，请重试。'}
+  }finally{
+   if(!plantStatus[id]?.error)delete plantStatus[id]
+   plantRequests.delete(id);plantLoading.value=plantRequests.size>0
+  }
+ })
  plantRequests.set(id,task);return task
 }
-async function togglePlant(){const hide=plantEnabled.value,next=new Set(hidden.value),assets=robotPlantEquipment.filter(part=>part.id!=='infrared-camera');if(!hide&&!programRunning.value)showReceivingPose();for(const item of assets){if(hide)next.add(item.id);else next.delete(item.id)}hidden.value=next;for(const item of assets){const node=model?.getObjectByName(item.id);if(node)node.visible=!hide;else if(!hide)await loadPlant(item.id)}paint();fit()}
+async function togglePlant(){const hide=plantEnabled.value,next=new Set(hidden.value),assets=robotPlantEquipment.filter(part=>part.id==='feed-station');for(const item of assets){if(hide)next.add(item.id);else next.delete(item.id)}hidden.value=next;for(const item of assets){const node=model?.getObjectByName(item.id);if(node)node.visible=!hide;else if(!hide)await loadPlant(item.id)}paint();fit()}
 function togglePot(){const hide=potEnabled.value;for(const station of robotPotStations)if(hidden.value.has(station.id)===!hide)toggleVisibility(station.id);fit()}
-async function prepareProgramCell({barrel='left'}={}){
- stopMotion();receivingMotion.value=false;receivingMessage.value='';rotating.value=false;spread.value=0;joints.value=[...brewingWorkcell.homeJoints];syncPose();
- if(toolId.value==='none'){toolId.value=lastToolId.value;await new Promise(resolve=>{const unwatch=watch(toolLoading,value=>{if(!value){unwatch();resolve()}},{flush:'post'});setTimeout(()=>{unwatch();resolve()},15000)})}
- if(toolFailure.value||toolLoading.value||!toolModel)throw Error(toolFailure.value||'工具尚未就绪，请稍后重试');
- const next=new Set(hidden.value);for(const id of ['feed-station','infrared-camera','pot-left','pot-right','tool'])next.delete(id);hidden.value=next;potEnabled.value=true;if(potModel){potModel.visible=true;for(const child of potModel.children)child.visible=true}
- await loadPlant('feed-station');await loadPlant('infrared-camera');lidTargets[barrel]=1;for(let i=0;i<100&&robotPotStations.filter(s=>s.id==='pot-'+barrel).some(s=>(potModel?.getObjectByName(s.id)?.userData.lid?.inspect().amount??1)<.999);i++)await new Promise(r=>setTimeout(r,50));if(robotPotStations.filter(s=>s.id==='pot-'+barrel).some(s=>(potModel?.getObjectByName(s.id)?.userData.lid?.inspect().amount??1)<.999))throw Error('请等待液压锅盖完全打开');const station=model?.getObjectByName('feed-station');if(station)station.visible=true;
- if(!materialSimulation){materialSimulation=createMaterialSimulation(robotPotStations);model.add(materialSimulation.root)}materialSimulation.setCell(null);fit();return materialSimulation.hopperSnapshot();
+async function prepareProgramCell({barrel='left',isCurrent=()=>true}={}){
+ stopMotion();receivingMotion.value=false;receivingMessage.value='';rotating.value=false;spread.value=0;joints.value=[...brewingWorkcell.homeJoints];syncPose()
+ const visibleParts=['feed-station','infrared-camera','pot-left','pot-right','tool']
+ const next=new Set(hidden.value)
+ for(const id of visibleParts)next.delete(id)
+ hidden.value=next
+ potEnabled.value=true
+ if(potModel){potModel.visible=true;for(const child of potModel.children)child.visible=true}
+ if(toolId.value==='none')toolId.value=lastToolId.value
+ else if(!toolLoading.value&&!toolModel)loadTool()
+ await nextTick()
+ await Promise.all([loadPlant('feed-station'),loadPlant('infrared-camera')])
+ for(let i=0;i<300&&toolLoading.value&&isCurrent();i++)await new Promise(resolve=>setTimeout(resolve,50))
+ if(!isCurrent()||disposed)return
+ if(toolFailure.value||toolLoading.value||!toolModel)throw Error(toolFailure.value||'布料斗尚未加载')
+ if(!potModel||!model?.getObjectByName('feed-station')||!model.getObjectByName('infrared-camera'))throw Error('设备模型加载失败，请重试')
+ toolModel.visible=true
+ const lid=potModel.getObjectByName('pot-'+barrel)?.userData.lid
+ lidTargets[barrel]=1
+ for(let i=0;i<100&&lid&&lid.inspect().amount<.999&&isCurrent();i++)await new Promise(resolve=>setTimeout(resolve,50))
+ if(!isCurrent()||disposed)return
+ if(lid&&lid.inspect().amount<.999)throw Error('请等待液压锅盖完全打开')
+ if(!materialSimulation){materialSimulation=createMaterialSimulation(robotPotStations);model.add(materialSimulation.root)}
+ materialSimulation.setCell(null);fit()
+ return materialSimulation.hopperSnapshot()
 }
 function setProgramRunning(value){if(value){manualChainRunning.value=false;manualBeltDirection.value=0;}programRunning.value=value;if(!value){rotorRunning.value=false;feedGateTarget.value=0}else if(programCell)setProgramCell(programCell)}
 function setProgramToolSignals(value){programToolSignals.value=value;if(value)guardTarget.value=toolGuardOpen(programCell,value);if(programCell)materialSimulation?.setCell({...programCell,signals:value||programCell.signals});sceneDirty=true}
@@ -191,10 +280,25 @@ function updateHydraulicLids(delta){
   lid.setTarget(lidTargets[barrel]);if(lid.update(delta)){sceneDirty=true;labelsDirty=true}
  }
 }
-function toggleProgram(){toolbarMenu.value='';programMounted.value=true;if(!programMode.value){rotating.value=false;programMode.value=true;programOpen.value=true}else programOpen.value=!programOpen.value}
-function exitProgramMode(){if(programRunning.value)return;programOpen.value=false;programMode.value=false}
+function showProgramAttention(){
+ if(!guide.value&&programMode.value){programOpen.value=true;toolbarMenu.value=''}
+}
+function toggleProgram(){
+ toolbarMenu.value=''
+ if(programOpen.value){
+  programOpen.value=false
+  if(!actionsLocked.value)programMode.value=false
+  return
+ }
+ rotating.value=false
+ if(programMounted.value)programControl.value?.refreshNames()
+ programMounted.value=true
+ programMode.value=true
+ programOpen.value=true
+}
 function handleProgramCommand({action,args=[]}){if(action==='setSpeed'){const value=Number(args[0]);if(Number.isFinite(value))programSpeed.value=Math.max(0,Math.min(100,value));return}if(['stop','start','step','poseChanged','restart','resetPointer','selectRoutine','selectBackup','setSignal'].includes(action))programControl.value?.[action]?.(...args)}
 function showReceivingPose(){
+ if(actionsLocked.value)return
  programControl.value?.poseChanged();stopMotion();rotating.value=false;spreadAnimation=null;spread.value=0
  if(toolId.value==='none')toolId.value=lastToolId.value
  if(atReceiving.value){receivingMessage.value='已在接料位';syncPose();fit();return}
@@ -203,10 +307,81 @@ function showReceivingPose(){
 }
 
 function updateFeedGate(delta){if(Math.abs(feedGateAmount-feedGateTarget.value)<.0001)return;const root=model?.getObjectByName('feed-station')?.children[0];if(!root)return;feedGateAmount+=Math.sign(feedGateTarget.value-feedGateAmount)*Math.min(Math.abs(feedGateTarget.value-feedGateAmount),delta);root.userData.setGate(feedGateAmount);sceneDirty=true;labelsDirty=true}
-function showAll(){showReceivingPose();for(const part of robotPlantEquipment)if(!model?.getObjectByName(part.id))loadPlant(part.id);hidden.value=new Set();potEnabled.value=true;if(potModel)potModel.visible=true;for(const part of partInfo.value){const node=model?.getObjectByName(part.id);if(node)node.visible=true}if(toolId.value==='none')toolId.value=lastToolId.value;else if(toolModel?.userData.toolType!==toolId.value)loadTool()}
+function showAll(){
+ hidden.value=new Set()
+ potEnabled.value=true
+ if(potModel)potModel.visible=true
+ for(const part of robotPlantEquipment)if(!model?.getObjectByName(part.id))loadPlant(part.id)
+ for(const part of partInfo.value){
+  const node=model?.getObjectByName(part.id)
+  if(node)node.visible=true
+ }
+ if(!actionsLocked.value&&toolId.value==='none')toolId.value=lastToolId.value
+ else if(toolEnabled.value&&!toolLoading.value&&toolModel?.userData.toolType!==toolId.value)loadTool()
+ paint();fit()
+}
 function setSpread(value,animated=false){if(!animated)spreadAnimation=null;sceneDirty=true;spread.value=Math.max(0,Math.min(100,Number(value)||0));if(model){const direction=camera.position.clone().sub(controls.target);applyRobotJoints(model,joints.value,spread.value/100,activeLimits.value);fit(direction)}}
-function fit(direction=new THREE.Vector3(-1.2,.65,2)){
+// From the aisle both pots and the cabinet face are visible together.
+const views={wide:'全景',front:'机器人正视',top:'俯视',left:'左甑观察',right:'右甑观察',feed:'接料位观察',follow:'布料头跟随',default:'恢复默认视角'}
+const viewMode=ref('default'),lidsTransparent=ref(false)
+const followPoint=new THREE.Vector3(),followDelta=new THREE.Vector3()
+function toggleLidTransparency(){
+ lidsTransparent.value=!lidsTransparent.value
+ for(const station of robotPotStations){
+  const lid=potModel?.getObjectByName(station.id)?.getObjectByName('hydraulic-pot-lid')
+  lid?.traverse(mesh=>{
+   if(!mesh.isMesh)return
+   const m=mesh.material
+   m.transparent=lidsTransparent.value
+   m.opacity=lidsTransparent.value ? .23 : 1
+   m.depthWrite=!lidsTransparent.value
+   m.needsUpdate=true
+  })
+ }
+ sceneDirty=true
+}
+function viewUnavailable(key){
+ if(key==='follow')return !toolEnabled.value||toolLoading.value||hidden.value.has('tool')||!toolModel?.visible
+ if(key==='left'||key==='right')return hidden.value.has('pot-'+key)
+ return key==='feed'&&!plantEnabled.value
+}
+function toolCenter(){
+ toolModel.updateWorldMatrix(true,false)
+ followPoint.set(0,0,0).applyMatrix4(toolModel.matrixWorld)
+ followPoint.y-=.42
+ return followPoint
+}
+function trackTool(){
+ if(viewMode.value!=='follow')return
+ if(viewUnavailable('follow')){viewMode.value='default';return}
+ followDelta.subVectors(toolCenter(),controls.target)
+ if(followDelta.lengthSq()<1e-12)return
+ controls.target.add(followDelta);camera.position.add(followDelta)
+ sceneDirty=true;labelsDirty=true
+}
+function focusStation(key){
+ const side=key==='left'||key==='right'
+ const center=side?new THREE.Vector3().fromArray(robotPotStations.find(s=>s.id==='pot-'+key).position):
+  key==='feed'?new THREE.Vector3().fromArray(brewingWorkcell.feeder.position):toolCenter().clone()
+ if(side)center.y+=.9
+ if(key==='feed')center.y=brewingWorkcell.feeder.outletHeight-.4
+ const direction=key==='follow'?new THREE.Vector3(1,.75,Math.sign(center.z)*.7).normalize():
+  new THREE.Vector3(1,side?1.45:.62,key==='left'?-1:1).normalize()
+ const distance=(side?5:key==='feed'?5.3:3.6)/Math.min(1,camera.aspect)
+ controls.target.copy(center);camera.position.copy(center).addScaledVector(direction,distance)
+ controls.update();sceneDirty=true;labelsDirty=true
+}
+function fit(direction){
   if(!model||!camera)return
+  const key=viewMode.value
+  if(['left','right','feed','follow'].includes(key)){
+   if(!viewUnavailable(key)){focusStation(key);return}
+   viewMode.value='default'
+  }
+  if(!direction)direction=key==='top'?new THREE.Vector3(0,1,.001):key==='front'?new THREE.Vector3(0,.08,1):
+   key==='wide'?new THREE.Vector3(1.3,1.35,1.15):
+   potEnabled.value?new THREE.Vector3(.65,1.55,2):
+   hidden.value.has('irc5-cabinet')?new THREE.Vector3(-1.2,.65,2):new THREE.Vector3(-2,1.12,.12)
   sceneDirty=true;labelsDirty=true
   model.updateMatrixWorld(true)
   const box=new THREE.Box3(),corners=[]
@@ -232,7 +407,11 @@ function fit(direction=new THREE.Vector3(-1.2,.65,2)){
 }
 function installCameraControls(){const target=controls?.target.clone();clickPan?.dispose();controls?.dispose();if(!freeView.value)camera.up.set(0,1,0);controls=new (freeView.value?FreeModelControls:OrbitControls)(camera,renderer.domElement);controls.enableDamping=true;controls.enablePan=true;controls.noPan=false;controls.screenSpacePanning=true;controls.mouseButtons={LEFT:THREE.MOUSE.ROTATE,MIDDLE:THREE.MOUSE.DOLLY,RIGHT:null};controls.minDistance=.5;controls.maxDistance=20;controls.autoRotateSpeed=.7;if(!freeView.value)controls.maxPolarAngle=Math.PI*.49;if(target)controls.target.copy(target);controls.addEventListener('change',()=>{sceneDirty=true;labelsDirty=true});controls.update();controls.saveState();clickPan=installModelClickPan({element:renderer.domElement,camera,controls,onChange:active=>{clickPanning.value=active;start=null;if(active)rotating.value=false}})}
 function toggleFreeView(){freeView.value=!freeView.value;installCameraControls();sceneDirty=true;labelsDirty=true}
-function setView(mode){clickPan?.stop();rotating.value=false;camera.up.set(0,1,0);controls.clearMotion?.();fit(mode==='top'?new THREE.Vector3(0,1,.001):new THREE.Vector3(0,.08,1))}
+function setView(mode){
+ if(viewUnavailable(mode))return
+ toolbarMenu.value='';clickPan?.stop();rotating.value=false;camera.up.set(0,1,0)
+ controls.clearMotion?.();viewMode.value=mode;fit()
+}
 function syncPose(){sceneDirty=true;labelsDirty=true;if(model)applyRobotJoints(model,joints.value,spread.value/100,activeLimits.value)}
 function resetProgramPose({automation=false}={}){rotating.value=false;spread.value=0;selected.value='';paint();return new Promise((resolve,reject)=>moveRobot({frames:[[...(automation?brewingWorkcell.homeJoints:robotReferenceJoints)]],duration:1,speed:()=>Math.max(.1,programSpeed.value/100),done:ok=>ok?resolve():reject(Error('复位已停止'))}))}
 function homeRobot(){stopMotion();joints.value=[...robotReferenceJoints];setSpread(0);fit()}
@@ -255,7 +434,7 @@ function updateLabels(){if(!labelsEnabled.value||!model||!host.value)return;mode
 function animateSpread(target){stopMotion();spreadAnimation={from:spread.value,to:target,elapsed:0,duration:Math.max(.4,Math.abs(target-spread.value)/100*8)}}
 function updateSpread(delta){if(!spreadAnimation)return;const animation=spreadAnimation;animation.elapsed+=delta;const t=Math.min(1,animation.elapsed/animation.duration);setSpread(animation.from+(animation.to-animation.from)*t,true);if(t>=1){spreadAnimation=null;if(animation.to===0){joints.value=[...robotReferenceJoints];syncPose();fit()}}}
 function expandRobot(){rotating.value=false;animateSpread(100)}
-function reset(){clickPan?.stop();stopMotion();rotating.value=false;selectPart('');hidden.value=new Set([...hidden.value].filter(id=>['tool','pot-left','pot-right','feed-station'].includes(id)));for(const part of [...robotParts,robotServicePart,robotBatteryPart]){const node=model?.getObjectByName(part.id);if(node)node.visible=true}animateSpread(0);fit()}
+function reset(){viewMode.value='default';clickPan?.stop();stopMotion();rotating.value=false;selectPart('');hidden.value=new Set([...hidden.value].filter(id=>['tool','pot-left','pot-right','feed-station','infrared-camera','irc5-cabinet'].includes(id)));for(const part of [...robotParts,robotServicePart,robotBatteryPart]){const node=model?.getObjectByName(part.id);if(node)node.visible=true}animateSpread(0);fit()}
 function resize(){if(!renderer||!host.value)return;const {width,height}=host.value.getBoundingClientRect();if(width<1||height<1)return;renderer.setSize(width,height,false);camera.aspect=width/height;camera.updateProjectionMatrix();controls?.handleResize?.();if(ready.value){const direction=camera.position.clone().sub(controls.target);fit(direction.lengthSq()>1e-10?direction:new THREE.Vector3(-1.2,.65,2));renderer.render(scene,camera)}}
 function pointerDown(event){start=!clickPanning.value&&event.button===0?{x:event.clientX,y:event.clientY}:null}
 function pick(event){
@@ -299,9 +478,10 @@ watch(toolId,id=>{
   else if(!toolEnabled.value){++toolLoadId;toolRequest?.abort();toolLoading.value=false;toolFailure.value='';if(selected.value==='tool')selected.value='';paint();fit()}
 })
 async function load(){
+  modelProgress.value='正在连接 ABB 机器人…'
   const id=++loadId;request?.abort();request=new AbortController();loading.value=true;failure.value='';ready.value=false
   try{
-    const root=await parseModel(robotModelUrl,request.signal)
+    const root=await parseModel(robotModelUrl,request.signal,p=>{if(loadId===id)modelProgress.value=modelLoadingText(p,'ABB 机器人')})
     if(disposed||id!==loadId){disposeModel(root);return}
     model=root
     // Clone all shared materials before disposing originals (some span several parts).
@@ -318,7 +498,7 @@ async function load(){
     }
     const battery=createRobotBatteryCompartment(model);if(battery)registerMeshes(battery,'smb-battery')
     applyRobotJoints(model,joints.value);createFrames();scene.add(model)
-    const pot=await parseModel('/models/abb-irb6700/gujing-pot.glb',request.signal)
+    const pot=await parseModel('/models/abb-irb6700/gujing-pot.glb',request.signal,p=>{if(loadId===id)modelProgress.value=modelLoadingText(p,'甑锅')})
     if(disposed||id!==loadId){disposeModel(pot);return}
     potModel=new THREE.Group();potModel.name='pot'
     for(const station of robotPotStations){const root=placeBrewingPot(pot,station);root.visible=!hidden.value.has(station.id);registerMeshes(root,station.id);stainlessEquipment(root);potModel.add(root)}
@@ -350,6 +530,7 @@ onMounted(()=>{
       updateFeedGate(delta*2.5*(programRunning.value?programSpeed.value/100*playbackRate.value:1))
       updateProgramMaterial(delta);updateHydraulicLids(delta)
       if(!visible)return
+      trackTool()
       controls.autoRotate=rotating.value
       const cameraMoved=controls.update(delta)
       if(labelsDirty&&labelsEnabled.value&&guide.value!=='pendant'&&time-lastLabelTime>80){updateLabels();labelsDirty=false;lastLabelTime=time}
@@ -361,6 +542,9 @@ onMounted(()=>{
 onBeforeUnmount(()=>{stopMotion();disposed=true;++loadId;++toolLoadId;request?.abort();toolRequest?.abort();cancelAnimationFrame(frame);observer?.disconnect();visibility?.disconnect();clickPan?.dispose();controls?.dispose();materialSimulation?.dispose();disposeModel(scene);environmentTarget?.dispose();renderer?.dispose();renderer?.forceContextLoss();renderer?.domElement.remove()})
 </script>
 <style scoped>
+.robot-program-analysis{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-height:38px;padding:0 10px;border:1px solid var(--show-line,#d3e1e9);border-radius:10px;background:#fff;color:#42647a;font-size:12.5px;font-weight:600;white-space:nowrap;text-decoration:none}
+.robot-program-analysis:hover{border-color:var(--show-accent,#27758a);color:var(--show-accent,#27758a)}
+@media(max-width:700px){.robot-program-analysis{min-height:42px;padding-inline:6px}}
 .robot-canvas.click-panning,.robot-canvas.click-panning :deep(canvas){cursor:move}
 .robot-status-heading{display:flex;align-items:center;justify-content:center;gap:8px;min-width:0}.robot-status-heading>small{flex:none;white-space:nowrap}.robot-source-line{display:flex;align-items:center;justify-content:center;gap:8px;min-width:0;max-width:100%}
 .robot-source-line>small{flex:none;white-space:nowrap}
@@ -395,6 +579,7 @@ onBeforeUnmount(()=>{stopMotion();disposed=true;++loadId;++toolLoadId;request?.a
 .main-program-speed{padding:8px 12px;font-size:12px;color:#456b81}.main-program-speed label{display:flex;align-items:center;gap:10px}.main-program-speed input{flex:1;min-width:60px}
 .robot-tool-menu{position:relative}.robot-tool-menu-body{position:absolute;right:0;top:calc(100% + 6px);z-index:20;min-width:180px;display:flex;flex-direction:column;gap:6px;background:#fff;border:1px solid #d5e4ed;border-radius:10px;padding:9px;box-shadow:0 8px 24px #23465b20}.robot-tool-menu-body button{text-align:left;width:100%}.robot-toolbar{min-height:40px;position:relative;z-index:10}.robot-toolbar-right{align-items:center}.robot-controls>div{flex-wrap:wrap;justify-content:flex-end}
 </style>
+<style src="./AbbViewerExperience.css"></style>
 
 
 

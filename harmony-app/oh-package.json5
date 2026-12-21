@@ -1,0 +1,7 @@
+{
+  "modelVersion": "6.0.0",
+  "name": "repairworkbench",
+  "version": "1.0.0",
+  "description": "维修工单",
+  "dependencies": {}
+}

@@ -5,31 +5,32 @@
   <view class="section">
     <view class="section-heading">
       <text class="section-title">常用功能</text>
+      <button class="account-link" bindtap="openMessages">消息中心{{unread?' · '+unread:''}}</button>
       <button class="account-link" bindtap="openAccount">我的账号</button>
     </view>
-    <view class="quick-grid" wx:if="{{workshopCode}}">
-      <view class="quick-item" bindtap="gotoPartList">
+    <view class="quick-grid">
+      <view class="quick-item {{canViewStock ? '' : 'entry-locked'}}" bindtap="gotoPartList">
         <view class="quick-icon icon-blue"><image src="/images/icons/备件信息.png"></image></view>
         <text class="quick-title">查备件</text>
-        <text class="quick-desc">库存与位置</text>
+        <text class="quick-desc">{{canViewStock ? '库存与位置' : '权限受限'}}</text>
       </view>
-      <view class="quick-item" wx:if="{{canSubmitInventory}}" bindtap="gotoFilter">
+      <view class="quick-item {{canSubmitInventory ? '' : 'entry-locked'}}" bindtap="gotoFilter">
         <view class="quick-icon icon-green"><image src="/images/icons/备件盘点.png"></image></view>
         <text class="quick-title">去盘点</text>
-        <text class="quick-desc">{{usesArea ? '按货区盘点' : '按备件盘点'}}</text>
+        <text class="quick-desc">{{!canSubmitInventory ? '权限受限' : usesArea ? '按货区盘点' : '按备件盘点'}}</text>
       </view>
-      <view class="quick-item" wx:if="{{canEditParts}}" bindtap="gotoAddPart">
+      <view class="quick-item {{canEditParts ? '' : 'entry-locked'}}" bindtap="gotoAddPart">
         <view class="quick-icon icon-orange"><image src="/images/icons/新增备件.png"></image></view>
         <text class="quick-title">新增备件</text>
-        <text class="quick-desc">录入新物料</text>
+        <text class="quick-desc">{{canEditParts ? '录入新物料' : '权限受限'}}</text>
       </view>
-      <view class="quick-item" wx:if="{{!isRawEmployee}}" bindtap="gotoaiAgent">
+      <view class="quick-item {{!canInquire ? 'entry-locked' : ''}}" bindtap="gotoaiAgent">
         <view class="quick-icon icon-purple"><image src="/images/icons/AI咨询.png"></image></view>
         <text class="quick-title">智能查询</text>
-        <text class="quick-desc">用自然语言找</text>
+        <text class="quick-desc">{{!canInquire ? '权限受限' : '用自然语言找'}}</text>
       </view>
     </view>
-    <view wx:else class="error-card">请联系管理员分配所属车间。</view>
+    <view wx:if="{{!workshopCode}}" class="error-card">请联系管理员分配所属车间。</view>
   </view>
 
   <block wx:if="{{workshopCode}}">
@@ -40,24 +41,24 @@
     </view>
   </view>
   <view class="metric-grid">
-    <view class="metric-card" bindtap="gotoPartList">
+    <view class="metric-card {{canViewStock ? '' : 'entry-locked'}}" bindtap="gotoPartList">
       <view class="metric-icon metric-blue">件</view>
-      <text class="metric-value">{{dashboardLoading ? '--' : dashboard.partTypes}}</text>
+      <text class="metric-value">{{!canViewStock ? '受限' : dashboardLoading ? '--' : dashboard.partTypes}}</text>
       <text class="metric-label">备件种类</text>
     </view>
-    <view class="metric-card" wx:if="{{!isRawEmployee}}" bindtap="gotoPartStats">
+    <view class="metric-card {{!canViewStats ? 'entry-locked' : ''}}" bindtap="gotoPartStats">
       <view class="metric-icon metric-green">库</view>
-      <text class="metric-value">{{dashboardLoading ? '--' : dashboard.inventoryRecords}}</text>
+      <text class="metric-value">{{!canViewStats ? '受限' : dashboardLoading ? '--' : dashboard.inventoryRecords}}</text>
       <text class="metric-label">库存记录</text>
     </view>
-    <view class="metric-card {{dashboard.lowStock > 0 ? 'metric-card-warning' : ''}}" bindtap="gotoLowStock">
+    <view class="metric-card {{!canViewStock ? 'entry-locked' : dashboard.lowStock > 0 ? 'metric-card-warning' : ''}}" bindtap="gotoLowStock">
       <view class="metric-icon metric-orange">低</view>
-      <text class="metric-value">{{dashboardLoading ? '--' : dashboard.lowStock}}</text>
+      <text class="metric-value">{{!canViewStock ? '受限' : dashboardLoading ? '--' : dashboard.lowStock}}</text>
       <text class="metric-label">低库存</text>
     </view>
-    <view class="metric-card" wx:if="{{canSubmitInventory}}" bindtap="gotoCountRecords">
+    <view class="metric-card {{canReadInventoryOrders ? '' : 'entry-locked'}}" bindtap="gotoCountRecords">
       <view class="metric-icon metric-purple">盘</view>
-      <text class="metric-value">查看</text>
+      <text class="metric-value">{{canReadInventoryOrders ? '查看' : '受限'}}</text>
       <text class="metric-label">盘点记录</text>
     </view>
   </view>
@@ -96,7 +97,9 @@
     </view>
   </view>
 
-  <view class="section" wx:if="{{usesArea}}">
+  </block>
+
+  <view class="section">
     <view class="section-heading">
       <view>
         <text class="section-title">库位帮助</text>
@@ -104,21 +107,20 @@
       </view>
     </view>
     <view class="tool-list">
-      <view class="tool-item" bindtap="gotoWarehouse3D" aria-role="button">
+      <view class="tool-item {{usesArea && canViewWarehouse ? '' : 'entry-locked'}}" bindtap="gotoWarehouse3D" aria-role="button">
         <view class="tool-icon"><image src="/images/icons/导览.png"></image></view>
-        <view class="tool-content"><text class="tool-title">3D 库位</text><text class="tool-desc">旋转查看库房，搜索备件定位货架</text></view>
+        <view class="tool-content"><text class="tool-title">3D 库位</text><text class="tool-desc">{{!canViewWarehouse ? '权限受限' : usesArea ? '旋转查看库房，搜索备件定位货架' : '当前车间未开放'}}</text></view>
         <text class="tool-arrow">›</text>
       </view>
 
 
-      <view class="tool-item" wx:if="{{workshopCode === 'raw_grain'}}" bindtap="gotoLocationGuide">
+      <view class="tool-item {{workshopCode === 'raw_grain' ? '' : 'entry-locked'}}" bindtap="gotoLocationGuide" aria-role="button">
         <view class="tool-icon"><image src="/images/icons/导览.png"></image></view>
-        <view class="tool-content"><text class="tool-title">库位说明</text><text class="tool-desc">查看库房示意图和库位规则</text></view>
+        <view class="tool-content"><text class="tool-title">库位说明</text><text class="tool-desc">{{workshopCode === 'raw_grain' ? '查看库房示意图和库位规则' : '仅原粮车间提供'}}</text></view>
         <text class="tool-arrow">›</text>
       </view>
     </view>
   </view>
-  </block>
 
 
 </view>

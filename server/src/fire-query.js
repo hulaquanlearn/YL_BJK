@@ -20,6 +20,10 @@ function filters(access, query, alias, args) {
 function recordFilters(access, query, alias, args) {
  const conditions = filters(access, query, alias, args);
  conditions.push(`${alias}.archived_at IS NULL`);
+ if(query.requiredMonth){
+  conditions.push(`${alias}.cycle_id IN (SELECT id FROM fire_cycles WHERE ${require('./fire-month-recycle').cycleMonth}=?)`);
+  args.push(query.requiredMonth);
+ }
  if (query.result) { if (!['normal', 'abnormal'].includes(query.result)) F.fail(400, '检查结果筛选无效'); conditions.push(`${alias}.result=?`); args.push(query.result); }
  if (query.actorId) { conditions.push(`${alias}.actor_id=?`); args.push(F.id(query.actorId)); }
  if (!!query.from !== !!query.to) F.fail(400, '请同时选择开始和结束日期');
@@ -37,8 +41,34 @@ function recordView(row, photos = []) {
  out.pointSnapshot={...out.pointSnapshot,sectionName:out.pointSnapshot.sectionName||row.section_name||''};
  return { ...out, cycleName: row.cycle_name, assetIds: out.items.map(i => Number(i.assetId)), targetAssetId: target == null ? null : Number(target), source: out.pointSnapshot.recognition ? 'ai_photo' : 'manual', recognition: out.pointSnapshot.recognition || null };
 }
+async function pendingAssets(db,access,query){
+ if(!query.cycleId)F.fail(400,'请选择点检月份');
+ const {items,cycle}=await S.points(db,access,{cycleId:query.cycleId,sectionName:query.sectionName,areaId:query.areaId});
+ if(query.requiredMonth && cycle.inspectionMonth!==query.requiredMonth)return [];
+ const q=F.text(query.q,200).toLowerCase();
+ const rows=[];
+ for(const point of items){
+   const {id,code,name,location,sectionName,areaName}=point;
+   for(const asset of point.assets){
+     if(asset.inspectionStatus!=='pending'||(query.type&&asset.type!==query.type))continue;
+     if(q&&![asset.code,asset.name,location,name,code,areaName,sectionName].join(' ').toLowerCase().includes(q))continue;
+     rows.push({pending:true,cycleName:cycle.name,pointId:id,assetId:asset.id,pointSnapshot:{code,name,location,sectionName,areaName},
+       items:[{assetId:asset.id,assetSnapshot:asset}]});
+   }
+ }
+ return rows;
+}
+function rosterFilter(query){
+ if(query.assetState!=='checked')return '';
+ return " AND EXISTS (SELECT 1 FROM fire_record_assets ra JOIN fire_cycle_points cp ON cp.cycle_id=ra.cycle_id AND cp.point_id=ra.point_id WHERE ra.record_id=r.id AND JSON_CONTAINS(cp.snapshot_json,JSON_OBJECT('id',ra.asset_id),'$.assets'))";
+}
 async function records(db, access, query = {}) {
- const paging = pageQuery(query), args = [], conditions = recordFilters(access, query, 'r', args).join(' AND ');
+ if(query.assetState==='pending'){
+   const paging=pageQuery(query), start=(paging.page-1)*paging.pageSize;
+   const rows=await pendingAssets(db,access,query);
+   return {...paging,total:rows.length,items:rows.slice(start,start+paging.pageSize)};
+ }
+ const paging = pageQuery(query), args = [], conditions = recordFilters(access, query, 'r', args).join(' AND ') + rosterFilter(query);
  const [[count]] = await db.query(`SELECT COUNT(*) AS total FROM fire_records r WHERE ${conditions}`, args);
  const [rows] = await db.query(`SELECT r.*,c.name AS cycle_name,${sectionExpression('r.point_id','r.point_snapshot')} AS section_name FROM fire_records r JOIN fire_cycles c ON c.id=r.cycle_id WHERE ${conditions} ORDER BY ${RECORD_ORDER} LIMIT ? OFFSET ?`, [...args, paging.pageSize, (paging.page - 1) * paging.pageSize]);
  let photos = [];
@@ -46,7 +76,8 @@ async function records(db, access, query = {}) {
  return { items: rows.map(r => recordView(r, photos.filter(p => Number(p.record_id) === Number(r.id)).map(F.photoRow))), total: Number(count.total), ...paging };
 }
 async function recordsForExport(db, access, query = {}) {
- const args = [], conditions = recordFilters(access, query, 'r', args).join(' AND ');
+ if(query.assetState==='pending')return pendingAssets(db,access,query);
+ const args = [], conditions = recordFilters(access, query, 'r', args).join(' AND ') + rosterFilter(query);
  const [rows] = await db.query(`
   SELECT r.*,c.name AS cycle_name,c.inspection_month,c.created_at AS cycle_created_at,
    ${sectionExpression('r.point_id','r.point_snapshot')} AS section_name,
@@ -104,8 +135,6 @@ async function* recordPhotosForExport(db, access, records, signal, photoIndex) {
 }
 function issueFilters(access, query, args) {
  const conditions = filters(access, query, 'i', args);
- const status = query.status || 'pending'; if (!['pending', 'all', 'open', 'resolved', 'closed'].includes(status)) F.fail(400, '整改状态筛选无效');
- if (status === 'pending') conditions.push("i.status<>'closed'"); else if (status !== 'all') { conditions.push('i.status=?'); args.push(status); }
  if (query.type) { if (!['extinguisher', 'hydrant'].includes(query.type)) F.fail(400, '器材类型筛选无效'); conditions.push("(JSON_CONTAINS(r.items_json,JSON_OBJECT('result','abnormal','assetSnapshot',JSON_OBJECT('type',?))) OR JSON_CONTAINS(r.items_json,JSON_OBJECT('result','missing','assetSnapshot',JSON_OBJECT('type',?))))"); args.push(query.type, query.type); }
  if (query.q) { conditions.push("CONCAT_WS(' ',i.remark,r.actor_name,r.point_snapshot,r.items_json) LIKE ?"); args.push(`%${F.text(query.q, 200)}%`); }
  return conditions.join(' AND ');
@@ -116,33 +145,70 @@ async function issues(db, access, query = {}) {
  const paging = pageQuery(query), args = [], where = issueFilters(access, query, args);
  const [[count]] = await db.query(`SELECT COUNT(*) AS total ${ISSUE_JOIN} WHERE ${where}`, args);
  const [rows] = await db.query(`SELECT ${ISSUE_FIELDS} ${ISSUE_JOIN} WHERE ${where} ORDER BY i.id DESC LIMIT ? OFFSET ?`, [...args, paging.pageSize, (paging.page - 1) * paging.pageSize]);
- let events = [], photos = [], originals = [];
- if (rows.length) {
-  const ids = rows.map(r => r.id), placeholders = ids.map(() => '?').join(',');
-  [events] = await db.query(`SELECT * FROM fire_issue_events WHERE issue_id IN (${placeholders}) ORDER BY id`, ids);
-  [photos] = await db.query(`SELECT id,issue_id,issue_event_id,asset_id,mime,filename,created_at FROM fire_photos WHERE issue_id IN (${placeholders}) ORDER BY id`, ids);
-  [originals] = await db.query(`SELECT id,record_id,asset_id,mime,filename,created_at FROM fire_photos WHERE record_id IN (${placeholders}) ORDER BY id`, rows.map(r => r.record_id));
+ const photos = await originalIssuePhotos(db, rows);
+ return { items: rows.map(row => {
+  const point = parseJson(row.point_snapshot, {});
+  return {
+   ...issueView(row, photos),
+   cycleName: row.cycle_name,
+   pointSnapshot: {...point, sectionName: point.sectionName || row.section_name || ''},
+   assets: parseJson(row.items_json, []).filter(i => i.result !== 'normal').map(i => i.assetSnapshot)
+  };
+ }), total: Number(count.total), ...paging };
+}
+
+// Only fetch original inspection evidence for records in the authorized result.
+async function originalIssuePhotos(db, rows) {
+ const byRecord = new Map();
+ if (!rows.length) return byRecord;
+ const ids = rows.map(row => row.record_id);
+ const [photos] = await db.query(
+  'SELECT id,record_id,asset_id,mime,filename,created_at FROM fire_photos WHERE record_id IN (' +
+  ids.map(() => '?').join(',') + ') AND issue_id IS NULL AND issue_event_id IS NULL AND discarded_at IS NULL ORDER BY id', ids);
+ for (const photo of photos) {
+  const key = String(photo.record_id);
+  if (!byRecord.has(key)) byRecord.set(key, []);
+  byRecord.get(key).push(F.photoRow(photo));
  }
- return { items: rows.map(r => ({ id: Number(r.id), recordId: Number(r.record_id), pointId: Number(r.point_id), areaId: Number(r.area_id), cycleId: Number(r.cycle_id), cycleName: r.cycle_name, status: r.status, remark: r.remark, createdAt: F.isoTime(r.created_at), resolvedAt: F.isoTime(r.resolved_at), closedAt: F.isoTime(r.closed_at), pointSnapshot: {...parseJson(r.point_snapshot, {}),sectionName:parseJson(r.point_snapshot, {}).sectionName||r.section_name||''}, assets: parseJson(r.items_json, []).filter(i => i.result !== 'normal').map(i => i.assetSnapshot), source: parseJson(r.point_snapshot, {}).recognition ? 'ai_photo' : 'manual', actorName: r.actor_name, actualCheckedAt: F.isoTime(r.actual_checked_at), events: events.filter(e => Number(e.issue_id) === Number(r.id)).map(e => ({ id: Number(e.id), action: e.action, actorId: Number(e.actor_id), actorName: e.actor_name, createdAt: F.isoTime(e.created_at), remark: e.remark, photos: photos.filter(p => Number(p.issue_event_id) === Number(e.id)).map(F.photoRow) })), photos: [...originals.filter(p => Number(p.record_id) === Number(r.record_id)), ...photos.filter(p => Number(p.issue_id) === Number(r.id))].map(F.photoRow) })), total: Number(count.total), ...paging };
+ return byRecord;
+}
+
+function issueView(row, photos) {
+ return {
+  id: Number(row.id), recordId: Number(row.record_id), pointId: Number(row.point_id),
+  areaId: Number(row.area_id), cycleId: Number(row.cycle_id), status: row.status,
+  remark: row.remark, createdAt: F.isoTime(row.created_at),
+  source: row.has_recognition || parseJson(row.point_snapshot, {})?.recognition ? 'ai_photo' : 'manual',
+  actorName: row.actor_name, actualCheckedAt: F.isoTime(row.actual_checked_at),
+  photos: photos.get(String(row.record_id)) || [], events: []
+ };
+}
+
+async function pointIssues(db, access, pointId) {
+ const args = [pointId];
+ const [rows] = await db.query(`SELECT i.*,r.actor_name,r.actual_checked_at,
+  JSON_CONTAINS_PATH(r.point_snapshot,'one','$.recognition') AS has_recognition
+  FROM fire_issues i JOIN fire_records r ON r.id=i.record_id
+  WHERE i.point_id=? AND ${S.scope(access,'i.area_id',args)} ORDER BY i.id DESC`, args);
+ const photos = await originalIssuePhotos(db, rows);
+ return rows.map(row => issueView(row, photos));
 }
 async function issuesForExport(db, access, query = {}, signal) {
  const args = [], where = issueFilters(access, query, args);
- const [rows] = await db.query(`SELECT ${ISSUE_FIELDS},c.inspection_month,c.created_at AS cycle_created_at,
-  (SELECT JSON_ARRAYAGG(JSON_OBJECT('id',e.id,'action',e.action,'actorName',e.actor_name,'remark',e.remark,'createdAt',e.created_at))
-   FROM fire_issue_events e WHERE e.issue_id=i.id) AS events_json
+ const [rows] = await db.query(`SELECT ${ISSUE_FIELDS},c.inspection_month,c.created_at AS cycle_created_at
   ${ISSUE_JOIN} WHERE ${where} ORDER BY i.id DESC LIMIT 10001`, args);
  signal?.throwIfAborted();
- if (rows.length > 10000) F.fail(400, '导出超过10000条，请按工段、区域或整改状态筛选');
+ if (rows.length > 10000) F.fail(400, '导出超过10000条，请按工段或区域筛选');
  return rows.map(row => {
   const point = parseJson(row.point_snapshot, {});
   const cycle = cycleView({ id: row.cycle_id, name: row.cycle_name, inspection_month: row.inspection_month, created_at: row.cycle_created_at });
-  const events = parseJson(row.events_json, []) || [];
+
   return {
    id: Number(row.id), cycleName: cycle.name, status: row.status, remark: row.remark,
    createdAt: F.isoTime(row.created_at), actualCheckedAt: F.isoTime(row.actual_checked_at), actorName: row.actor_name,
    point: { code: point.code, name: point.name, location: point.location, areaName: point.areaName, sectionName: point.sectionName || row.section_name },
    items: parseJson(row.items_json, []).filter(item => item.result !== 'normal'),
-   events: events.map(e => ({ ...e, id: Number(e.id), createdAt: F.isoTime(e.createdAt) })).sort((a, b) => a.id - b.id)
+
   };
  });
 }
@@ -154,23 +220,18 @@ async function issuePhotoRows(db, access, ids, withImage) {
  return (await db.query(`
   SELECT ${fields},'inspection' AS stage
   FROM fire_issues i JOIN fire_records r ON r.id=i.record_id AND r.point_id=i.point_id AND r.area_id=i.area_id
-  JOIN fire_photos p ON p.record_id=r.id AND p.point_id=r.point_id AND p.issue_id IS NULL
+  JOIN fire_photos p ON p.record_id=r.id AND p.point_id=r.point_id AND p.issue_id IS NULL AND p.issue_event_id IS NULL
   WHERE p.discarded_at IS NULL AND ${allowed}
-  UNION ALL
-  SELECT ${fields},'rectification' AS stage
-  FROM fire_issues i JOIN fire_photos p ON p.issue_id=i.id AND p.point_id=i.point_id AND p.record_id IS NULL
-  JOIN fire_issue_events e ON e.id=p.issue_event_id AND e.issue_id=i.id
-  WHERE p.discarded_at IS NULL AND ${allowed}
-  ORDER BY id`, [...args, ...args]))[0];
+  ORDER BY id`, args))[0];
 }
 async function listIssuePhotosForExport(db, access, issues, signal) {
  const ids = issues.map(issue => issue.id), photos = [];
- const eventIds = new Map(issues.map(issue => [issue.id, new Set(issue.events.map(event => event.id))]));
+
  for (let offset = 0; offset < ids.length; offset += 100) {
   signal?.throwIfAborted();
   const rows = await issuePhotoRows(db, access, ids.slice(offset, offset + 100), false);
   for (const photo of rows) {
-   if (photo.stage === 'inspection' || eventIds.get(Number(photo.export_issue_id))?.has(Number(photo.issue_event_id))) photos.push(photo);
+   if (photo.stage === 'inspection') photos.push(photo);
   }
  }
  return photos;
@@ -196,7 +257,7 @@ async function dashboard(db, access, query = {}) {
  if (!cycleId) { const args = [], [rows] = await db.query(`SELECT DISTINCT c.id FROM fire_cycles c JOIN fire_cycle_points cp ON cp.cycle_id=c.id WHERE ${S.scope(access, 'cp.area_id', args)} ORDER BY c.id DESC LIMIT 1`, args); cycleId = rows.length ? Number(rows[0].id) : null; }
  if (!cycleId) return { cycle: null, dispatchStatus: 'unassigned', overall: null, areas: [] };
  const { items, cycle } = await S.points(db, access, { cycleId, ...(query.areaId ? { areaId: query.areaId } : {}), ...(query.sectionName ? {sectionName:query.sectionName} : {}) });
- const args = [], conditions = ["i.status<>'closed'", S.scope(access, 'i.area_id', args)]; if (query.areaId) { conditions.push('i.area_id=?'); args.push(F.id(query.areaId)); }
+ const args = [cycleId], conditions = ['i.cycle_id=?', S.scope(access, 'i.area_id', args)]; if (query.areaId) { conditions.push('i.area_id=?'); args.push(F.id(query.areaId)); }
  filterSection(query,conditions,args,'i.point_id',null);
  const [open] = await db.query(`SELECT i.area_id,COUNT(*) AS total FROM fire_issues i WHERE ${conditions.join(' AND ')} GROUP BY i.area_id`, args);
  const grouped = new Map(), zero = () => ({ totalAssets: 0, checkedAssets: 0, pendingAssets: 0, progress: 0, totalPoints: 0, checkedPoints: 0, pendingPoints: 0, abnormalPoints: 0, openIssues: 0 });
@@ -210,4 +271,4 @@ async function dashboard(db, access, query = {}) {
  overall.progress = overall.totalAssets ? Math.round(overall.checkedAssets * 1000 / overall.totalAssets) / 10 : 0;
  return { cycle, dispatchStatus: 'assigned', overall, areas: [...grouped.values()].sort((a, b) => compareBusinessNames(a.name,b.name)||a.areaId-b.areaId) };
 }
-module.exports = { beijingMonth, cycleView, pageQuery, recordFilters, records, recordsForExport, listRecordPhotosForExport, recordPhotosForExport, issues, issuesForExport, listIssuePhotosForExport, issuePhotosForExport, dashboard, recordView };
+module.exports = { beijingMonth, cycleView, pageQuery, recordFilters, records, recordsForExport, listRecordPhotosForExport, recordPhotosForExport, issues, pointIssues, issuesForExport, listIssuePhotosForExport, issuePhotosForExport, dashboard, recordView };

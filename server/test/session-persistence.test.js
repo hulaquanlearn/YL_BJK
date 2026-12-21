@@ -11,7 +11,7 @@ function fixture(){
   if(sql.includes('SELECT s.id'))return [sessions.filter(r=>r.id===args[0]&&r.token_hash===args[1]&&r.expires_at===null&&user.enabled).map(r=>({id:r.id}))];
   const row=sessions.find(r=>r.token_hash===args[0]&&(r.expires_at===null||r.expires_at>now));return [row?[{...user,session_id:row.id,session_expires_at:row.expires_at}]:[]];
  }};
- const module={exports:{}},mocks={crypto,'./config':{env:'production',auth:{sessionHours:8}},'./db':{pool},'./utils':{...require('../src/utils'),asyncHandler:fn=>fn},'./workshop-scope':require('../src/workshop-scope')};
+ const module={exports:{}},mocks={crypto,'./config':{env:'production',auth:{sessionHours:8}},'./db':{pool},'./utils':{...require('../src/utils'),asyncHandler:fn=>fn},'./feature-permissions':require('../src/feature-permissions'),'./workshop-scope':require('../src/workshop-scope')};
  class Clock extends Date{static now(){return now;}}
  vm.runInNewContext(fs.readFileSync(require.resolve('../src/auth'),'utf8'),{module,Date:Clock,require:n=>{assert.ok(n in mocks,n);return mocks[n];}});
  const request=(token,platform='web')=>({get:header=>header==='authorization'?'Bearer '+token:header==='user-agent'?platform==='android'?'Mozilla/5.0 DigitalWorkbenchAndroid/1.9.10-android.24':platform==='ios'?'Mozilla/5.0 DigitalWorkbenchIOS/1.9.10':'Mozilla/5.0':header==='X-Client-Platform'?platform:''});

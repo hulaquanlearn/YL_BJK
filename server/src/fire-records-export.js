@@ -1,6 +1,6 @@
 const Excel = require('exceljs');
 const sharp = require('sharp');
-const { dbTime, fail, isoTime } = require('./fire-inspection');
+const { dbTime, fail } = require('./fire-inspection');
 
 const RESULT = { normal: '正常', abnormal: '异常', missing: '缺失' };
 const TYPE = { extinguisher: '灭火器', hydrant: '消火栓' };
@@ -12,8 +12,8 @@ const CACHE_MAX_ENTRIES = 4;
 const HEADER_ROW = 2;
 const PHOTO_COLUMN = 8;
 const RECORD_COLUMN = 9;
-const TRACE_PHOTOS_COLUMN = 20;
-const TRACE_EXTRA_COLUMN = 22;
+const TRACE_PHOTOS_COLUMN = 18;
+const TRACE_EXTRA_COLUMN = 20;
 const EMU_PER_PIXEL = 9525;
 const PHOTO_CELL_WIDTH = 245;
 const FONT_NAME = 'Microsoft YaHei';
@@ -30,15 +30,13 @@ const COLUMNS = [
   ['区域／工段', 18], ['点检人', 13], ['异常与现场说明', 32],
   ['现场照片', 35], ['记录编号', 13],
   ['周期', 18], ['点位编号', 16], ['点位名称', 24], ['原位置', 35],
-  ['区域', 18], ['工段', 18], ['提交时间（北京时间）', 26], ['补录原因', 28],
+  ['区域', 18], ['工段', 18], 
   ['点检说明（原文）', 35], ['器材点检明细', 55], ['照片信息', 55], ['照片数', 10]
 ];
 const ISSUE_COLUMNS = [
-  ['整改状态', 12], ['发现时间', 22], ['器材编号', 16], ['区域／工段', 20], ['点检位置', 25], ['点检人', 13],
-  ['异常情况', 34], ['整改与复核', 40], ['点检照片', 35], ['整改照片', 35], ['点检周期', 16], ['异常编号', 12]
+  ['点检时间',22], ['器材编号',18], ['区域／工段',22], ['点检位置',30], ['点检人',14],
+  ['异常情况',42], ['点检照片',35], ['异常编号',12]
 ];
-const ISSUE_STATUS = { open: '待整改', resolved: '待复核', closed: '已关闭' };
-const ISSUE_ACTION = { resolve: '登记整改', close: '复核关闭', reopen: '重新打开' };
 const fill = argb => ({ type: 'pattern', pattern: 'solid', fgColor: { argb } });
 const bodyFont = { name: FONT_NAME, size: 11, color: { argb: INK } };
 const centered = { vertical: 'middle', horizontal: 'center', wrapText: true };
@@ -255,7 +253,7 @@ async function recordsWorkbook(records, photos, signal, stats = {}) {
       RESULT[record.result] || '', checkedAt ? new Date(checkedAt.replace(' ', 'T') + 'Z') : null,
       codeList, point.location || point.name || '', areaSection, record.actorName, shortNote || null,
       null, record.id, record.cycleName, point.code, point.name, point.location, point.areaName,
-      point.sectionName, beijingTime(record.submittedAt), record.backfillReason, record.remark, assetTrace,
+      point.sectionName, record.remark, assetTrace,
       '', record.photoCount, ...continuations
     ];
     for (let offset = 0; offset < continuations.length; offset++) {
@@ -292,7 +290,7 @@ async function recordsWorkbook(records, photos, signal, stats = {}) {
     photoDetails.push([
       photo.id && `照片编号 ${photo.id}`, photo.filename, assetCode && `器材编号 ${assetCode}`,
       photo.asset_id == null ? '点位照片' : `器材内部编号 ${photo.asset_id}`,
-      RESULT[item?.result || record.result], beijingTime(isoTime(photo.created_at)),
+      RESULT[item?.result || record.result],
       preview ? '' : '照片不可读取'
     ].filter(Boolean).join('　'));
     if (!preview) continue;
@@ -317,12 +315,13 @@ async function recordsWorkbook(records, photos, signal, stats = {}) {
 
 async function issuesWorkbook(issues, photos, signal, stats = {}) {
   signal?.throwIfAborted();
-  const name = '消防异常整改记录', book = new Excel.Workbook();
+  const name = '消防异常记录', book = new Excel.Workbook();
   const sheet = reportSheet(book, name, ISSUE_COLUMNS, ISSUE_COLUMNS.length);
-  const evidence = new Map(issues.map(issue => [issue.id, { inspection: [], rectification: [], missing: { inspection: 0, rectification: 0 } }]));
+  const evidence = new Map(issues.map(issue => [issue.id, { inspection: [], missing: { inspection: 0 } }]));
   stats.unreadablePhotos = 0;
   let photoBytes = 0;
   for await (const photo of photos) {
+    if(photo.stage!=='inspection') continue;
     const issue = evidence.get(Number(photo.export_issue_id));
     const preview = await photoPreview(photo.image);
     signal?.throwIfAborted();
@@ -332,7 +331,7 @@ async function issuesWorkbook(issues, photos, signal, stats = {}) {
       continue;
     }
     photoBytes += preview.data.length;
-    if (photoBytes > MAX_EMBEDDED_PHOTO_BYTES) fail(400, '导出照片数据量过大，请缩小工段、区域或整改状态范围后重试');
+    if (photoBytes > MAX_EMBEDDED_PHOTO_BYTES) fail(400, '导出照片数据量过大，请缩小工段或区域范围后重试');
     issue[photo.stage].push({ imageId: book.addImage({ buffer: preview.data, extension: 'jpeg' }),
       width: preview.info.width, height: preview.info.height });
   }
@@ -349,41 +348,45 @@ async function issuesWorkbook(issues, photos, signal, stats = {}) {
       if (note && description.has(note)) continue;
       description.add([issue.items.length > 1 ? code : '', note || RESULT[item.result]].filter(Boolean).join(' '));
     }
-    const actions = issue.events.filter(event => !['opened', 'created', 'open'].includes(event.action)).map(event =>
-      [ISSUE_ACTION[event.action] || event.action, beijingTime(event.createdAt), event.actorName, event.remark].filter(Boolean).join(' · '));
-    if (proof.inspection.length && proof.missing.inspection) description.add(`另有 ${proof.missing.inspection} 张点检照片不可读取`);
-    if (proof.rectification.length && proof.missing.rectification) actions.push(`另有 ${proof.missing.rectification} 张整改照片不可读取`);
-    const notes = traceChunks([...description].filter(Boolean).join('\n'), 320);
-    const treatments = traceChunks(actions.join('\n'), 360);
-    const codeLines = traceChunks([...codes].join('、') || point.code || '', 200);
-    const rowCount = Math.max(notes.length, treatments.length, codeLines.length, Math.ceil(proof.inspection.length / photosPerRow), Math.ceil(proof.rectification.length / photosPerRow));
-    const checkedAt = beijingTime(issue.createdAt || issue.actualCheckedAt);
-    for (let part = 0; part < rowCount; part++) {
-      const pictures = [proof.inspection, proof.rectification].map(group => group.slice(part * photosPerRow, (part + 1) * photosPerRow));
-      const values = [ISSUE_STATUS[issue.status] || issue.status, checkedAt ? new Date(checkedAt.replace(' ', 'T') + 'Z') : null,
-        codeLines[part] || null, [...new Set([point.areaName, point.sectionName].filter(Boolean))].join(' / '), point.location || point.name,
-        issue.actorName, notes[part] || null, treatments[part] || null, null, null, issue.cycleName, issue.id];
-      const row = sheet.addRow(values);
-      row.height = Math.max(tableTextHeight(values, ISSUE_COLUMNS, [2, 3, 4, 5, 6, 7], 380),
-        ...pictures.map(group => group.length ? (photoGrid(group).gridHeight + 14) * 0.75 : 0));
-      if (index % 2 === 1) row.fill = bandFill;
-      row.getCell(2).numFmt = 'yyyy-mm-dd hh:mm:ss';
-      const status = issue.status === 'closed' ? statusStyle.normal : issue.status === 'open' ? statusStyle.abnormal
-        : { fill: fill('FFFFF2DF'), font: { ...bodyFont, bold: true, color: { argb: 'FF865713' } } };
-      row.getCell(1).fill = status.fill;
-      row.getCell(1).font = status.font;
-      pictures.forEach((group, offset) => {
-        const stage = offset ? 'rectification' : 'inspection';
-        if (group.length || !part) placeRecordPhotos(sheet, row, group, group.length ? 0 : proof.missing[stage], 9 + offset);
-      });
+    if(proof.inspection.length && proof.missing.inspection)description.add('部分照片不可读取');
+    const notes=traceChunks([...description].filter(Boolean).join('\n'),320);
+    const codeLines=traceChunks([...codes].join('、')||point.code||'',200);
+    const rowCount=Math.max(1,notes.length,codeLines.length,Math.ceil(proof.inspection.length/photosPerRow));
+    const checkedAt=beijingTime(issue.actualCheckedAt);
+    for(let part=0;part<rowCount;part++){
+      const pictures=proof.inspection.slice(part*photosPerRow,(part+1)*photosPerRow);
+      const values=[checkedAt?new Date(checkedAt.replace(' ','T')+'Z'):null,codeLines[part]||null,
+        [...new Set([point.areaName,point.sectionName].filter(Boolean))].join(' / '),point.location||point.name,
+        issue.actorName,notes[part]||null,null,issue.id];
+      const row=sheet.addRow(values);
+      row.height=Math.max(tableTextHeight(values,ISSUE_COLUMNS,[1,2,3,4,5],380),
+        pictures.length?(photoGrid(pictures).gridHeight+14)*0.75:0);
+      if(index%2===1)row.fill=bandFill;
+      row.getCell(1).numFmt='yyyy-mm-dd hh:mm:ss';
+      if(pictures.length||!part)placeRecordPhotos(sheet,row,pictures,pictures.length?0:proof.missing.inspection,7);
     }
   }
-  reportTitle(sheet, name, 'L');
-  sheet.autoFilter = { from: `A${HEADER_ROW}`, to: { row: sheet.rowCount, column: ISSUE_COLUMNS.length } };
-  sheet.pageSetup.printArea = `A1:L${sheet.rowCount}`;
+  reportTitle(sheet,name,'H');
+  sheet.autoFilter='A'+HEADER_ROW+':H'+sheet.rowCount;
+  sheet.pageSetup.printArea='A1:H'+sheet.rowCount;
   signal?.throwIfAborted();
-  const buffer = await book.xlsx.writeBuffer();
-  return Buffer.isBuffer(buffer) ? buffer : Buffer.from(buffer);
+  return Buffer.from(await book.xlsx.writeBuffer());
 }
 
-module.exports = { recordsWorkbook, issuesWorkbook, createWorkbookCache };
+async function pendingWorkbook(rows){
+  const cols=[['点检状态',14],['器材编号',18],['器材名称',23],['工段',18],['区域',22],['位置',40]];
+  const book=new Excel.Workbook(),sheet=reportSheet(book,'消防未点检清单',cols,cols.length);
+  reportTitle(sheet,(rows[0]?.cycleName||'')+' 消防未点检清单','F');
+  for(const entry of rows){
+    const p=entry.pointSnapshot,a=entry.items[0].assetSnapshot;
+    const values=['未点检',a.code||'未编业务号',a.name||TYPE[a.type],p.sectionName,p.areaName,p.location||p.name];
+    const row=sheet.addRow(values);
+    row.height=Math.max(28,tableTextHeight(values,cols,[1,2,3,4,5],250));
+    if((row.number-HEADER_ROW)%2===0)row.fill=bandFill;
+    row.getCell(1).font=statusStyle.abnormal.font;
+  }
+  sheet.autoFilter='A'+HEADER_ROW+':F'+sheet.rowCount;
+  sheet.pageSetup.printArea='A1:F'+sheet.rowCount;
+  return Buffer.from(await book.xlsx.writeBuffer());
+}
+module.exports={recordsWorkbook,issuesWorkbook,pendingWorkbook,createWorkbookCache};

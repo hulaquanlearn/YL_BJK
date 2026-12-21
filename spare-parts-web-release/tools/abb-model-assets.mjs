@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import {gzipSync} from 'node:zlib'
+import {createHash} from 'node:crypto'
 import {MeshoptEncoder} from 'meshoptimizer'
 
 export const compressedRobotModels=['irb6700-150-320','tool-640','tool-700','flexpendant']
@@ -8,7 +9,7 @@ export const compressedRobotModels=['irb6700-150-320','tool-640','tool-700','fle
 // textures and CAD material IDs used by the hardware and mechanism picking.
 export async function encodeModel(bytes){
  await MeshoptEncoder.ready
- const jsonLength=bytes.readUInt32LE(12),gltf=JSON.parse(bytes.subarray(20,20+jsonLength)),binary=bytes.subarray(28+jsonLength),chunks=[]
+ const jsonLength=bytes.readUInt32LE(12),gltf=JSON.parse(bytes.subarray(20,20+jsonLength)),binary=bytes.subarray(28+jsonLength),chunks=[],encodedViews=new Map()
  let length=0
  const append=data=>{const pad=(-length)&3;if(pad){chunks.push(Buffer.alloc(pad));length+=pad}const offset=length;chunks.push(Buffer.from(data));length+=data.length;return offset}
  const widths={5120:1,5121:1,5122:2,5123:2,5125:4,5126:4},sizes={SCALAR:1,VEC2:2,VEC3:3,VEC4:4,MAT4:16}
@@ -17,8 +18,15 @@ export async function encodeModel(bytes){
   if(!accessors.length){view.buffer=0;view.byteOffset=append(source);continue}
   const first=accessors[0],stride=view.byteStride||widths[first.componentType]*sizes[first.type],count=view.byteLength/stride
   if(!Number.isInteger(count)||accessors.some(a=>a.sparse)||![34962,34963].includes(view.target))throw Error('Unexpected CAD buffer layout')
-  const mode=view.target===34963?'INDICES':'ATTRIBUTES',encoded=MeshoptEncoder.encodeGltfBuffer(source,count,stride,mode,0),byteOffset=append(encoded)
-  view.buffer=1;view.extensions={...view.extensions,EXT_meshopt_compression:{buffer:0,byteOffset,byteLength:encoded.length,byteStride:stride,count,mode,filter:'NONE'}}
+  const mode=view.target===34963?'INDICES':'ATTRIBUTES'
+  const key=`${mode}:${stride}:${source.byteLength}:${createHash('sha256').update(source).digest('hex')}`
+  let stored=encodedViews.get(key)
+  if(!stored||!stored.source.equals(source)){
+   const encoded=MeshoptEncoder.encodeGltfBuffer(source,count,stride,mode,0)
+   stored={source,byteOffset:append(encoded),byteLength:encoded.length}
+   encodedViews.set(key,stored)
+  }
+  view.buffer=1;view.extensions={...view.extensions,EXT_meshopt_compression:{buffer:0,byteOffset:stored.byteOffset,byteLength:stored.byteLength,byteStride:stride,count,mode,filter:'NONE'}}
  }
  const virtualLength=gltf.buffers[0].byteLength;gltf.buffers=[{byteLength:length},{byteLength:virtualLength,extensions:{EXT_meshopt_compression:{fallback:true}}}]
  gltf.extensionsUsed=[...new Set([...(gltf.extensionsUsed||[]),'EXT_meshopt_compression'])];gltf.extensionsRequired=[...new Set([...(gltf.extensionsRequired||[]),'EXT_meshopt_compression'])]

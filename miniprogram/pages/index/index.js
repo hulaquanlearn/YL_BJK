@@ -41,6 +41,7 @@ function locationText(item, workshopCode) {
 Page({
   data: {
     searchKeyword: '',
+    appliedSearchKeyword: '',
     areas: [{ id: 1, name: '全部' }],
     selectedArea: '全部',
     shelfNoList: ['全部'],
@@ -74,12 +75,14 @@ Page({
     if (!auth.requireLogin()) return;
     this._hasShown = false;
     const workshopCode = inventoryWorkshop(auth, options.workshopCode);
+    const searchKeyword = decodeOption(options.keyword);
     this.setData({
       workshopCode,
       workshopName: inventoryWorkshopName(workshopCode),
       usesArea: !usesTextPartLocation(workshopCode),
       lowStockOnly: options.lowStock === '1',
-      searchKeyword: decodeOption(options.keyword)
+      searchKeyword,
+      appliedSearchKeyword: searchKeyword.trim()
     });
     this.loadFilters();
     this.loadParts({ page: 1 });
@@ -193,14 +196,15 @@ Page({
     this.setData({ searchKeyword: e.detail.value || '' });
   },
 
-  onSearch() {
-    this.setData({ currentPage: 1, hasMoreData: true });
-    this.loadParts({ page: 1 });
+  onSearch(e) {
+    const searchKeyword = e?.detail?.value ?? this.data.searchKeyword;
+    this.setData({ searchKeyword, appliedSearchKeyword: searchKeyword.trim() });
+    return this.refreshParts();
   },
 
   clearSearch() {
-    this.setData({ searchKeyword: '', currentPage: 1, hasMoreData: true });
-    this.loadParts({ page: 1 });
+    this.setData({ searchKeyword: '', appliedSearchKeyword: '' });
+    return this.refreshParts();
   },
 
   resetFilters() {
@@ -230,6 +234,7 @@ Page({
   resetAll() {
     this.setData({
       searchKeyword: '',
+      appliedSearchKeyword: '',
       selectedArea: '全部',
       selectedShelfNo: '全部',
       shelfNoList: ['全部'],
@@ -257,7 +262,7 @@ Page({
       page,
       pageSize: this.data.pageSize,
       sort: sortMap[this.data.sortIndex] || 'name',
-      searchKeyword: this.data.searchKeyword.trim()
+      searchKeyword: this.data.appliedSearchKeyword
     };
     if (this.data.lowStockOnly) params.lowStock = '1';
     if (this.data.appliedArea !== '全部') params.warehouseAreaName = this.data.appliedArea;

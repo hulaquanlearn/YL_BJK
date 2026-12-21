@@ -12,7 +12,12 @@
         <div class="evidence-actions"><el-button v-if="f.recognitionBusy && !f.recognitionSaving" text @click="f.cancelRecognition">停止等待</el-button><template v-else><el-button text :disabled="!available || f.recognitionBusy" @click="camera?.open()">重拍</el-button><el-button v-if="(f.recognitionViews?.length||0)<2" text :disabled="!available || f.recognitionBusy" title="补拍同一张检查卡的另一侧" @click="sideCamera?.open()">补拍</el-button></template></div>
       </div>
       <el-alert v-if="f.recognitionError" :title="f.recognitionError" type="error" :closable="false" />
-      <section v-if="f.recognitionResponse?.status==='awaiting_confirmation'" class="recognition-confirm" aria-label="核对本月点检">
+      <div v-if="assetReviewMessage" class="recognition-review" role="alert">
+        <strong>请人工核对检查卡</strong>
+        <p>{{ assetReviewMessage }}</p>
+        <el-button text type="primary" :disabled="!available || f.recognitionBusy" @click="f.recognizePhoto()">重新识别原照片</el-button>
+      </div>
+      <section v-else-if="f.recognitionResponse?.status==='awaiting_confirmation'" class="recognition-confirm" aria-label="核对本月点检">
         <el-form label-position="top" @submit.prevent="f.confirmRecognition">
           <div v-if="!assetId" class="recognition-identity">
             <el-form-item v-if="!f.recognitionDraft.assetId || f.recognitionChoosingAsset" label="对应器材"><el-select v-model="f.recognitionDraft.assetId" aria-label="选择点检器材" filterable clearable :disabled="f.recognitionBusy" placeholder="按编号、区域或位置搜索器材" @change="f.recognitionAssetChanged"><el-option v-for="candidate in f.recognitionCandidates" :key="candidate.assetId" :value="candidate.assetId" :label="candidate.deviceCode+' · '+candidate.areaName+' · '+candidate.location" /></el-select></el-form-item>
@@ -30,7 +35,7 @@
         </el-form>
       </section>
       <div v-if="f.recognitionResponse?.status==='needs_review'" class="recognition-review"><strong>需要补拍</strong><p>{{ f.recognitionResponse.message || f.recognitionResponse.recognition?.reasons?.join('；') || '本月检查行尚无法确认。' }}</p></div>
-      <div v-if="f.recognitionResponse?.status==='completed'" class="recognition-completed" role="status"><el-icon><CircleCheckFilled/></el-icon><div><strong>{{ f.recognitionResponse.recognition?.deviceCode }} · 已完成点检</strong><span>{{ f.resultName(f.recognitionResponse.recognition?.result || f.recognitionResponse.record?.result) }}<template v-if="f.recognitionResponse.recognition?.result==='abnormal'"> · 待整改</template></span></div><el-button text @click="f.openPoint(f.recognitionResponse.pointId,'history',f.recognitionResponse.assetId)">查看记录<el-icon><ArrowRight/></el-icon></el-button></div>
+      <div v-if="f.recognitionResponse?.status==='completed'" class="recognition-completed" role="status"><el-icon><CircleCheckFilled/></el-icon><div><strong>{{ f.recognitionResponse.recognition?.deviceCode }} · 已完成点检</strong><span>{{ f.resultName(f.recognitionResponse.recognition?.result || f.recognitionResponse.record?.result) }}</span></div><el-button text @click="f.openPoint(f.recognitionResponse.pointId,'history',f.recognitionResponse.assetId)">查看记录<el-icon><ArrowRight/></el-icon></el-button></div>
       <div v-if="f.recognitionFile && !f.recognitionBusy && f.recognitionError" class="heading-actions"><el-button :disabled="!available" @click="f.recognizePhoto()">重新识别</el-button><el-button v-if="f.recognitionResponse?.status!=='awaiting_confirmation'" text @click="f.clearRecognition">取消本张</el-button></div>
     </template>
   </section>
@@ -39,7 +44,7 @@
 import FirePreviewImage from './FirePreviewImage.vue'
 import { computed, inject, ref } from 'vue'
 import FireCamera from './FireCamera.vue'
-const props=defineProps({compact:Boolean,hideSaveActions:Boolean,pointId:{type:[String,Number],default:''},assetId:{type:[String,Number],default:''}}),f=inject('fireInspection'),camera=ref(null),sideCamera=ref(null)
+const props=defineProps({compact:Boolean,hideSaveActions:Boolean,pointId:{type:[String,Number],default:''},assetId:{type:[String,Number],default:''},assetReviewMessage:{type:String,default:''}}),f=inject('fireInspection'),camera=ref(null),sideCamera=ref(null)
 const matchesContext=computed(()=>props.pointId ? String(f.recognitionContext?.pointId||f.recognitionResponse?.pointId||'')===String(props.pointId)&&(!props.assetId||String(f.recognitionContext?.assetId||f.recognitionResponse?.assetId||'')===String(props.assetId)) : !f.recognitionContext?.pointId)
 const activePreview=computed(()=>matchesContext.value && f.recognitionPreview && f.recognitionResponse?.status!=='completed')
 const previewUrls=computed(()=>[f.recognitionPreview,...(f.recognitionViews||[]).map(view=>view.url)].filter(Boolean))

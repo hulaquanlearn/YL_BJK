@@ -21,8 +21,10 @@ public class MainActivity extends Activity {
     private FrameLayout content;
     private ProgressBar workspaceLoading;
     private LinearLayout toolbar;
-    private TextView pageTitle;
+    private TextView pageTitle, toolbarMessages;
     private NativeHome home;
+    private final ProfileAvatar avatar=new ProfileAvatar(this,()->this.web,()->this.catalog==null||this.leavingSession?"":this.catalog.optString("accountId"),
+        image->{if(home!=null)home.displayAvatar(image);});
     private LinearLayout navigation;
     private JSONObject catalog;
     private String catalogSignature = "";
@@ -60,6 +62,7 @@ public class MainActivity extends Activity {
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        openRepairInbox=state==null&&RepairDutyService.OPEN.equals(getIntent().getAction());
         NotificationManager retiredNotifications=getSystemService(NotificationManager.class);
         if(retiredNotifications!=null){
             retiredNotifications.deleteNotificationChannel("agv_repairs_sound_v1");
@@ -108,6 +111,8 @@ public class MainActivity extends Activity {
         FrameLayout back = new FrameLayout(this); ImageView backIcon=NativeIcons.view(this,"arrow",NativeHome.INK);backIcon.setScaleX(-1);back.addView(backIcon,new FrameLayout.LayoutParams(dp(24),dp(24),Gravity.CENTER));back.setContentDescription("返回");back.setFocusable(true);back.setOnClickListener(v -> onBackPressed());toolbar.addView(back,new LinearLayout.LayoutParams(dp(48),-1));
         pageTitle = new TextView(this); pageTitle.setText("数字记录工具"); pageTitle.setTextColor(0xff1a2b3c); pageTitle.setTextSize(17); pageTitle.setTypeface(null, Typeface.BOLD); pageTitle.setSingleLine(true); pageTitle.setEllipsize(android.text.TextUtils.TruncateAt.END); toolbar.addView(pageTitle, new LinearLayout.LayoutParams(0, -2, 1));
         root.addView(toolbar, new LinearLayout.LayoutParams(-1, dp(52)));
+        toolbarMessages = messageButton();
+        toolbar.addView(toolbarMessages,new LinearLayout.LayoutParams(-2,-1));
         updateNotice=new TextView(this);updateNotice.setTextSize(14);updateNotice.setTextColor(0xff922238);updateNotice.setBackgroundColor(0xffffedf1);updateNotice.setPadding(dp(16),dp(12),dp(16),dp(12));updateNotice.setMinHeight(dp(48));updateNotice.setGravity(Gravity.CENTER);updateNotice.setVisibility(View.GONE);root.addView(updateNotice,new LinearLayout.LayoutParams(-1,-2));
         toolbar.setVisibility(View.GONE);
         content = new FrameLayout(this); root.addView(content, new LinearLayout.LayoutParams(-1, 0, 1));
@@ -136,6 +141,12 @@ public class MainActivity extends Activity {
             }
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest req) {
                 Uri u = req.getUrl();
+                if ("workbench-repair://enable".equals(u.toString()) && req.isForMainFrame() && req.hasGesture()
+                        && v.getUrl()!=null && sameOrigin(Uri.parse(v.getUrl()))
+                        && "/repair-orders".equals(Uri.parse(v.getUrl()).getPath())) {
+                    RepairPush.enable(MainActivity.this, v, origin);
+                    return true;
+                }
                 if (sameOrigin(u)) {
                     if (req.isForMainFrame() && catalog != null && loginView == null && !leavingSession) {
                         String hint = NativeHome.accessHint(catalog, u);
@@ -165,8 +176,8 @@ public class MainActivity extends Activity {
                 if(rendererRestartRequested){rendererRestartRequested=false;open(origin);return true;}
                 // The rest of the native UI remains usable if a vendor WebView renderer exits.
                 if(isFinishing())return true;
-                rendererFailure=new AlertDialog.Builder(MainActivity.this).setTitle("页面已停止响应")
-                    .setMessage("页面进程已退出，已保存的数据不受影响。未提交内容可能需要重新填写。")
+                rendererFailure=new AppDialog.Builder(MainActivity.this).setTitle("页面已停止响应")
+                    .setMessage("未提交的内容可能需要重新填写。")
                     .setPositiveButton("重新连接",(d,w)->open(origin))
                     .setNegativeButton("退出",(d,w)->finish()).setCancelable(false).show();
                 return true;
@@ -176,8 +187,8 @@ public class MainActivity extends Activity {
             @Override public void onRenderProcessUnresponsive(WebView view,WebViewRenderProcess renderer){
                 if(view!=web||isFinishing()||rendererFailure!=null&&rendererFailure.isShowing())return;
                 cancelNavigation();
-                rendererFailure=new AlertDialog.Builder(MainActivity.this).setTitle("页面暂时无响应")
-                    .setMessage("可以继续等待，或重新连接页面。重新连接后，未提交内容可能需要重新填写。")
+                rendererFailure=new AppDialog.Builder(MainActivity.this).setTitle("页面暂时无响应")
+                    .setMessage("重新连接后，未提交的内容可能丢失。")
                     .setNegativeButton("继续等待",(d,w)->rendererFailure=null)
                     .setPositiveButton("重新连接",(d,w)->{
                         rendererFailure=null;if(view!=web)return;
@@ -194,16 +205,16 @@ public class MainActivity extends Activity {
                 updateKnowledgeTitle(v, v.getUrl());
             }
             @Override public boolean onJsAlert(WebView v, String url, String message, JsResult result) {
-                new AlertDialog.Builder(MainActivity.this).setMessage(message).setPositiveButton("确定", (d,w) -> result.confirm())
+                new AppDialog.Builder(MainActivity.this).setMessage(message).setPositiveButton("确定", (d,w) -> result.confirm())
                     .setOnCancelListener(d -> result.cancel()).show(); return true;
             }
             @Override public boolean onJsConfirm(WebView v, String url, String message, JsResult result) {
-                new AlertDialog.Builder(MainActivity.this).setMessage(message).setPositiveButton("确定", (d,w) -> result.confirm())
+                new AppDialog.Builder(MainActivity.this).setMessage(message).setPositiveButton("确定", (d,w) -> result.confirm())
                     .setNegativeButton("取消", (d,w) -> result.cancel()).setOnCancelListener(d -> result.cancel()).show(); return true;
             }
             @Override public boolean onJsPrompt(WebView v, String url, String message, String value, JsPromptResult result) {
                 EditText input = new EditText(MainActivity.this); input.setText(value);
-                new AlertDialog.Builder(MainActivity.this).setMessage(message).setView(input)
+                new AppDialog.Builder(MainActivity.this).setMessage(message).setView(input)
                     .setPositiveButton("确定", (d,w) -> result.confirm(input.getText().toString()))
                     .setNegativeButton("取消", (d,w) -> result.cancel()).setOnCancelListener(d -> result.cancel()).show(); return true;
             }
@@ -239,8 +250,8 @@ public class MainActivity extends Activity {
     private void showConnectionFailure() {
         if (isFinishing() || connectionFailure != null && connectionFailure.isShowing()) return;
         final int expected = generation;
-        connectionFailure = new AlertDialog.Builder(this)
-            .setTitle("连接失败").setMessage("暂时无法连接，请检查手机网络后重试。")
+        connectionFailure = new AppDialog.Builder(this)
+            .setTitle("连接失败").setMessage("请检查网络后重试。")
             .setPositiveButton("重试", (d,w) -> {
                 if (expected != generation || isFinishing() || web == null) return;
                 awaitWorkspace(); web.reload();
@@ -259,7 +270,7 @@ public class MainActivity extends Activity {
         },5000);
         // The current contract is independent of page markup and never contains a session token.
         // The old portal adapter is used only when a server has not yet published the contract.
-        String script = "(()=>{try{const s=window.__WORKBENCH_MOBILE__;if(s&&s.version===1)return {version:1,page:s.page||location.pathname,accountId:String(s.accountId||''),name:s.name,initial:s.initial,role:s.role,roleCode:s.roleCode,modules:s.modules};"
+        String script = "(()=>{try{window.__messageForeground?.();const s=window.__WORKBENCH_MOBILE__;if(s&&s.version===1)return {version:1,inbox:window.__workbenchInbox,page:s.page||location.pathname,accountId:String(s.accountId||''),name:s.name,initial:s.initial,role:s.role,roleCode:s.roleCode,modules:s.modules};"
             + "if(location.pathname!='/portal')return {page:location.pathname};"
             + "const cards=[...document.querySelectorAll('.workbench .module-card')];"
             + "if(!localStorage.getItem('spare_parts_auth_token')||!cards.length)return null;"
@@ -278,11 +289,19 @@ public class MainActivity extends Activity {
                         completingLogin = false; loginHandoffRequest++;
                         loginView.handoffFailed("登录状态验证失败，请重新登录。");
                     }
+                    stopDuty();
                     leavingSession = false; clearCatalog(); pageTitle.setText(AppInfo.NAME); if (NativeAuth.validOrigin(origin)) showLogin();
                 } else if (!leavingSession && data.optJSONArray("modules") != null
                         && (data.optJSONArray("modules").length() > 0 || data.optInt("version") == 1 && !data.optString("accountId").isEmpty())) {
                     String scope = origin + ":" + data.optString("accountId", data.optString("name"));
                     if (!session.scope.equals(scope)) { session.bind(scope); removeHome(); activeTab = 0; catalogSignature = ""; }
+                    String dutyOwner=RepairDutyService.owner(this);
+                    JSONObject inbox=data.optJSONObject("inbox");
+                    if(!dutyOwner.isEmpty()&&(!dutyOwner.equals(data.optString("accountId"))||inbox!=null&&!inbox.optBoolean("canReadRepair")))stopDuty();
+                    else if(!dutyOwner.isEmpty()&&!dutyResumeChecked&&hasWindowFocus()){
+                        dutyResumeChecked=true;
+                        try{RepairDutyService.resume(this);}catch(RuntimeException unavailable){toast("后台提醒未启动，请检查工单通知设置");}
+                    }
                     catalog = data;
                     if ("/portal".equals(path)) {
                         if (pendingTab >= 0) { activeTab = pendingTab; pendingTab = -1; }
@@ -290,10 +309,41 @@ public class MainActivity extends Activity {
                     } else {
                         showBusiness(); updateBusinessTitle(path); renderNavigation();
                     }
+                    updateMessageButton();
+                    if(openRepairInbox&&!navigating){
+                        openRepairInbox=false;
+                        if(!onMessages())navigateTo("/messages",NativeHome.TABS[NativeHome.MESSAGES],activeTab);
+                    }
                     if (updater != null && !leavingSession) {updater.bindNotice(updateNotice);updater.check(origin, false);}
                 }
             } catch (JSONException ignored) { if ("null".equals(value)) clearCatalog(); /* portal may still be loading */ }
         });
+    }
+    private TextView messageButton() {
+        TextView button = new TextView(this);
+        button.setTextSize(15);
+        button.setTextColor(0xff98213b);
+        button.setGravity(Gravity.CENTER);
+        button.setPadding(dp(12), 0, dp(12), 0);
+        button.setSingleLine(true);
+        button.setVisibility(View.GONE);
+        button.setOnClickListener(v -> navigateTo("/messages", NativeHome.TABS[NativeHome.MESSAGES], activeTab));
+        return button;
+    }
+    private int unreadMessages() {
+        JSONObject inbox = catalog.optJSONObject("inbox");
+        return inbox == null ? 0 : Math.max(0, inbox.optInt("unread", 0));
+    }
+    private boolean onMessages() {
+        return catalog != null && "/messages".equals(catalog.optString("page"));
+    }
+    private void updateMessageButton() {
+        int unread = unreadMessages();
+        String label = NativeHome.TABS[NativeHome.MESSAGES];
+        String title = label + (unread > 0 ? " " + NativeHome.unreadLabel(unread) : "");
+        if (!title.contentEquals(toolbarMessages.getText())) toolbarMessages.setText(title);
+        toolbarMessages.setContentDescription(unread > 0 ? label + "，" + unread + " 条未读" : label);
+        toolbarMessages.setVisibility(home != null || onMessages() ? View.GONE : View.VISIBLE);
     }
     private void showLogin() {
         if(updater!=null){updater.bindNotice(updateNotice);updater.check(origin,false);}
@@ -334,6 +384,7 @@ public class MainActivity extends Activity {
         web.setVisibility(View.GONE); toolbar.setVisibility(View.GONE); workspaceLoading.setVisibility(View.GONE); content.addView(loginView, new FrameLayout.LayoutParams(-1, -1));
     }
     private void removeHome() {
+        if(dutyDialog!=null)dutyDialog.dismiss();
         if (home != null) { content.removeView(home); home = null; }
     }
     private void dismissLogin() {
@@ -350,6 +401,8 @@ public class MainActivity extends Activity {
         toolbar.setVisibility(pageHeader ? View.GONE : View.VISIBLE);
     }
     private void clearCatalog() {
+        avatar.clear();
+        if (toolbarMessages != null) toolbarMessages.setVisibility(View.GONE);
         removeHome(); catalog = null; catalogSignature = ""; navigationSignature = ""; session.clear(); activeTab = 0; pendingTab = -1;
         cancelNavigation();
         if (navigation != null) { navigation.removeAllViews(); navigation.setVisibility(View.GONE); }
@@ -360,10 +413,17 @@ public class MainActivity extends Activity {
     private void renderNavigation() {
         if(navigation==null)return;
         if (catalog == null || loginView != null || leavingSession) { navigationSignature = ""; navigation.removeAllViews(); navigation.setVisibility(View.GONE); return; }
-        String signature = session.scope + "|" + activeTab + "|" + catalog.optJSONArray("modules");
+        // Keep the originating home tab for Back while the WebView shows the inbox.
+        int selected = onMessages() ? NativeHome.MESSAGES : activeTab;
+        int unread = unreadMessages();
+        String signature = session.scope + "|" + selected + "|" + unread;
         if (signature.equals(navigationSignature)) { updateNavigationVisibility(); return; }
         navigationSignature = signature; navigation.removeAllViews();
-        navigation.addView(NativeHome.navigation(this, activeTab, target -> {
+        navigation.addView(NativeHome.navigation(this, selected, unread, target -> {
+            if (target == NativeHome.MESSAGES) {
+                if (!onMessages()) navigateTo("/messages", NativeHome.TABS[target], activeTab);
+                return;
+            }
             if (navigating) cancelNavigation();
             if (home != null) { activeTab = target; home.select(target); renderNavigation(); }
             else navigateTo("/portal", NativeHome.TABS[target], target);
@@ -371,7 +431,10 @@ public class MainActivity extends Activity {
         updateNavigationVisibility();
     }
     private void updateNavigationVisibility(){
-        if(navigation!=null)navigation.setVisibility(home!=null&&home.getVisibility()==View.VISIBLE&&!keyboardVisible&&catalog!=null&&loginView==null&&!leavingSession&&navigation.getChildCount()>0?View.VISIBLE:View.GONE);
+        if (navigation == null) return;
+        boolean visible = (home != null && home.getVisibility() == View.VISIBLE) || onMessages();
+        navigation.setVisibility(visible && !keyboardVisible && catalog != null && loginView == null
+            && !leavingSession && navigation.getChildCount() > 0 ? View.VISIBLE : View.GONE);
     }
     private void cancelNavigation(){
         navigationRequest++;navigating=false;pendingTab=-1;
@@ -392,11 +455,12 @@ public class MainActivity extends Activity {
         String pathname = Uri.parse(path).getPath();
         if(pendingTab>=0){activeTab=pendingTab;pendingTab=-1;}
         JSONArray modules = catalog.optJSONArray("modules");
+        if ("/messages".equals(pathname)) { pageTitle.setText(NativeHome.TABS[NativeHome.MESSAGES]); return; }
         if ("/account".equals(pathname)) {
             activeTab = 4;
             String tab = web.getUrl() == null ? null : Uri.parse(web.getUrl()).getQueryParameter("tab");
-            if ("usage".equals(tab)) pageTitle.setText("平台用量");
-            else if ("users".equals(tab)) pageTitle.setText("账号管理");
+            if ("usage".equals(tab) && NativeHome.isAdministrator(catalog)) pageTitle.setText("平台用量");
+            else if ("users".equals(tab) && NativeHome.isAdministrator(catalog)) pageTitle.setText("账号管理");
             else pageTitle.setText("个人资料");
             return;
         }
@@ -443,8 +507,8 @@ public class MainActivity extends Activity {
             if (expected != generation || request != navigationRequest || isFinishing()) return;
             if ("\"legacy\"".equals(result)) {
                 Runnable fallback = () -> { if (expected != generation || request != navigationRequest||web==null) return; navigationFinished(); if (!"/portal".equals(target.getPath())) showBusiness(); pageTitle.setText(title); web.loadUrl(target.toString()); };
-                if (home == null && loginView == null) new AlertDialog.Builder(this).setTitle("离开当前页面")
-                    .setMessage("旧版服务器尚未提供手机导航，离开前请确认已保存当前内容。")
+                if (home == null && loginView == null) new AppDialog.Builder(this).setTitle("离开当前页面")
+                    .setMessage("未保存的内容可能丢失。")
                     .setPositiveButton("已保存，继续", (d,w) -> fallback.run())
                     .setNegativeButton("取消", (d,w) -> cancelNavigation())
                     .setOnCancelListener(d -> cancelNavigation()).show();
@@ -459,23 +523,26 @@ public class MainActivity extends Activity {
             if (request != navigationRequest || expected != generation || isFinishing()) return;
             if ("\"pending\"".equals(status)) { handler.postDelayed(() -> pollNavigation(request, expected, title, count + 1, targetIsPortal), 250); return; }
             navigationFinished();
-            if ("\"done\"".equals(status)) { if (!targetIsPortal) { showBusiness(); pageTitle.setText(title); } else web.setVisibility(View.GONE); inspectWorkspace(); }
+            if ("\"done\"".equals(status)) { if (!targetIsPortal) { showBusiness(); pageTitle.setText(title); if(request==mailNavigation)focusMail(); } else web.setVisibility(View.GONE); inspectWorkspace(); }
             else { pendingTab = -1; if ("\"failed\"".equals(status)) toast("页面暂时无法打开，请重试。"); }
         });
     }
     private void showHome(JSONObject data) {
-        String signature = data.optString("accountId") + "|" + data.optString("name") + "|" + data.optString("role") + "|" + data.optString("roleCode") + "|" + data.optJSONArray("modules");
+        String signature = data.optString("accountId") + "|" + data.optString("name") + "|" + data.optString("role") + "|" + data.optString("roleCode") + "|" + data.optJSONArray("modules")+"|"+(data.optJSONObject("inbox")!=null&&data.optJSONObject("inbox").optBoolean("canReadRepair"));
         workspaceReady();
-        if (home != null && signature.equals(catalogSignature)) { renderNavigation(); return; }
+        if (home != null && signature.equals(catalogSignature)) { home.refreshDutyStatus(); renderNavigation(); return; }
         removeHome(); dismissLogin(); catalogSignature = signature;
         home = new NativeHome(this, data, new NativeHome.Actions() {
             @Override public void navigate(String path, String title) { navigateTo(path, title, home != null ? home.selectedTab() : activeTab); }
             @Override public void tab(int index) { activeTab = index; renderNavigation(); }
+            @Override public void repairAlerts() { showDutySettings(); }
+            @Override public void avatar(){avatar.choose();}
+            @Override public void loadAvatar(){handler.post(()->{if(home!=null&&home.selectedTab()==4)avatar.load();});}
             @Override public void updates() { updater.show(origin); }
             @Override public void logout() {
-                new AlertDialog.Builder(MainActivity.this).setTitle("退出登录").setMessage("确定退出当前账号吗？")
+                new AppDialog.Builder(MainActivity.this).setTitle("退出当前账号？")
                     .setNegativeButton("取消", null).setPositiveButton("退出", (d,w) -> {
-                        leavingSession = true; clearCatalog(); web.setVisibility(View.GONE); beginWorkspaceLoading();
+                        stopDuty(); leavingSession = true; clearCatalog(); web.setVisibility(View.GONE); beginWorkspaceLoading();
                         if (web.getUrl() != null && sameOrigin(Uri.parse(web.getUrl()))) web.evaluateJavascript("(async()=>{const c=new AbortController();const t=setTimeout(()=>c.abort(),8000);try{await fetch('/api/auth/logout',{method:'POST',signal:c.signal,headers:{Authorization:'Bearer '+localStorage.getItem('spare_parts_auth_token')}})}catch{}finally{clearTimeout(t);localStorage.removeItem('spare_parts_auth_token');localStorage.removeItem('spare_parts_auth_user');location.replace('/login')}})()", null);
                     }).show();
             }
@@ -501,11 +568,190 @@ public class MainActivity extends Activity {
     private void toast(String text) { Toast.makeText(this, text, Toast.LENGTH_LONG).show(); }
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
+        if(avatar.result(request,result,data))return;
         if (exports != null && exports.result(request, result, data)) return;
         if (fireTools != null) fireTools.result(request, result, data);
     }
+    private static final int DUTY_PERMISSION=6194;
+    private boolean openRepairInbox, dutyResumeChecked;
+    private String dutyRequest="";
+    private AlertDialog dutyDialog;
+    private int mailNavigation=-1;
+
+    private void showDutySettings(){
+        if(catalog==null||web==null||!RepairDutyService.ORIGIN.equals(origin))return;
+        RepairDutyService.Status status=RepairDutyService.status(this,catalog.optString("accountId"));
+        boolean enabled=status!=RepairDutyService.Status.OFF;
+        boolean blocked=!RepairDutyService.allowed(this);
+        DutyPanel panel=new DutyPanel(this,status);
+        AppDialog.Builder dialog=new AppDialog.Builder(this).setTitle("工单通知").setView(panel)
+            .setNegativeButton("取消",null)
+            .setPositiveButton(enabled?"关闭后台提醒":"开启后台提醒",(d,w)->{
+                if(enabled){RepairDutyService.disable(this);if(home!=null)home.refreshDutyStatus();toast("后台提醒已关闭");}
+                else if(android.os.Build.VERSION.SDK_INT>=33&&checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED)
+                    requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},DUTY_PERMISSION);
+                else enableDuty();
+            });
+        if(enabled&&blocked)dialog.setNegativeButton("系统设置",(d,w)->notificationSettings());
+        if(status==RepairDutyService.Status.PAUSED)dialog.setNegativeButton("重新启动",(d,w)->{
+            try{RepairDutyService.resume(this);}catch(RuntimeException error){toast("后台提醒未启动，请稍后重试");}
+        });
+        dutyDialog=dialog.show();
+        readMailStatus(dutyDialog,panel,catalog.optString("accountId"));
+    }
+
+    // Request only a status label. Neither the address nor the login token leaves the WebView.
+    private void readMailStatus(AlertDialog dialog,DutyPanel panel,String account){
+        Runnable manage=()->{
+            if(navigating||!dialog.isShowing()||catalog==null||leavingSession||!account.equals(catalog.optString("accountId")))return;
+            dialog.dismiss();
+            navigateTo("/account?tab=profile","个人资料",activeTab);
+            if(navigating)mailNavigation=navigationRequest;
+        };
+        String nonce=java.util.UUID.randomUUID().toString();
+        WebMessagePort[] channel=web.createWebMessageChannel();
+        Runnable timeout=()->{
+            channel[0].close();
+            if(dialog.isShowing()){
+                panel.updateMail("查询失败",manage);
+            }
+        };
+        dialog.setOnDismissListener(d->{
+            handler.removeCallbacks(timeout);
+            channel[0].close();
+            if(dutyDialog==dialog)dutyDialog=null;
+        });
+        channel[0].setWebMessageCallback(new WebMessagePort.WebMessageCallback(){
+            @Override public void onMessage(WebMessagePort port,WebMessage message){
+                handler.removeCallbacks(timeout);
+                port.close();
+                if(!dialog.isShowing()||catalog==null||leavingSession||!account.equals(catalog.optString("accountId")))return;
+                String code=String.valueOf(message.getData());
+                String label=switch(code){
+                    case "readonly" -> "仅可查看工单";
+                    case "disabled" -> "发件服务暂不可用";
+                    case "unbound" -> "未绑定";
+                    case "primary" -> "工单首选";
+                    case "backup" -> "工单备用";
+                    case "bound" -> "已绑定，未启用";
+                    default -> "暂时无法查询";
+                };
+                panel.updateMail(label,"readonly".equals(code)?null:manage);
+            }
+        });
+        handler.postDelayed(timeout,9000);
+        String script="""
+            (()=>{
+              if(location.origin!=='https://czsdsg.cn')return false;
+              const listen=async e=>{
+                if(e.data!==%s||!e.ports[0])return;
+                removeEventListener('message',listen);
+                const port=e.ports[0], ctrl=new AbortController();
+                const timer=setTimeout(()=>ctrl.abort(),8000);
+                try{
+                  const token=localStorage.getItem('spare_parts_auth_token');
+                  const get=async url=>{
+                    const r=await fetch(url,{cache:'no-store',redirect:'error',signal:ctrl.signal,
+                      headers:{Authorization:'Bearer '+token}});
+                    if(!r.ok||token!==localStorage.getItem('spare_parts_auth_token'))throw Error();
+                    return (await r.json()).data;
+                  };
+                  const rights=await get('/api/messages/events');
+                  if(typeof rights.canMarkRepair!=='boolean')throw Error();
+                  if(!rights.canMarkRepair){port.postMessage('readonly');return}
+                  const m=await get('/api/repair-orders/mail');
+                  if(typeof m.bound!=='boolean')throw Error();
+                  port.postMessage(!m.enabled?'disabled':!m.bound?'unbound':m.primary?'primary':m.backup?'backup':'bound');
+                }catch{port.postMessage('error')}finally{clearTimeout(timer);port.close()}
+              };
+              addEventListener('message',listen);
+              setTimeout(()=>removeEventListener('message',listen),9000);
+              return true;
+            })()
+            """.replace("%s",JSONObject.quote(nonce));
+        web.evaluateJavascript(script,ok->{
+            if("true".equals(ok)&&dialog.isShowing()&&web!=null)
+                web.postWebMessage(new WebMessage(nonce,new WebMessagePort[]{channel[1]}),Uri.parse(RepairDutyService.ORIGIN));
+        });
+    }
+
+    private void focusMail(){
+        web.evaluateJavascript("""
+            (()=>{
+              let attempts=0;
+              function focus(){
+                if(location.pathname!='/account'||new URLSearchParams(location.search).get('tab')!=='profile')return;
+                const mail=document.getElementById('repair-mail');
+                if(mail){mail.scrollIntoView({block:'center'});return}
+                if(++attempts<40)setTimeout(focus,125);
+              }
+              focus();
+            })()
+            """,null);
+    }
+
+    private void notificationSettings(){
+        startActivity(new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+            .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE,getPackageName()));
+    }
+    private void enableDuty(){
+        if(!RepairDutyService.allowed(this)){notificationSettings();return;}
+        if(catalog==null||web==null||leavingSession||!RepairDutyService.ORIGIN.equals(origin)||web.getUrl()==null||
+            !sameOrigin(Uri.parse(web.getUrl()))||!dutyRequest.isEmpty())return;
+        String expected=catalog.optString("accountId");
+        String nonce=java.util.UUID.randomUUID().toString();
+        dutyRequest=nonce;
+        WebMessagePort[] ports=web.createWebMessageChannel();
+        // A one-use, origin-bound port carries only a notification grant, never the login token.
+        ports[0].setWebMessageCallback(new WebMessagePort.WebMessageCallback(){
+            @Override public void onMessage(WebMessagePort port,WebMessage message){
+                port.close();
+                if(!nonce.equals(dutyRequest))return;
+                dutyRequest="";
+                if(isDestroyed()||isFinishing()||catalog==null||leavingSession||!expected.equals(catalog.optString("accountId")))return;
+                try{
+                    JSONObject result=new JSONObject(message.getData());
+                    if(!expected.equals(result.getString("owner")))throw new JSONException("Account changed");
+                    RepairDutyService.enable(MainActivity.this,expected,result.getString("access"));
+                    toast("已开启工单通知");
+                }catch(Exception error){RepairDutyService.disable(MainActivity.this);toast("无法开启工单通知，请检查权限和网络");}
+            }
+        });
+        handler.postDelayed(()->{
+            if(nonce.equals(dutyRequest)){dutyRequest="";ports[0].close();toast("开启超时，请重试");}
+        },15000);
+        String script="(()=>{if(location.origin!=='https://czsdsg.cn')return false;"
+            +"const listen=async e=>{if(e.data!=="+JSONObject.quote(nonce)+"||!e.ports[0])return;"
+            +"removeEventListener('message',listen);const port=e.ports[0];try{"
+            +"const r=await fetch('/api/repair-orders/alert-access',{redirect:'error',cache:'no-store',headers:{Authorization:'Bearer '+localStorage.getItem('spare_parts_auth_token')}});"
+            +"port.postMessage(JSON.stringify(r.ok?(await r.json()).data:{}))}catch{port.postMessage('{}')}finally{port.close()}};"
+            +"addEventListener('message',listen);setTimeout(()=>removeEventListener('message',listen),15000);return true})()";
+        web.evaluateJavascript(script,r->{
+            if(nonce.equals(dutyRequest)&&"true".equals(r)&&web!=null)
+                web.postWebMessage(new WebMessage(nonce,new WebMessagePort[]{ports[1]}),Uri.parse(RepairDutyService.ORIGIN));
+        });
+    }
+    private void stopDuty(){
+        dutyRequest="";
+        if(!RepairDutyService.owner(this).isEmpty())RepairDutyService.disable(this);
+    }
+    @Override protected void onNewIntent(Intent intent){
+        super.onNewIntent(intent);
+        openRepairInbox=RepairDutyService.OPEN.equals(intent.getAction());
+    }
     @Override public void onRequestPermissionsResult(int request, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(request, permissions, results);
+        if(request==DUTY_PERMISSION){
+            if(results.length>0&&results[0]==android.content.pm.PackageManager.PERMISSION_GRANTED)enableDuty();
+            else toast("未开启系统通知，可在工单通知中重新设置");
+            return;
+        }
+        if (request == RepairPush.REQUEST) {
+            if (results.length>0 && results[0]==android.content.pm.PackageManager.PERMISSION_GRANTED)
+                RepairPush.enable(this, web, origin);
+            else toast("未开启系统通知");
+            return;
+        }
         if (fireTools != null) fireTools.permission(request, results);
     }
     private int backRequest, checkingBackGeneration = -1;
@@ -531,13 +777,13 @@ public class MainActivity extends Activity {
         if (navigating) { cancelNavigation(); if(home!=null)return; }
         if (home != null && home.selectedTab() != 0) { home.select(0); return; }
         if (loginView == null && home == null && web != null && catalog != null) businessBack();
-        else if (loginView == null && home == null && web != null && web.canGoBack()) new AlertDialog.Builder(this)
-            .setTitle("离开当前页面").setMessage("离开前请确认已保存当前填写内容。")
+        else if (loginView == null && home == null && web != null && web.canGoBack()) new AppDialog.Builder(this)
+            .setTitle("离开当前页面").setMessage("未保存的内容可能丢失。")
             .setPositiveButton("已保存，返回", (d,w) -> web.goBack()).setNegativeButton("取消", null).show();
-        else new AlertDialog.Builder(this).setMessage("退出数字记录工具？")
+        else new AppDialog.Builder(this).setTitle("退出数字记录工具？")
             .setPositiveButton("退出", (d,w) -> finish()).setNegativeButton("取消", null).show();
     }
-    @Override protected void onResume() { super.onResume(); handler.removeCallbacks(watch); handler.post(watch); if (updater != null) updater.resume(); }
+    @Override protected void onResume() { super.onResume(); dutyResumeChecked=false; handler.removeCallbacks(watch); handler.post(watch); if (updater != null) updater.resume(); }
     @Override protected void onPause() { handler.removeCallbacks(watch); super.onPause(); }
     @Override protected void onDestroy() {
         generation++; handler.removeCallbacksAndMessages(null);
@@ -549,6 +795,7 @@ public class MainActivity extends Activity {
         if (loginView != null) loginView.close();
         if (fireTools != null) fireTools.close();
         if (web != null) { if (content != null) content.removeView(web); web.destroy(); }
+        avatar.clear();
         super.onDestroy();
     }
 }

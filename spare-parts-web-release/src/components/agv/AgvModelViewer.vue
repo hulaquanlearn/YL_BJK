@@ -10,7 +10,7 @@
     <div class="agv-stage">
       <div ref="host" class="agv-canvas"></div>
       <svg class="model-leaders" aria-hidden="true"><g v-for="label in labels.filter(item=>!selectionIds().length || selectionIds().includes(item.id))" :key="label.id"><path :d="label.path"/><circle :cx="label.anchorX" :cy="label.anchorY" r="3.5"/></g></svg>
-      <button v-for="label in labels" :key="label.id" type="button" class="model-part-label" :title="label.text" :aria-pressed="selectionIds().includes(label.id)" :style="{left:label.x+'px',top:label.y+'px',width:label.width+'px',height:label.height+'px'}" @click="inspect(label.id)">{{label.text}}</button>
+      <button v-for="label in labels" :key="label.id" type="button" class="model-part-label" :title="label.text" :aria-label="label.text" :aria-pressed="selectionIds().includes(label.id)" :style="{left:label.x+'px',top:label.y+'px',width:label.width+'px',height:label.height+'px'}" @click="inspect(label.id)">{{label.text.replace('（身份待核）','')}}</button>
 
       <aside v-if="drawer" class="agv-drawer" aria-label="系统与部件">
         <header class="agv-drawer-head"><strong>系统与部件</strong><button type="button" class="agv-drawer-close" aria-label="关闭面板" @click="toggleDrawer('structure')">×</button></header>
@@ -71,8 +71,8 @@ import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 import {FreeModelControls} from '../../utils/free-model-controls.mjs'
 import {useModelFullscreen} from '../../utils/model-fullscreen.mjs'
 import {buildVehicleModel} from '../../utils/agv-model-catalog.mjs'
-import {groupsFor,presentationOffset,latentDescriptions,toggleRestored,createPartHighlighter,layoutAgvLabels} from '../../utils/agv-presentation.mjs'
-import {matrixGroups,clampUnit,advanceExplosion} from '../../utils/agv-workbench.mjs'
+import {groupsFor,presentationOffset,latentDescriptions,toggleRestored,createPartHighlighter,layoutAgvLabels,agvOverview} from '../../utils/agv-presentation.mjs'
+import {matrixGroups,clampUnit,advanceExplosion,keepAgvCameraOutside} from '../../utils/agv-workbench.mjs'
 
 const props=defineProps({variant:{type:String,default:'old'},family:{type:String,default:'latent'}})
 const groups=groupsFor(props.family)
@@ -117,7 +117,9 @@ function toggleLabels(){labelsEnabled.value=!labelsEnabled.value;if(!labelsEnabl
 function installCameraControls(){const target=controls?.target.clone();controls?.dispose();if(!freeView.value)camera.up.set(0,1,0);controls=new (freeView.value?FreeModelControls:OrbitControls)(camera,renderer.domElement);controls.enableDamping=true;controls.minDistance=.35;controls.maxDistance=12;controls.autoRotateSpeed=.6;if(!freeView.value)controls.maxPolarAngle=Math.PI*.49;if(target)controls.target.copy(target);controls.addEventListener('change',requestRender);controls.addEventListener('start',beginOrbit);controls.update();controls.saveState()}
 function toggleFreeView(){freeView.value=!freeView.value;installCameraControls();requestRender()}
 function toggleRotation(){autoRotate.value=!autoRotate.value;if(controls)controls.autoRotate=autoRotate.value;if(autoRotate.value)viewMode.value='free';needsRender=true;start()}
-function beginOrbit(){viewMode.value='free'}
+// TrackballControls collects input until update() runs. Wake the idle
+// renderer on the first wheel event and keep it awake during a drag.
+function beginOrbit(){viewMode.value='free';requestRender()}
 function resumeAnimation(){playing.value=true;needsRender=true;lastTime=0;start()}
 
 function fitCamera(resetDirection=false,focusIds=[]){
@@ -229,7 +231,7 @@ function updateLabels(){
     if(v.z<-1||v.z>1)return []
     return [{id:p.name,text:p.userData.label,x:THREE.MathUtils.clamp((v.x*.5+.5)*width,2,width-2),y:THREE.MathUtils.clamp((-.5*v.y+.5)*height,65,height-48)}]
   }):[]
-  const card=host.value.parentElement?.querySelector?.('.agv-selection');labels.value=layoutAgvLabels(projected,width,height,{leftBottom:card?card.offsetHeight+22:0})
+  const card=host.value.parentElement?.querySelector?.('.agv-selection');labels.value=layoutAgvLabels(ids.length?projected:agvOverview(projected,systemRows.value),width,height,{leftBottom:card?card.offsetHeight+22:0})
 }
 function frame(time){
   raf=0
@@ -239,9 +241,14 @@ function frame(time){
   try{
     const dt=lastTime?Math.min(.05,Math.max(0,(time-lastTime)/1000)):.016;lastTime=time
     updateAssembly(dt);changed=controls.update(dt)
-    if(changed||needsRender){renderer.render(scene,camera);updateLabels();needsRender=false}
+    if(changed||needsRender){
+      if(!expanded.value&&!sectionEnabled.value&&!hiddenParts.value.size&&!selectedPart.value&&!selectedSystem.value){
+        keepAgvCameraOutside(camera,controls.target,props.family)
+      }
+      renderer.render(scene,camera);updateLabels();needsRender=false
+    }
   }finally{frameRunning=false}
-  if(playing.value||autoRotate.value||changed)start()
+  if(playing.value||autoRotate.value||changed||(freeView.value&&controls._dragging))start()
 }
 function start(){if(!frameRunning&&!raf&&!disposed&&visible&&!document.hidden&&renderer&&controls&&!failure.value)raf=requestAnimationFrame(frame)}
 function requestRender(){needsRender=true;start()}
@@ -299,4 +306,12 @@ onBeforeUnmount(()=>{
 <style scoped src="./AgvModelViewer.css"></style>
 
 
+<style>
+.agv-showroom .agv-model-viewer:not(.model-fullscreen){min-height:360px}
+.agv-model-viewer .model-part-label{white-space:normal;overflow-wrap:anywhere;line-height:16px;text-align:center;font-size:12px;padding:2px}
+.agv-model-viewer .model-part-label[title*="待核"]{border-color:#be7b27;background:#fff8e6;color:#74420a}
+.agv-model-viewer .model-part-label[title*="待核"]::before{content:'待核';background:#814508;color:#fff;padding:2px 4px;border-radius:3px;margin-right:4px}
+.agv-model-viewer .model-part-label[aria-pressed=true]{outline:2px solid #1a6798}
+.agv-model-viewer .model-leaders:has(+ .model-part-label[aria-pressed=true]) path{stroke:#216693;stroke-width:2}
+</style>
 <style src="./ModelFullscreen.css"></style>

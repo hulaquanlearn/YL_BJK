@@ -5,10 +5,9 @@ const { parseJson } = require('./utils');
 
 const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const CATEGORIES = { extinguisher: '灭火器', hydrant: '消防栓' };
-const STATES = { active: '在用', repair: '维修中', unconfigured: '未配置', retired: '退役' };
 const COLUMNS = [
   ['器材编号', 15], ['类别', 11], ['器材名称', 17], ['规格', 16], ['工段', 15], ['所属区域', 19],
-  ['具体位置', 32], ['数量', 9], ['状态', 12], ['生产厂家', 16], ['出厂日期', 15], ['备注', 26]
+  ['具体位置', 32], ['数量', 9], ['生产厂家', 16], ['出厂日期', 15], ['备注', 26]
 ];
 const HEADER_ROW = 4;
 const fill = argb => ({ type: 'pattern', pattern: 'solid', fgColor: { argb } });
@@ -23,8 +22,7 @@ async function exportEquipmentLedger(db, access, { areaId, sectionName, type, q 
     const location = [point.building, point.floor, point.room, point.location].filter(Boolean).join(' · ') || point.name;
     return point.assets.filter(asset => matched.has(asset.id)).map(asset => [
       String(asset.code ?? ''), CATEGORIES[asset.type] || asset.type, asset.name, asset.spec,
-      point.sectionName || '未分工段', point.areaName, location, asset.quantity,
-      asset.quantity == null ? '数量待核' : STATES[asset.status] || asset.status,
+      point.sectionName || '未分工段', point.areaName, location, asset.quantity ?? '待核实',
       asset.manufacturer, asset.manufacturedDate, asset.notes
     ]);
   });
@@ -65,10 +63,6 @@ async function exportEquipmentLedger(db, access, { areaId, sectionName, type, q 
       cell.font = { name: '微软雅黑', size: 10, color: { argb: 'FF20354A' } };
       if (index % 2) cell.fill = fill('FFF2F6FA');
     });
-    const status = row.getCell(9);
-    const current = values[8] === '在用';
-    status.font = { ...status.font, bold: true, color: { argb: current ? 'FF21644B' : 'FF824A2F' } };
-    status.fill = fill(current ? 'FFE8F4EE' : 'FFFAF0E5');
     const wrapped = values.map((value, index) => String(value ?? '').split('\n').reduce((lines, segment) => {
       const width = Array.from(segment).reduce((sum, char) => sum + (char.codePointAt(0) > 255 ? 2 : 1), 0);
       return lines + Math.max(1, Math.ceil(width / (COLUMNS[index][1] - 1)));
@@ -82,7 +76,7 @@ async function exportEquipmentLedger(db, access, { areaId, sectionName, type, q 
 }
 
 async function retireLedgerAssets(pool, user, requestedIds, now = new Date()) {
-  if (user?.role !== 'admin') F.fail(403, '仅系统管理员可以批量删除消防器材');
+  F.assertManager(await F.loadFireAccess(user, pool));
   if (!Array.isArray(requestedIds) || requestedIds.some(id => typeof id !== 'number' && (typeof id !== 'string' || !/^\d+$/.test(id)))) {
     F.fail(400, '请选择有效的消防器材');
   }
@@ -92,7 +86,7 @@ async function retireLedgerAssets(pool, user, requestedIds, now = new Date()) {
   const stale = () => F.fail(409, '所选器材已变更，请刷新台账后重新勾选');
   return F.transaction(pool, async db => {
     const [[account]] = await db.query('SELECT role,enabled FROM app_users WHERE id=? FOR SHARE', [user.id]);
-    if (!Number(account?.enabled) || account.role !== 'admin') F.fail(403, '仅系统管理员可以批量删除消防器材');
+    F.assertManager(Number(account?.enabled) ? await F.loadFireAccess(account, db) : null);
 
     const [locations] = await db.query(`SELECT id,point_id FROM fire_assets WHERE id IN (${assetMarkers})`, ids);
     if (locations.length !== ids.length) stale();

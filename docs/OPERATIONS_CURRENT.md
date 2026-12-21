@@ -32,7 +32,7 @@ Windows本轮回收16项/839文件/4,377,848,724字节（含10个被替代QA目�
 
 API 379/379、网页 370/370、生产构建、安卓正式构建/Lint及374项模拟器检查通过。服务器16份API/SQL与500份网页文件核验，原有业务行及私有文件保持，同机其他服务不变。原生产AI配置本轮未替换。QQ私信已由用户确认，主动群提醒仍受平台40034105授权限制；用户真机/厂商输入法、实际图片识别和锁屏离线通知未代替实测。
 
-[下载android.17](https://czsdsg.cn/app-updates/android/digital-workbench-1.9.10-android.17.apk) · [SHA256](../android-app/releases/1.9.10-android.17/SHA256SUMS.txt) · [整改、使用与恢复说明](APP_REMEDIATION_20261029.md)。保留android.16回滚。本轮无整站新包、Git提交推送、微信或应用市场发布。以下为历史记录。
+[下载android.17](https://czsdsg.cn/app-updates/android/digital-workbench-1.9.10-android.17.apk) · 历史本地文件已不在工作区 · [整改、使用与恢复说明](APP_REMEDIATION_20261029.md)。保留android.16回滚。本轮无整站新包、Git提交推送、微信或应用市场发布。以下为历史记录。
 
 
 本文合并仍适用的账号、知识问答及操作区说明，替代多份2026-09/10的阶段性审查报告。版本与正式交付状态读根目录README，具体用户决定读 [PROJECT_DECISIONS.md](PROJECT_DECISIONS.md)。历史测试数量不能作为当前测试结果。

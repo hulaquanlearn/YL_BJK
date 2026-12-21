@@ -41,16 +41,23 @@ test('fire retired source rows cannot appear active or printable while absent ac
 });
 test('fire photographs cannot be borrowed from another user, point or completed record',async()=>{
  for(const row of [{id:11,owner_id:8,point_id:4},{id:11,owner_id:5,point_id:9},{id:11,owner_id:5,point_id:4,record_id:6},{id:11,owner_id:5,point_id:4,issue_id:6}]){
-  let writes=0;const db={query:async sql=>{if(sql.startsWith('SELECT'))return[[row]];writes++;return[{}];}};await assert.rejects(()=>S.bindPhotos(db,[11],5,4,'record',1),/本人/);assert.equal(writes,0);
+  let writes=0;const db={query:async sql=>{if(sql.startsWith('SELECT'))return[[row]];writes++;return[{}];}};await assert.rejects(()=>S.bindPhotos(db,[11],5,4,1),/本人/);assert.equal(writes,0);
  }
 });
 test('fire photo permission follows authorized pending frozen work after a point moves area',async()=>{
  const queries=[],db={query:async(sql,args)=>{queries.push({sql,args});return[[{point_id:4}]];}};
  await S.assertPhotoPointAccess(db,{canManage:false,areaIds:[2]},4,9);assert.equal(queries.length,1);assert.match(queries[0].sql,/cp\.area_id IN \(\?\)/);assert.match(queries[0].sql,/fire_record_assets/);assert.match(queries[0].sql,/JSON_LENGTH/);assert.deepEqual(queries[0].args,[4,2]);
 });
-test('fire photo permission follows an authorized unresolved issue but denies completed or revoked old work',async()=>{
- let calls=0;const issueDb={query:async(sql,args)=>{calls++;if(sql.includes('fire_cycle_points'))return[[]];assert.match(sql,/status<>'closed'/);assert.match(sql,/area_id IN \(\?\)/);assert.deepEqual(args,[4,2]);return[[{id:5}]];}};
- await S.assertPhotoPointAccess(issueDb,{canManage:false,areaIds:[2]},4,9);assert.equal(calls,2);
+test('read-only issues never grant photo access after a point moves',async()=>{
+ const db={query:async sql=>{
+  if(sql.startsWith('SELECT id,active'))return [[{id:7,active:0}]];
+  assert.match(sql,/fire_cycle_points/);
+  assert.match(sql,/c.inspection_month=DATE_FORMAT/);
+  return [[]];
+ }};
+ const access={canManage:false,areaIds:[2]};
+ await assert.rejects(()=>S.assertPhotoPointAccess(db,access,4,9),/照片权限/);
+ await assert.rejects(()=>S.assertPhotoAssetAccess(db,access,4,9,7),/照片权限/);
  await assert.rejects(()=>S.assertPhotoPointAccess({query:async()=>[[]]},{canManage:false,areaIds:[2]},4,9),/照片权限/);
  assert.equal(await S.canPhotoPointAccess({query:async()=>{throw Error('must not query without grants');}},{canManage:false,areaIds:[]},4,9),false);
 });

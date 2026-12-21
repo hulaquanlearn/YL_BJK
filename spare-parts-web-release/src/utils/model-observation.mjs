@@ -1,14 +1,38 @@
 import reviewedCatalog from './reviewed-model-catalog.json' with {type:'json'}
+import rebuiltModels from './reviewed-model-rebuilds.json' with {type:'json'}
 const reviewedByPath=new Map(reviewedCatalog.models.flatMap(m=>[m.url,...m.aliases||[]].map(url=>[url,m])))
-export function modelReview(url){return reviewedByPath.get(String(url||'').split(/[?#]/)[0])||null}
-// Reviewed mesh order for these bundled assets only. Other models stay whole.
-// Do not infer internal part names from a catalog title or anonymous mesh index.
+const observationPath = url => String(url || '').split(/[?#]/)[0]
+const rebuiltModel = path => Object.hasOwn(rebuiltModels, path) ? rebuiltModels[path] : null
+
+export function modelReview(url) {
+  const path = observationPath(url)
+  const rebuilt = rebuiltModel(path)
+  if (!rebuilt) return reviewedByPath.get(path) || null
+  const prior = reviewedByPath.get(rebuilt.sourceUrl)
+  if (!prior) return null
+  if (rebuilt.mode === 'gate') {
+    return { id: prior.id, status: prior.status, requiresReview: prior.requiresReview, url: path, sha256: rebuilt.sha256 }
+  }
+  return { ...prior, url: path, sha256: rebuilt.sha256 }
+}
+
+// Preserve labels for verified asset URLs and mesh correspondences.
 export function modelObservationParts(url, meshes) {
-  const path = String(url || '').split(/[?#]/)[0]
+  const actualPath = observationPath(url)
+  const rebuilt = rebuiltModel(actualPath)
+  if (rebuilt && (rebuilt.mode === 'gate' || rebuilt.meshCount !== meshes.length)) return []
+  const path = rebuilt?.sourceUrl || actualPath
   const reviewed=reviewedByPath.get(path)
   if(reviewed && ['rebuilt','annotated'].includes(reviewed.status) && reviewed.meshCount===meshes.length){
     const grouped=new Map()
-    for(const mesh of meshes){const p=mesh.userData?.observation;if(p?.schema!==1||!p.id||!p.name||!p.description)return [];if(!grouped.has(p.id))grouped.set(p.id,{id:p.id,name:p.name,description:p.description,objects:[]});grouped.get(p.id).objects.push(mesh)}
+    for (const mesh of meshes) {
+      const observation = mesh.userData?.observation
+      if (observation?.schema !== 1 || !observation.id || !observation.name || !observation.description) return []
+      const { id } = observation
+      const label = rebuilt?.labels?.[id] ?? observation
+      if (!grouped.has(id)) grouped.set(id, { id, name: label.name, description: label.description, objects: [] })
+      grouped.get(id).objects.push(mesh)
+    }
     return [...grouped.values()]
   }
   let definitions = []
@@ -22,7 +46,8 @@ export function modelObservationParts(url, meshes) {
     definitions = [['body', '密封环体', [0], '环体安装在座孔内，支承密封结构。'], ['lip', '唇口示意', [1], '唇口贴合轴表面，减少润滑介质泄漏及外部杂质进入。'], ['spring', '弹簧示意', [2], '弹簧为密封唇提供径向紧固力。']]
 
   }
-  return definitions.map(([id, name, indices,description]) => ({ id, name, description, objects: indices.map(i => meshes[i]) }))
+  const orderedMeshes = rebuilt?.order ? rebuilt.order.map(index => meshes[index]) : meshes
+  return definitions.map(([id, name, indices,description]) => ({ id, name, description, objects: indices.map(i => orderedMeshes[i]) }))
 }
 
 export function normalizeShowroomModel(THREE, object, rotation = 0, floorY = -2.60) {

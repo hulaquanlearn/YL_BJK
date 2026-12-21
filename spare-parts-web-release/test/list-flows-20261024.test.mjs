@@ -1,3 +1,4 @@
+import { canReadFeature } from '../src/utils/feature-access.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -16,7 +17,7 @@ function subject(view, names, mocks = {}) {
     ref: value => ({ value }), shallowRef: value => ({ value }), watch(){}, getToken:()=>'test-token', reactive: value => value, computed: get => ({ get value() { return get() } }), nextTick: async () => {},
     onMounted: fn => mounted.push(fn), onBeforeUnmount() {}, onBeforeRouteLeave: fn => guards.push(fn),
     useRoute: () => ({ query: routeQuery }), useRouter: () => ({ push() {}, replace() {} }),
-    getUser: () => ({ id: 1, role: 'admin', displayName: '管理员' }), canEditAnyWorkshop: () => true, userWorkshopCode: () => '',
+    canReadFeature, getUser: () => ({ id: 1, role: 'admin', displayName: '管理员' }), canEditAnyWorkshop: () => true, userWorkshopCode: () => '',
     window: { matchMedia:()=>({matches:false,addEventListener(){},removeEventListener(){}}), scrollY: 55, scrollTo: (...args) => scroll.push(args), addEventListener() {}, removeEventListener() {} },
     createListViewState: () => ({ read: () => null, save: value => saved.push(value) }),
     ElMessage: Object.fromEntries(['warning', 'success', 'error', 'info'].map(name => [name, text => messages.push([name, text])])),
@@ -80,7 +81,7 @@ test('statistics drill-down ignores the synthetic Qu warehouse and retains a rea
   const context = {
     usesTextPartLocation:inventoryPresentation.usesTextPartLocation,
     scope:{warehouseAreaName:'继承货区',searchKeyword:'传感器'},workshopCode:{value:''},
-    detailsType:{value:''},detailsScope:{value:{}},detailsPage:{value:9},detailRows:{value:[]},detailsVisible:{value:false},
+    typeName:type=>type,detailsTitle:{value:''},detailsScope:{value:{}},detailsPage:{value:9},detailsTotal:{value:20},detailRows:{value:[]},detailsVisible:{value:false},
     loadDetails:async()=>calls.push({...context.detailsScope.value})
   }
   vm.runInNewContext(method+'\nthis.open=showTypeDetails',context)
@@ -88,7 +89,7 @@ test('statistics drill-down ignores the synthetic Qu warehouse and retains a rea
   await context.open({workshopCode:'raw_grain',warehouseAreaName:'货架房间',partType:'易损件'})
   assert.deepEqual(calls.map(({workshopCode,warehouseAreaName})=>[workshopCode,warehouseAreaName]),[['qu_making',''],['raw_grain','货架房间']])
   assert.equal(context.detailsPage.value,1)
-  assert.match(source,/v-else label="存放位置"[^>]*><template #default="\{row\}">\{\{ textPartLocation\(row\)/)
+  assert.match(source,/usesTextPartLocation\(workshop\)\) return textPartLocation\(row\)/)
 })
 test('statistics quietly refreshes the displayed scope and discards an older response after a filter change', async () => {
   const source = fs.readFileSync(new URL('../src/views/Statistics.vue', import.meta.url), 'utf8')
@@ -98,19 +99,19 @@ test('statistics quietly refreshes the displayed scope and discards an older res
   const requests = [], renders = []
   let respond = async () => ({data:structuredClone(data)})
   const context = {
-    data, loadToken:0, loading:ref(false), loadError:ref(''), loaded:ref(true), detailsVisible:ref(false),
+    data:ref(data), loadToken:0, loading:ref(false), loadError:ref(''), detailsVisible:ref(false),
     scope:{warehouseAreaName:'现有货区'}, days:ref(7), workshopCode:ref('raw_grain'),
     areas:ref(['现有货区']), partTypes:ref([]), usesArea:ref(true),
     getStats:params=>{requests.push(params);return respond()},
     getFilters:async()=>({data:{areas:['现有货区'],partTypes:[]}}),
-    renderCharts:async ({trend,health})=>{if(trend||health)renders.push({trend,health})},
+    nextTick:async()=>{}, updateRoute:()=>{}, loadRisk:async()=>{}, drawTrend:()=>renders.push('trend'),
   }
   vm.runInNewContext(method+'\nthis.update=load',context)
   const summary = data.summary
   const areas = context.areas.value
   await context.update({background:true})
   assert.equal(context.loading.value,false)
-  assert.equal(data.summary,summary)
+  assert.equal(context.data.value.summary,summary)
   assert.equal(context.areas.value,areas)
   assert.deepEqual(renders,[])
   assert.equal(requests.at(-1).workshopCode,'raw_grain')
@@ -121,15 +122,15 @@ test('statistics quietly refreshes the displayed scope and discards an older res
   respond = () => new Promise(resolve=>{release=resolve})
   const older = context.update({background:true})
   context.scope.warehouseAreaName = '新货区'
-  respond = async () => ({data:{...data,summary:{inventoryRecords:8}}})
+  respond = async () => ({data:{...data,summary:{inventoryRecords:8},movementTrend:[{date:'2026-12-09',in:1}]}})
   await context.update()
   release({data:{...data,summary:{inventoryRecords:20}}})
   await older
   assert.equal(requests.at(-1).warehouseAreaName,'新货区')
-  assert.equal(data.summary.inventoryRecords,8)
-  assert.deepEqual(renders,[{trend:true,health:true}])
+  assert.equal(context.data.value.summary.inventoryRecords,8)
+  assert.deepEqual(renders,['trend'])
 })
-test('3D deep links for Qu inventory fall back to text inventory before any layout query', async () => {
+test('Qu room preview skips the shelf API while embedded and per-item links use text locations', async () => {
   const source = fs.readFileSync(new URL('../src/views/Warehouse3D.vue', import.meta.url), 'utf8')
   const layout = source.slice(source.indexOf('function openTextInventory('),source.indexOf('\nasync function searchParts('))
   const locate = source.slice(source.indexOf('async function locatePart('),source.indexOf('\nasync function locatePartById('))
@@ -138,13 +139,24 @@ test('3D deep links for Qu inventory fall back to text inventory before any layo
     usesTextPartLocation:inventoryPresentation.usesTextPartLocation,
     inventoryRouteQuery:inventoryScopes.inventoryRouteQuery,
     canSwitchStockWorkshop:inventoryScopes.canReadAllStockWorkshops({ role:'admin' }),
-    router:{replace:value=>paths.push(value)},workshopCode:{value:'qu_making'},route:{query:{partId:'42'}},
-    getWarehouseLayout(){assert.fail('Qu must not query a 3D layout')}
+    router:{replace:value=>paths.push(value)},workshopCode:{value:'qu_making'},route:{query:{}},
+    embeddedMini:{value:false},loading:{value:true},layoutRequestToken:3,animationFrame:8,
+    cancelAnimationFrame:id=>assert.equal(id,8),
+    getWarehouseLayout(){assert.fail('Qu must not query the physical shelf layout')}
   }
   vm.runInNewContext(layout+'\n'+locate+'\nthis.open=loadLayout;this.locate=locatePart',context)
   await context.open()
+  assert.deepEqual(paths, [])
+  assert.equal(context.animationFrame,0)
+  assert.equal(context.loading.value,false)
+  assert.equal(context.layoutRequestToken,4)
+
+  context.embeddedMini.value=true
+  context.route.query.partId='42'
+  await context.open()
   context.route.query.partId=['42','43']
   await context.open()
+  context.embeddedMini.value=false
   await context.locate({_id:'54',workshopCode:'qu_making'},1)
   assert.deepEqual(JSON.parse(JSON.stringify(paths)), [
     {path:'/inventory',query:{scope:'1',workshopCode:'qu_making',inventoryId:'42'}},
@@ -154,11 +166,16 @@ test('3D deep links for Qu inventory fall back to text inventory before any layo
 })
 test('blank actual inventory counts are blocked before payload creation; explicit zero remains valid', async () => {
   const payloads = []
-  const s = subject('InventoryCount', 'draft,save,saveError', { createInventoryOrder: async payload => payloads.push(payload) })
+  const s = subject('InventoryCount', 'draft,save,rowError', {
+    document: { getElementById: () => null },
+    createInventoryOrder: async payload => payloads.push(payload)
+  })
   const part = { _id: 1, materialDesc: '轴承', totalStock: 5, actualStock: null }
   s.draft.set('1',part)
   for (const invalid of [null, undefined, '', ' ', NaN, Infinity, -1]) { part.actualStock = invalid; await s.save() }
-  assert.equal(payloads.length, 0); assert.match(s.saveError.value, /填 0/)
+  assert.equal(payloads.length, 0)
+  assert.equal(s.rowError.value.field, 'actualStock')
+  assert.match(s.rowError.value.message, /填 0/)
   part.actualStock = 0; await s.save()
   assert.equal(payloads.length, 1); assert.equal(payloads[0].abnormalList[0].actualStock, 0)
 })

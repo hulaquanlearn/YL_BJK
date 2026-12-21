@@ -15,7 +15,7 @@ const agvKnowledge = `(CASE
  END)`;
 const vehicleFamilies = { 平衡重: ['平衡重', '叉车'], 翻曲车: ['翻曲车', '翻曲'], 潜伏车: ['潜伏', '背负'] };
 const stationTerms = station => station === 'BHL' ? ['布勒', 'Bühler', 'Buhler', 'BHL'] : station ? [station] : [];
-const historyColumns = 'SELECT r.id,r.repair_type AS type,r.vehicle_no AS vehicleNo,r.station,r.floor,' +
+const historyColumns = 'SELECT r.id,r.workshop_code AS workshopCode,r.repair_type AS type,r.vehicle_no AS vehicleNo,r.station,r.floor,r.location_text AS location,' +
   'r.equipment_name AS equipmentName,CAST(r.repair_date AS CHAR) AS repairDate,r.result,' +
   'r.fault,r.cause,r.action_text AS action,c.note AS completionNote';
 const historySelect = historyColumns + ',(SELECT COALESCE(MAX(revision),0) FROM qu_maintenance_corrections WHERE record_id=r.id) AS revision';
@@ -53,7 +53,7 @@ function searchInput(q) {
   return {
     kind: q.kind, type: q.type, vehicleNo: q.type === 'agv' ? vehicleNo : null,
     station: q.type === 'electrical' ? station : '',
-    equipmentName: q.type === 'electrical' ? M.text(q.equipmentName, '设备或部位', 150) : '',
+    equipmentName: q.type !== 'agv' ? M.text(q.equipmentName, '设备或部位', 150) : '',
     q: normalizeAgvTerms(M.text(q.q, '参考关键词', 200)), page,
     ...(scope === undefined ? {} : { scope })
   };
@@ -68,10 +68,12 @@ function snapshot(kind, row) {
     for (const key of ['fault', 'cause', 'action']) basic[key] = normalizeAgvTerms(basic[key]);
     return { ...basic, title: normalizeAgvTerms(row.title), equipmentName: normalizeAgvTerms(row.equipmentName) || '' };
   }
+  const legacy=M.legacyEquipment(row.workshopCode,row.type,row.vehicleNo);
+  if(legacy)row={...row,type:'other',equipmentName:row.equipmentName||legacy,vehicleNo:null};
   return {
     ...basic, type: row.type,
-    title: row.type === 'agv' ? row.vehicleNo + '号车 · ' + M.family(row.vehicleNo) : row.equipmentName || '电气维修',
-    repairDate: row.repairDate, result: row.result, floor: Number(row.floor),
+    title: row.type === 'agv' && row.vehicleNo ? row.vehicleNo + '号车 · ' + M.family(row.vehicleNo) : row.equipmentName || M.TYPES[row.type],
+    repairDate: row.repairDate, result: row.result, floor: Number(row.floor)||null, location:row.location||'',
     vehicleNo: row.vehicleNo, station: row.station, equipmentName: row.equipmentName,
     completionNote: row.completionNote || ''
   };
@@ -100,9 +102,10 @@ function scopeCondition(filter) {
 
 function searchStatement(filter) {
   const knowledge = filter.kind === 'knowledge';
+  if(knowledge&&!['agv','electrical'].includes(filter.type))M.fail(400,'知识参考类别无效');
   const fields = knowledge
     ? "REPLACE(REPLACE(CONCAT_WS(' ',k.title,k.equipment_name,k.summary,k.fault_symptom,k.fault_cause,k.solution,k.tags,k.content_text),'背负式AGV','潜伏式AGV'),'背负式 AGV','潜伏式AGV')"
-    : "CONCAT_WS(' ',r.equipment_name,r.fault,r.cause,r.action_text,c.note)";
+    : "CONCAT_WS(' ',r.equipment_name,r.location_text,r.fault,r.cause,r.action_text,c.note)";
   const codes = [...new Set(filter.q.match(/[A-Za-z0-9]+(?:[_.\/-][A-Za-z0-9]+)*/g) || [])]
     .filter(code => code.length <= 40 && (/[a-z]/i.test(code) && /\d/.test(code) || /^\d{3,}$/.test(code))).slice(0, 4);
   const exact = codes.length ? 'REGEXP_LIKE(' + fields + ", ?, 'i')" : '0';
@@ -131,7 +134,7 @@ function searchStatement(filter) {
     device = 'CASE WHEN r.vehicle_no=? THEN 4 WHEN r.vehicle_no IN (?) THEN 2 ELSE 0 END';
     deviceArgs = [filter.vehicleNo, familyNos];
   } else if (filter.station || filter.equipmentName) {
-    device = "CASE WHEN r.station=? AND r.equipment_name=? AND r.equipment_name<>'' THEN 4 " +
+    device = "CASE WHEN r.station=? AND r.station<>'' AND r.equipment_name=? AND r.equipment_name<>'' THEN 4 " +
       "WHEN r.equipment_name=? AND r.equipment_name<>'' THEN 3 WHEN r.station=? AND r.station<>'' THEN 2 ELSE 0 END";
     deviceArgs = [filter.station, filter.equipmentName, filter.equipmentName, filter.station];
   }
@@ -139,7 +142,7 @@ function searchStatement(filter) {
   const from = knowledge ? 'FROM fermentation_knowledge_entries k' : historyFrom;
   const where = knowledge
     ? knowledgeScope + ' AND ' + (filter.type === 'agv' ? agvKnowledge : 'NOT ' + agvKnowledge)
-    : 'r.repair_type=? AND r.deleted_at IS NULL';
+    : M.typeColumn(filter.workshopCode||'qu_making')+'=? AND r.deleted_at IS NULL AND r.workshop_code=?';
   const conditions = [];
   if (filter.scope) {
     const deviceCondition = scopeCondition(filter);
@@ -154,7 +157,7 @@ function searchStatement(filter) {
   return {
     sql: [columns + ',' + exact + ' AS exactAlarm,' + matches(fields, keywords) + ' AS keywordHits,' + device + ' AS deviceRank',
       from, 'WHERE', where, candidate, 'ORDER BY', order, 'LIMIT 21 OFFSET ?'].join(' '),
-    args: [...exactArgs, ...keywords, ...deviceArgs, ...(knowledge ? [] : [filter.type]), (filter.page - 1) * 20]
+    args: [...exactArgs, ...keywords, ...deviceArgs, ...(knowledge ? [] : [filter.type,filter.workshopCode||'qu_making']), (filter.page - 1) * 20]
   };
 }
 
@@ -167,12 +170,12 @@ async function findReferences(db, filter) {
   };
 }
 
-async function saveReferences(db, recordId, references) {
+async function saveReferences(db, recordId, references, workshopCode='qu_making') {
   for (const reference of references) {
     const isKnowledge = reference.kind === 'knowledge';
     const sql = isKnowledge ? knowledgeSelect + ' FROM fermentation_knowledge_entries k WHERE k.id=? AND ' + knowledgeScope + ' FOR SHARE'
-      : historyColumns + ' ' + historyFrom + ' WHERE r.id=? AND r.deleted_at IS NULL FOR SHARE';
-    const [[row]] = await db.query(sql, [reference.id]);
+      : historyColumns + ' ' + historyFrom + ' WHERE r.id=? AND r.deleted_at IS NULL AND r.workshop_code=? FOR SHARE';
+    const [[row]] = await db.query(sql, isKnowledge?[reference.id]:[reference.id,workshopCode]);
     if (!row) M.fail(409, '参考来源已不可用，请移除后再保存');
     if (!isKnowledge) {
       const [[latest]] = await db.query('SELECT revision FROM qu_maintenance_corrections WHERE record_id=? ORDER BY revision DESC LIMIT 1 FOR SHARE', [reference.id]);

@@ -20,7 +20,7 @@ const officePreview = read('../src/office-preview.js');
 const aiRoute = read('../src/routes/ai.js');
 
 test('knowledge list qualifies joined-table ordering columns', () => {
-  assert.match(knowledgeRoute, /ORDER BY k\.created_at DESC, k\.id DESC/);
+  assert.match(knowledgeRoute, /ORDER BY COALESCE\(k\.view_count, 0\) DESC, CONVERT\(k\.title USING gbk\) ASC, k\.title ASC, k\.id ASC/);
   assert.doesNotMatch(knowledgeRoute, /ENTRY_LIST_SELECT[^]*ORDER BY created_at DESC/);
 });
 

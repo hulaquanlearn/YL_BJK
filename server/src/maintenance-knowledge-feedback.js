@@ -17,7 +17,7 @@ const recordSelect = `SELECT r.id,r.repair_type AS type,r.vehicle_no AS vehicleN
   FROM qu_maintenance_records r
   LEFT JOIN qu_maintenance_completions c ON c.record_id=r.id
   LEFT JOIN qu_maintenance_references ref ON ref.record_id=r.id AND ref.kind='knowledge'
-  WHERE r.result='restored' AND r.deleted_at IS NULL`;
+  WHERE r.result='restored' AND r.deleted_at IS NULL AND r.workshop_code='qu_making' AND r.repair_type IN ('agv','electrical') AND r.floor>0 AND r.cause<>'' AND (r.repair_type<>'agv' OR r.vehicle_no IS NOT NULL)`;
 const knowledgeSelect = `SELECT id,title,workshop_code AS workshopCode,entry_type AS entryType,category,
   equipment_name AS equipmentName,revision_no AS revision,fault_symptom AS fault,fault_cause AS cause,solution AS action
   FROM fermentation_knowledge_entries WHERE ${faultScope}`;

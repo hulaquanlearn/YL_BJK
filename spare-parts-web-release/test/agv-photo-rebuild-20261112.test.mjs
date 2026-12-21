@@ -229,7 +229,7 @@ test('old side covers have thin folded skins and actual through-openings, not pa
 
 test('new vehicle retains electrical-only evidence boundaries and does not inherit unidentified old-photo devices',()=>withModel('new',({root,parts})=>{
  assert.equal(root.userData.newMechanicalAssemblyAvailable,false)
- assert.equal(root.userData.geometryVariantScope,'electrical-composition-only')
+ assert.equal(root.userData.geometryVariantScope,'shared-exterior-variant-electrics')
  for(const id of ['fuse-panel','io-board','auxiliary-unit','wireless-connectors'])assert.ok(!parts.some(part=>part.name===id),`${id} is old-photo evidence, not confirmed new-car hardware`)
  for(const id of ['kinco-left','kinco-right'])assert.equal(parts.find(part=>part.name===id)?.userData.sourceKnowledgeId,26)
 }))

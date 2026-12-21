@@ -1,4 +1,46 @@
-## 安卓版本 1.9.10-android.31（已发布）
+## 2026-12-20 Android .42 常用页
+
+[项目下载页](https://czsdsg.cn/app-download) · [安装包](https://czsdsg.cn/app-updates/android/digital-workbench-1.9.10-android.42.apk) · [校验](releases/1.9.10-android.42/SHA256SUMS.txt) · [常用页截图](../docs/validation/20261220/favorites-empty.png)
+
+空白页保留「＋ 添加功能」。批量勾选移入选择框，确认前可以修改或取消。原有常用和排序保留。更新准备脚本默认按 APK 内的版本名选择发布目录，仍可手动指定目标。
+
+## 2026-12-20 Android .41 弹窗
+
+[更新安装](https://czsdsg.cn/app-updates/android/digital-workbench-1.9.10-android.41.apk) · [校验](releases/1.9.10-android.41/SHA256SUMS.txt)。原生弹窗共用 AppDialog，工单通知点 QQ 邮箱一行进入管理。常用、头像、权限提示、导出、连接异常、隐私及更新统一圆角和按钮布局。关闭弹窗缩放，加深状态文字。系统授权、相册和安装器沿用系统界面。
+
+## 2026-12-20 Android .40 自助更换头像
+
+[下载数字工作台 Android .40](https://czsdsg.cn/app-updates/android/digital-workbench-1.9.10-android.40.apk)。打开「我的」，点头像选择照片，确认方形预览后保存，也可恢复默认。头像按当前账号同步到网页和 App。点姓名仍可查看个人资料。
+
+## 2026-12-20 Android .39「我的」
+
+[下载安卓 .39](https://czsdsg.cn/app-updates/android/digital-workbench-1.9.10-android.39.apk)。点姓名或头像进入个人资料。工单通知显示本机提醒状态，点开可查看 QQ 邮箱绑定状态和首选、备用渠道。仅系统管理员显示「系统管理」下的账号管理和平台用量。退出登录在页面最下方，保留二次确认。只更新 Android 包与应用内更新清单。
+
+## 2026-12-17 安卓消息入口和分车间维修
+
+[Android .37](https://czsdsg.cn/app-updates/android/digital-workbench-1.9.10-android.37.apk) 已通过项目内更新提供。底栏最左侧为「消息」，未读角标最多显示 99+。默认页仍是「工作台」。从「常用」或「我的」进入消息后可返回来源页。维修权限由服务端校验。[安装包校验](releases/1.9.10-android.37/SHA256SUMS.txt) · [验收](../output/QA_V1.9.10.md)
+
+## 安卓版本 1.9.10-android.36（已发布）
+
+首页显示消息中心和未读数，业务页顶部可进入消息。账号权限更新与本人工单动态共用消息中心。工单改用三行卡片，点开可接单、填写结果和查看通知回执。支持从 .34 和单独提供的 .35 升级。已在项目更新服务验证，未提交应用商店。厂商离线通知仍需配置和真机验证。
+
+[下载 Android .36](https://czsdsg.cn/app-updates/android/digital-workbench-1.9.10-android.36.apk) · [SHA256](releases/1.9.10-android.36/SHA256SUMS.txt) · [验收](../output/QA_V1.9.10.md)
+
+## 安卓版本 1.9.10-android.34（历史）
+
+面向维修岗位的点检与维修入口前置，未配置常用时提供岗位推荐和一键加入。受限入口显示权限说明。已有常用配置保留。项目服务器已提供应用内检查更新，正式签名与 .33 一致。API 35 模拟器覆盖升级、工作台和导航检查通过，真机相机与扫码需现场复核。
+
+[下载 Android .34](https://czsdsg.cn/app-updates/android/digital-workbench-1.9.10-android.34.apk) · [SHA256](releases/1.9.10-android.34/SHA256SUMS.txt) · [验收](../output/QA_V1.9.10.md)
+
+## 安卓版本 1.9.10-android.33（历史）
+
+「我的」向登录账号显示「平台用量」和「账号管理」，系统管理员可进入，其他账号点击后查看权限说明。工作台显示本端现有入口，业务访问沿用车间和岗位授权。正式签名、Lint、模拟器覆盖安装及公网下载校验通过。 [下载安卓 APK](https://czsdsg.cn/app-updates/android/digital-workbench-1.9.10-android.33.apk) · [SHA256](releases/1.9.10-android.33/SHA256SUMS.txt) · [验收](../output/QA_V1.9.10.md)
+
+## 安卓版本 1.9.10-android.32（历史）
+
+备件盘点逐项拍照接入系统相机。相机权限关闭后可从提示进入系统设置。正式签名、Lint、Android 15 模拟器相机和更新测试、公网 APK 校验通过。 [下载正式 APK](https://czsdsg.cn/app-updates/android/digital-workbench-1.9.10-android.32.apk) · [SHA256](releases/1.9.10-android.32/SHA256SUMS.txt)
+
+## 安卓版本 1.9.10-android.31（历史）
 
 「我的」合并检查更新与下载，系统管理员可查看平台用量与账号管理。登录后的工作台显示全部 App 功能，无权使用的条目提示相应车间或岗位。正式签名、Lint、模拟器覆盖安装和公网下载校验通过。 [下载正式 APK](https://czsdsg.cn/app-updates/android/digital-workbench-1.9.10-android.31.apk) · [SHA256](releases/1.9.10-android.31/SHA256SUMS.txt) · [验收记录](../output/QA_V1.9.10.md)
 

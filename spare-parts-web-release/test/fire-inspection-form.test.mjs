@@ -27,7 +27,7 @@ function subject({photo=async()=>({id:31,url:'/api/fire-inspection/photos/31'}),
   return {s,calls,leave:()=>leave(),storage,mount:()=>mount(),unmount:()=>unmount(),events}
 }
 
-test('desktop rectification export shares issue filters without adding month or pagination',async()=>{
+test('issue export uses the selected month and filters without pagination',async()=>{
  const page=subject({execution:false});
  Object.assign(page.s.query,{cycleId:3,sectionName:'输送工段'});
  Object.assign(page.s.issueQuery,{areaId:2,status:'pending',q:'压力',page:8,pageSize:30});
@@ -37,8 +37,8 @@ test('desktop rectification export shares issue filters without adding month or 
  const {page:_,pageSize,...filters}=list;
  assert.equal(pageSize,30);
  assert.deepEqual({...page.calls.find(call=>call.exportIssues).exportIssues},filters);
- assert.equal(filters.cycleId,undefined);
- assert.equal(page.calls.find(call=>call.download).download,'消防异常整改记录-2026-11-28.xlsx');
+ assert.equal(filters.cycleId,3);
+ assert.equal(page.calls.find(call=>call.download).download,'消防异常记录-2026-11-28.xlsx');
  assert.equal(page.s.exportPhase.value,'download');
  page.unmount();
 });
@@ -49,7 +49,7 @@ test('leaving the rectification tab aborts its export; App keeps its existing in
  await page.s.changeWebTab('issues');
  const exporting=page.s.exportIssues();
  assert.equal(page.s.exportPhase.value,'generating');
- await page.s.changeWebTab('park');
+ await page.s.changeWebTab('ledger');
  assert.equal(signal.aborted,true);
  finish(new Blob(['workbook']));
  await exporting;
@@ -116,7 +116,7 @@ test('desktop background refresh retains submitted filters, pagination and last 
   assert.deepEqual(issueCalls().at(-1).issues,originalCall)
   assert.equal(f.issueQuery.page,3)
   assert.equal(f.issueRows.value[0].id,'updated')
-  await f.changeWebTab('park')
+  await f.changeWebTab('ledger')
   await f.refreshDesktop(()=>true)
   assert.equal(issueCalls().length,3)
 })
@@ -153,7 +153,7 @@ test('desktop records and issues quietly return to the last valid page when thei
     f.detailVisible.value=false
     await page.mount()
     Object.assign(f[query],{page:3,areaId:2,q:'已提交'})
-    f.recordDates.value=['2026-10-01','2026-10-28']
+    f.recordQuery.q='已提交'
     await f.changeWebTab(tab)
     shrunk=true
     await f.refreshDesktop(()=>true)
@@ -170,7 +170,7 @@ test('desktop records and issues quietly return to the last valid page when thei
   }
 })
 
-test('desktop fallback rejects an unsubmitted date change and never follows a second shrinking page',async()=>{
+test('desktop fallback rejects an unsubmitted keyword change and never follows a second shrinking page',async()=>{
   let refresh=false
   const pending=Promise.withResolvers(),started=Promise.withResolvers()
   const page=subject({execution:false,getRecords:async ({page})=>{
@@ -183,12 +183,12 @@ test('desktop fallback rejects an unsubmitted date change and never follows a se
   f.detailVisible.value=false
   await page.mount()
   f.recordQuery.page=3
-  f.recordDates.value=['2026-10-01','2026-10-28']
+  f.recordQuery.q='已提交'
   await f.changeWebTab('records')
   refresh=true
   const inFlight=f.refreshDesktop(()=>true)
   await started.promise
-  f.recordDates.value=['2026-10-15','2026-10-28']
+  f.recordQuery.q='新关键词'
   pending.resolve({items:[{id:'old date'}],total:31})
   await inFlight
   assert.equal(f.recordQuery.page,3)
@@ -326,22 +326,22 @@ async function getMonthIssues(query) {
   return { items, total: items.length }
 }
 
-test('installed App fetches and counts current-cycle issues, while desktop and mobile web retain history', async () => {
-  for (const [execution, installedApp, expected] of [[true, true, [72, 74]], [false, false, [71, 72]], [true, false, [71, 72, 73, 74]]]) {
+test('all surfaces use the selected month for issue counts', async () => {
+  for (const [execution, installedApp, expected] of [[true, true, [72, 74]], [false, false, [72, 74]], [true, false, [72, 74]]]) {
     const app = subject({ execution, installedApp, getIssues: getMonthIssues })
     app.s.issueQuery.areaId = 2
     if (execution) await app.s.setStatus('abnormal')
     else await app.s.changeWebTab('issues')
     const request = app.calls.find(call => call.issues).issues
-    assert.equal(request.cycleId, installedApp ? 3 : undefined)
+    assert.equal(request.cycleId, 3)
     assert.equal(request.areaId, 2)
-    assert.equal(request.status, execution ? 'all' : 'pending')
+    assert.equal(request.status, 'all')
     assert.deepEqual(Array.from(app.s.issueRows.value, issue => issue.id), expected)
     assert.equal(app.s.issueTotal.value, expected.length)
     if (!execution) {
       app.s.issueQuery.status = 'all'
       await app.s.loadIssues(true)
-      assert.deepEqual(Array.from(app.s.issueRows.value, issue => issue.id), [71, 72, 73, 74])
+      assert.deepEqual(Array.from(app.s.issueRows.value, issue => issue.id), [72, 74])
     }
   }
 })
@@ -355,14 +355,14 @@ test('point detail and its photo loads use only the current cycle in the App', a
   for (const installedApp of [true, false]) {
     const app = subject({ execution: installedApp, installedApp, getPoint })
     await app.s.openPoint(4, 'history', 7)
-    assert.deepEqual(Array.from(app.s.visibleRecords.value, record => record.id), installedApp ? [91] : [81, 91])
+    assert.deepEqual(Array.from(app.s.visibleRecords.value, record => record.id), [91])
     assert.deepEqual(app.calls.filter(call => call.photoBlob).map(call => call.photoBlob[0]),
-      (installedApp ? [901] : [801, 901]).map(id => photo(id).url))
+      ([901]).map(id => photo(id).url))
     app.calls.length = 0
     await app.s.openPoint(4, 'issues', 7)
-    assert.deepEqual(Array.from(app.s.detail.value.issues, issue => issue.id), installedApp ? [72, 74] : [71, 72, 73, 74])
+    assert.deepEqual(Array.from(app.s.detail.value.issues, issue => issue.id), [72, 74])
     assert.deepEqual(app.calls.filter(call => call.photoBlob).map(call => call.photoBlob[0]),
-      (installedApp ? [72, 74] : [71, 72, 73, 74]).map(id => photo(id).url))
+      ([72, 74]).map(id => photo(id).url))
   }
 })
 

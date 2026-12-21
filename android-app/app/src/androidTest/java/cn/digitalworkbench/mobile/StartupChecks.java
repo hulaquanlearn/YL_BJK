@@ -6,6 +6,7 @@ import android.app.Instrumentation;
 import android.content.Intent;
 import android.os.Handler;
 import android.view.View;
+import android.view.ViewGroup;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.EditText;
@@ -59,6 +60,9 @@ final class StartupChecks {
         return "<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'>"
             + "<div class='public-page-shell' id='web-login'>网页版登录</div><div class='portal-page-shell' id='web-home'>网页版工作台</div>"
             + "<div class='app-shell' id='business'>业务正文</div><script>" + script + "</script>";
+    }
+    private View tab(ViewGroup navigation, int position) {
+        return ((ViewGroup)navigation.getChildAt(0)).getChildAt(position);
     }
     private String snapshot() {
         return "window.__WORKBENCH_MOBILE__={version:1,page:'/portal',accountId:'startup-qa',name:'启动隔离验证',initial:'验',role:'验证',"
@@ -154,6 +158,32 @@ final class StartupChecks {
             require(web.getVisibility() == View.GONE); require(((EditText)login.findViewWithTag("login-password")).length() == 0);
             require(((View)field(screen, "toolbar")).getVisibility() == View.GONE);
 
+            phase = "platform-message-center";
+            ViewGroup navigation = (ViewGroup)field(screen, "navigation");
+            await(() -> navigation.isShown() && tab(navigation, 1).isSelected());
+            require("消息".contentEquals(tab(navigation, 0).getContentDescription()));
+            evaluate(web, "window.__workbenchInbox={unread:3};true");
+            invoke(screen, "inspectWorkspace");
+            await(() -> "消息，3 条未读".contentEquals(tab(navigation, 0).getContentDescription()));
+            evaluate(web, "window.__workbenchInbox={unread:0};window.__WORKBENCH_NAVIGATE__=path=>{window.mockPath=path;return false};true");
+            invoke(screen, "inspectWorkspace");
+            await(() -> "消息".contentEquals(tab(navigation, 0).getContentDescription()));
+            ui(() -> tab(navigation, 0).performClick());
+            await(() -> !((Boolean)field(screen, "navigating")));
+            require("\"/messages\"".equals(evaluate(web, "window.mockPath")));
+            require(tab(navigation, 1).isSelected());
+            evaluate(web, "window.__WORKBENCH_NAVIGATE__=path=>{history.replaceState(null,'',path);window.__WORKBENCH_MOBILE__.page=path;return true};true");
+            ui(() -> tab(navigation, 2).performClick());
+            ui(() -> tab(navigation, 0).performClick());
+            await(() -> navigation.isShown() && tab(navigation, 0).isSelected() && web.isShown());
+            require("消息".contentEquals(((TextView)field(screen, "pageTitle")).getText()));
+            require(!((View)field(screen, "toolbarMessages")).isShown());
+            invoke(screen, "returnToHome");
+            await(() -> field(screen, "home") != null && tab(navigation, 2).isSelected());
+            ui(() -> tab(navigation, 0).performClick());
+            await(() -> tab(navigation, 0).isSelected() && web.isShown());
+            ui(() -> tab(navigation, 1).performClick());
+            await(() -> field(screen, "home") != null && tab(navigation, 1).isSelected());
             phase = "authenticated-empty-catalog";
             evaluate(web, "window.__WORKBENCH_MOBILE__.modules=[];true"); invoke(screen, "inspectWorkspace");
             await(() -> field(screen, "home") != null && ((JSONObject)field(screen, "catalog")).getJSONArray("modules").length() == 0);

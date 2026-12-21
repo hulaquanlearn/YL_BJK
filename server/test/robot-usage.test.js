@@ -1,7 +1,8 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs/promises'),path=require('node:path'),os=require('node:os');
 const {createUsage,windowAt,annotationPlan,BATCH_QUESTION}=require('../src/robot-usage');
 const manager={id:2,role:'qu_making'},admin={id:1,role:'admin'};
-const saved={id:'backup-a',report:{files:[{id:'main',readable:true,kind:'program',lineCount:320,routines:[{startLine:1,endLine:100}]}]},batchState:{},analysis:null};
+const lines=Array(320).fill('WaitDI diReady,1;');
+const saved={id:'backup-a',report:{files:[{id:'main',readable:true,kind:'program',lineCount:lines.length,text:lines.join('\n'),routines:[{startLine:1,endLine:100}]}]},batchState:{},analysis:null};
 async function fixture(t){const root=await fs.mkdtemp(path.join(os.tmpdir(),'robot-quota-'));t.after(()=>fs.rm(root,{recursive:true,force:true}));return root}
 test('daily quota persists across instances/backups, isolates accounts, refunds failures and resets at Beijing midnight',async t=>{
  const root=await fixture(t);let clock=new Date('2026-10-18T15:59:59Z');const store=()=>createUsage(root,{now:()=>clock});
@@ -30,6 +31,8 @@ test('annotation entitlement cannot be reused by another account, backup, target
  await assert.rejects(q.execute({id:4,role:'viewer'},{backupId:'a'},async()=>assert.fail()),e=>e.status===403);
  assert.deepEqual(annotationPlan({...saved,analysis:{annotations:[{fileId:'main',line:2}]},batchState:{'main:1-150':{status:'done'}}}).map(t=>t.startLine),[151,301]);
  assert.deepEqual(annotationPlan({...saved,analysis:{annotations:[{fileId:'main',line:2}]}},{scope:'missing',fileId:'main'}),[]);
+ const file={...saved.report.files[0],text:[...Array(150).fill(' ! ───── '),...lines.slice(150)].join('\n')};
+ assert.deepEqual(annotationPlan({...saved,report:{files:[file]}}).map(target=>target.key),['main:151-300','main:301-320']);
 });
 test('concurrent calls across usage instances share one reservation; corrupt ledger fails closed',async t=>{
  const root=await fixture(t),a=createUsage(root),b=createUsage(root);let release,entered;const gate=new Promise(r=>release=r),started=new Promise(r=>entered=r);

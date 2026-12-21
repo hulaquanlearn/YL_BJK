@@ -53,7 +53,6 @@ CREATE TABLE IF NOT EXISTS app_sessions (
   token_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   expires_at DATETIME NULL DEFAULT NULL,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  last_used_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   UNIQUE KEY uk_app_sessions_token_hash (token_hash),
   KEY idx_app_sessions_user_expiry (user_id, expires_at)

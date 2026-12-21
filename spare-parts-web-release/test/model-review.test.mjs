@@ -27,12 +27,12 @@ test('neither a product name nor a stale/raw approved flag certifies the 101 leg
  assert.equal(modelDisplayStatus({...model,reviewDecision:approved}).key,'ready')
  for(const review of [{...approved,stale:true,valid:false},{...approved,status:'needs_fix'},{...approved,status:'pending'}])assert.equal(modelDisplayStatus({...model,reviewDecision:review}).key,'pending')
 })
-test('only server-valid approval unlocks bound detail and warehouse; replacement becomes pending again',()=>{
+test('review records can become pending while bound models remain visible',()=>{
  const part={categoryModelUrl:'/models/ledger-20261008/13.glb'}
- assert.equal(warehouseModelUrl(part),'');assert.equal(partModelNeedsReview(part),true)
+ assert.equal(warehouseModelUrl(part),part.categoryModelUrl);assert.equal(partModelNeedsReview(part),true)
  part.categoryModelReviewDecision=approved;assert.equal(partModelReviewed(part),true);assert.equal(warehouseModelUrl(part),part.categoryModelUrl)
- part.categoryModelReviewDecision={...approved,valid:false,stale:true};assert.equal(partModelReviewed(part),false);assert.equal(warehouseModelUrl(part),'');assert.equal(partModelNeedsReview(part),true)
- const custom={categoryModelUrl:'/uploads/part-models/test.glb',categoryModelReviewDecision:{...approved,status:'needs_fix'}};assert.equal(warehouseModelUrl(custom),'')
+ part.categoryModelReviewDecision={...approved,valid:false,stale:true};assert.equal(partModelReviewed(part),false);assert.equal(warehouseModelUrl(part),part.categoryModelUrl);assert.equal(partModelNeedsReview(part),true)
+ const custom={categoryModelUrl:'/uploads/part-models/test.glb',categoryModelReviewDecision:{...approved,status:'needs_fix'}};assert.equal(warehouseModelUrl(custom),custom.categoryModelUrl)
 })
 test('local acknowledgement cannot override a replacement or a newer server decision',()=>{
  const model={id:13,name:'模块',modelUrl:'/models/ledger-20261008/13.glb',frontRotationY:0,imageUrl:'/ref.jpg'}

@@ -1,7 +1,9 @@
 <template>
   <section class="field-spare-count" aria-label="备件盘点">
     <FireCamera v-if="appSurface" ref="camera" :disabled="!form.workshop || saving || recognizing" guide="一次拍一张账务卡，拍清物料号、单位和数字转轮的完整一排。" @capture="captureCard" />
-    <button v-if="appSurface" type="button" class="count-camera" :disabled="!form.workshop || saving || recognizing" @click="camera?.open()"><el-icon><Camera /></el-icon>{{ recognizing ? '正在识别账务卡…' : '拍照识别账务卡' }}</button>
+    <FireCamera v-if="appSurface" ref="itemCamera" :disabled="!form.workshop || saving || recognizing" guide="" @capture="captureItemPhoto" />
+    <input v-else ref="itemFile" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" hidden @change="captureItemPhoto" />
+    <button v-if="appSurface" type="button" class="count-camera" :disabled="!form.workshop || saving || recognizing" @click="camera?.open()"><el-icon><Camera /></el-icon>{{ recognizing ? '识别中…' : '识别账务卡' }}</button>
 
     <div v-if="photoUrl" class="count-photo-review">
       <header>
@@ -37,7 +39,7 @@
     <form class="count-search" role="search" @submit.prevent="loadParts">
       <input v-model.trim="keyword" type="search" :disabled="!form.workshop || saving" aria-label="搜索备件编码或名称" placeholder="搜索编码或名称" />
       <button type="submit" :disabled="!form.workshop || saving">搜索</button>
-      <button type="button" :disabled="saving || recognizing" :aria-expanded="settingsOpen" aria-controls="field-count-scope" @click="settingsOpen = !settingsOpen">范围</button>
+      <button type="button" :disabled="saving || recognizing" :aria-label="workshopName ? workshopName+'，盘点范围' : '盘点范围'" :aria-expanded="settingsOpen" aria-controls="field-count-scope" @click="settingsOpen = !settingsOpen">{{ workshopName || '范围' }}</button>
     </form>
     <section v-show="settingsOpen" id="field-count-scope" class="count-scope" aria-label="盘点范围">
       <label v-if="admin">车间
@@ -57,32 +59,44 @@
     </section>
     <div v-if="candidateError" class="count-field-error" role="alert">{{ candidateError }} <button class="count-link" type="button" @click="loadParts">重试</button></div>
     <p v-else-if="candidateLoading" role="status">正在查找备件…</p>
-    <p v-else-if="!parts.length" role="status">{{ form.workshop ? '没有找到备件' : admin ? '请选择盘点车间' : '当前账号未分配盘点车间' }}</p>
+    <p v-else-if="!displayParts.length" role="status">{{ form.workshop ? '没有找到备件' : admin ? '请选择盘点车间' : '当前账号未分配盘点车间' }}</p>
     <div v-else class="count-field-parts">
-      <article v-for="part in parts.slice(0, visibleLimit)" :key="partId(part)" class="count-field-item">
+      <article v-for="part in displayParts.slice(0, visibleLimit)" :id="'count-part-'+partId(part)" :key="partId(part)" class="count-field-item">
         <h3>{{ part.materialDesc }}</h3>
         <p>{{ part.materialCode }}<template v-if="partLocation(part)"> · {{ partLocation(part) }}</template></p>
         <div v-if="quLedger" class="count-ledger-fields">
           <label>账面数量
-            <input type="number" min="0" :max="maximumCount" step="1" inputmode="numeric" :disabled="saving" :value="ledgerValue(part, 'bookStock')" :aria-label="part.materialCode + ' 账面数量'" @input="setLedgerField(part, 'bookStock', $event.target.value)" />
+            <input type="number" min="0" :max="maximumCount" step="1" inputmode="numeric" data-count-field="bookStock" :disabled="saving" :value="ledgerValue(part, 'bookStock')" :aria-label="part.materialCode + ' 账面数量'" :aria-invalid="hasRowError(part,'bookStock') || undefined" :aria-describedby="errorDescription(part,'bookStock')" @input="setLedgerField(part, 'bookStock', $event.target.value)" />
           </label>
           <label>实盘数量
-            <input type="number" min="0" :max="maximumCount" step="1" inputmode="numeric" :disabled="saving" :value="ledgerValue(part, 'actualStock')" :aria-label="part.materialCode + ' 实盘数量'" placeholder="填写" @input="setCount(part, $event.target.value)" />
+            <input type="number" min="0" :max="maximumCount" step="1" inputmode="numeric" data-count-field="actualStock" :disabled="saving" :value="ledgerValue(part, 'actualStock')" :aria-label="part.materialCode + ' 实盘数量'" :aria-invalid="hasRowError(part,'actualStock') || undefined" :aria-describedby="errorDescription(part,'actualStock')" placeholder="填写" @input="setCount(part, $event.target.value)" />
           </label>
           <label v-if="difference(part) !== null && difference(part) !== 0" class="count-difference-reason">差异原因
-            <textarea rows="2" maxlength="500" required :disabled="saving" :value="ledgerValue(part, 'differenceReason')" :aria-label="part.materialCode + ' 差异原因'" placeholder="有账实差异时填写" @input="setLedgerField(part, 'differenceReason', $event.target.value)" />
+            <textarea rows="2" maxlength="500" required data-count-field="differenceReason" :disabled="saving" :value="ledgerValue(part, 'differenceReason')" :aria-label="part.materialCode + ' 差异原因'" :aria-invalid="hasRowError(part,'differenceReason') || undefined" :aria-describedby="errorDescription(part,'differenceReason')" @input="setLedgerField(part, 'differenceReason', $event.target.value)" />
           </label>
         </div>
         <div v-else class="count-quantity">
           <span class="count-book">账面 <strong>{{ part.totalStock }}</strong> {{ part.unit || '个' }}</span>
-          <label><span>实盘</span><input type="number" min="0" step="any" inputmode="decimal" :disabled="saving" :value="draft.get(partId(part))?.actualStock ?? ''" :aria-label="part.materialCode + ' 实盘数量'" placeholder="填写" @input="setCount(part, $event.target.value)" /><span>{{ part.unit || '个' }}</span></label>
+          <label><span>实盘</span><input type="number" min="0" step="any" inputmode="decimal" data-count-field="actualStock" :disabled="saving" :value="draft.get(partId(part))?.actualStock ?? ''" :aria-label="part.materialCode + ' 实盘数量'" :aria-invalid="hasRowError(part,'actualStock') || undefined" :aria-describedby="errorDescription(part,'actualStock')" placeholder="填写" @input="setCount(part, $event.target.value)" /><span>{{ part.unit || '个' }}</span></label>
         </div>
+        <p v-if="rowError?.id===partId(part) && rowError.field!=='photo'" :id="'count-error-'+partId(part)" class="count-row-error" role="alert">{{ rowError.message }}</p>
         <div v-if="(quLedger && draft.has(partId(part))) || difference(part) !== null" class="count-item-actions">
-          <button v-if="quLedger && draft.has(partId(part))" type="button" class="count-link count-clear" :disabled="saving" @click="clearLedgerRow(part)">清空本项填写</button>
+          <button v-if="quLedger && draft.has(partId(part))" type="button" class="count-link count-clear" aria-label="清空本项填写" :disabled="saving" @click="clearLedgerRow(part)">清空</button>
           <span v-if="difference(part) !== null" :class="{ 'has-difference': difference(part) !== 0 }">{{ difference(part) ? (quLedger ? '差异数 ' : '差异 ') + difference(part) : '账实一致' }}</span>
         </div>
+        <div class="count-item-photo">
+          <template v-if="itemPhotos.has(partId(part))">
+            <el-image :src="itemPhotos.get(partId(part)).url" :preview-src-list="[itemPhotos.get(partId(part)).url]" preview-teleported fit="cover" alt="盘点照片" />
+            <span v-if="appSurface" class="count-photo-state" role="status">已拍</span>
+            <button type="button" class="count-link" aria-label="移除照片" :disabled="saving || recognizing" @click="removeItemPhoto(partId(part))">移除</button>
+          </template>
+          <button type="button" class="count-link count-item-camera" data-count-field="photo" :disabled="saving || recognizing" :aria-label="part.materialCode + ' 盘点照片'" :aria-describedby="errorDescription(part,'photo')" @click="takeItemPhoto(part)">
+            <el-icon><Camera /></el-icon> {{ itemPhotos.has(partId(part)) ? (appSurface ? '重拍' : '更换') : (appSurface ? '拍照 · 选填' : '加照片') }}
+          </button>
+        </div>
+        <p v-if="hasRowError(part,'photo')" :id="'count-error-'+partId(part)" class="count-row-error" role="alert">{{ rowError.message }}</p>
       </article>
-      <el-button v-if="parts.length > visibleLimit" size="small" @click="visibleLimit += 40">继续显示（剩余 {{ parts.length - visibleLimit }} 项）</el-button>
+      <el-button v-if="displayParts.length > visibleLimit" size="small" @click="visibleLimit += 40">继续显示（剩余 {{ displayParts.length - visibleLimit }} 项）</el-button>
     </div>
 
     <footer class="count-field-footer">
@@ -95,20 +109,21 @@
         <span v-if="saveNotice" role="status">{{ saveNotice }}</span>
         <span v-else>{{ quLedger ? '已编辑' : '已填' }} {{ draft.size }} 项</span>
         <button type="button" class="count-link count-remark-toggle" :aria-expanded="remarkOpen" :disabled="saving || recognizing" @click="remarkOpen = !remarkOpen">{{ remarkOpen ? '收起说明' : form.remark.trim() ? '编辑说明' : '添加说明' }}</button>
-        <el-button type="primary" :disabled="!form.workshop || !draft.size || recognizing" :loading="saving" @click="save">保存盘点</el-button>
+        <el-button type="primary" :disabled="!form.workshop || !draft.size || recognizing || candidateLoading" :loading="saving" @click="save">保存盘点</el-button>
       </div>
     </footer>
   </section>
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, reactive, ref, shallowRef } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowRef } from 'vue'
 import { onBeforeRouteLeave, useRoute } from 'vue-router'
 import { ElMessageBox } from 'element-plus'
 import FireCamera from '../components/fire/FireCamera.vue'
 import { isAppSurface } from '../app/surface.mjs'
 import { useAppPullRefresh } from '../app/pull-refresh.mjs'
 import { createInventoryOrder, getFilters, getParts, recognizeInventoryCard } from '../api'
+import { uploadInventoryCountPhoto } from '../api/inventory-count-photos'
 import { getUser } from '../auth'
 import { assignedInventoryWorkshop } from '../utils/inventory-scope.mjs'
 import { collectParts } from '../utils/collect-parts.mjs'
@@ -147,7 +162,13 @@ const candidateError = ref('')
 const saving = ref(false)
 const saveError = ref('')
 const saveNotice = ref('')
+const rowError = ref(null)
+const reviewPart = ref(null)
 const camera = ref(null)
+const itemCamera = ref(null)
+const itemFile = ref(null)
+const itemPhotos = reactive(new Map())
+let photoItemId = ''
 const photo = shallowRef(null)
 const photoUrl = ref('')
 const recognition = ref(null)
@@ -159,6 +180,23 @@ let scopeRequest = 0
 let inventoryNo = newInventoryNo()
 let photoInventoryNo = ''
 const partId = part => String(part._id ?? part.id)
+const displayParts = computed(() => reviewPart.value && !parts.value.some(part => partId(part) === partId(reviewPart.value))
+  ? [reviewPart.value, ...parts.value] : parts.value)
+const hasRowError = (part, field) => rowError.value?.id === partId(part) && rowError.value.field === field
+const errorDescription = (part, field) => hasRowError(part, field) ? 'count-error-'+partId(part) : undefined
+
+async function showRowError(item, { field, message }) {
+  const id = partId(item)
+  reviewPart.value = item
+  rowError.value = { id, field, message }
+  const index = displayParts.value.findIndex(part => partId(part) === id)
+  visibleLimit.value = Math.max(visibleLimit.value, index + 1)
+  await nextTick()
+  const row = document.getElementById('count-part-'+id)
+  const input = row?.querySelector(`[data-count-field="${field}"]`)
+  input?.focus({ preventScroll: true })
+  row?.scrollIntoView({ block: 'center' })
+}
 const shelves = computed(() => {
   if (form.workshop === 'qu_making') return []
   const values = form.area ? shelfMap.value[form.area] || [] : Object.values(shelfMap.value).flat()
@@ -191,6 +229,7 @@ function ledgerValue(part, field) {
 function clearLedgerRow(part) {
   if (saving.value) return
   draft.delete(partId(part))
+  if (rowError.value?.id === partId(part) && rowError.value.field !== 'photo') rowError.value = null
   saveNotice.value = ''
   saveError.value = ''
 }
@@ -198,6 +237,7 @@ function setLedgerField(part, field, value) {
   if (saving.value) return
   saveNotice.value = ''
   saveError.value = ''
+  if (rowError.value?.id === partId(part) && rowError.value.field !== 'photo') rowError.value = null
   draft.set(partId(part), { ...part, ...ledgerDefaults(part), ...draft.get(partId(part)), [field]: value })
 }
 function setCount(part, value) {
@@ -205,6 +245,7 @@ function setCount(part, value) {
   if (quLedger.value) { setLedgerField(part, 'actualStock', value); return }
   saveNotice.value = ''
   saveError.value = ''
+  if (hasRowError(part, 'actualStock')) rowError.value = null
   if (value === '') draft.delete(partId(part))
   else draft.set(partId(part), { ...part, actualStock: value })
 }
@@ -225,11 +266,11 @@ function quQuantity(value) {
 }
 function validateLedgerRow(row) {
   const book = quQuantity(row.bookStock), actual = quQuantity(row.actualStock)
-  if (book === null) return '账面数量必须是非负整数。'
-  if (actual === null) return '实盘数量必须是非负整数，实际为空库存时请填 0。'
+  if (book === null) return { field: 'bookStock', message: '账面数须为非负整数' }
+  if (actual === null) return { field: 'actualStock', message: '实盘数须为非负整数' }
   const note = row.differenceReason.trim()
-  if (book !== actual && (!note || note.length > 500)) return '请填写差异原因（最多 500 字）。'
-  return ''
+  if (book !== actual && (!note || note.length > 500)) return { field: 'differenceReason', message: '填写差异原因' }
+  return null
 }
 async function loadParts() {
   if (!form.workshop) return
@@ -237,6 +278,8 @@ async function loadParts() {
   const active = () => request === partRequest
   candidateLoading.value = true
   candidateError.value = ''
+  rowError.value = null
+  reviewPart.value = null
   visibleLimit.value = 40
   parts.value = []
   const params = { sort: 'name', workshopCode: form.workshop, searchKeyword: keyword.value }
@@ -276,12 +319,13 @@ async function loadScope() {
 async function changeScope(field, next, extra) {
   if (saving.value || JSON.stringify(next) === JSON.stringify(form[field])) return
   if (field === 'workshop' && (!admin || !isWorkshopCode(next))) return
-  if (draft.size || photo.value) {
+  if (draft.size || photo.value || itemPhotos.size) {
     try {
       await ElMessageBox.confirm('切换范围会清除本次未保存的填写和照片。', '切换盘点范围', { confirmButtonText: '切换', cancelButtonText: '继续盘点' })
     } catch { return }
   }
   clearPhoto()
+  clearItemPhotos()
   draft.clear()
   form[field] = next
   Object.assign(form, extra)
@@ -331,6 +375,37 @@ function captureCard(event) {
   photoUrl.value = URL.createObjectURL(file)
   photoInventoryNo = newInventoryNo()
   recognize()
+}
+function takeItemPhoto(part) {
+  if (saving.value || recognizing.value) return
+  photoItemId = partId(part)
+  if (appSurface) itemCamera.value?.open()
+  else itemFile.value?.click()
+}
+function captureItemPhoto(event) {
+  const file = event.target?.files?.[0], id = photoItemId
+  photoItemId = ''
+  if (event.target) event.target.value = ''
+  if (!id || !file || saving.value) return
+  if (!file.size || file.size > 8 * 1024 * 1024) {
+    const part = displayParts.value.find(item => partId(item) === id)
+    if (part) void showRowError(part, { field: 'photo', message: '照片限 8 MB' })
+    return
+  }
+  removeItemPhoto(id)
+  itemPhotos.set(id, { file, url: URL.createObjectURL(file), photoId: '' })
+  saveError.value = ''
+}
+function removeItemPhoto(id) {
+  const previous = itemPhotos.get(id)
+  if (previous) URL.revokeObjectURL(previous.url)
+  itemPhotos.delete(id)
+  if (rowError.value?.id === id && rowError.value.field === 'photo') rowError.value = null
+}
+function clearItemPhotos() {
+  itemCamera.value?.close()
+  photoItemId = ''
+  for (const id of itemPhotos.keys()) removeItemPhoto(id)
 }
 async function recognize() {
   if (!form.workshop || !photo.value || recognizing.value || saving.value) return
@@ -383,19 +458,21 @@ function applyRecognizedCount() {
 }
 
 async function save() {
-  if (saving.value || !draft.size || recognizing.value) return
+  if (saving.value || !draft.size || recognizing.value || candidateLoading.value) return
   await saveItems([...draft.values()], inventoryNo)
 }
 async function saveItems(items, requestNo, fromPhoto = false) {
   saveError.value = ''
+  rowError.value = null
   if (!form.workshop) { saveError.value = '请先确认盘点车间。'; return }
   if (!form.date) { saveError.value = '请选择盘点日期。'; return }
   const useLedger = quLedger.value
   const rows = useLedger ? items.map(item => ({ ...ledgerDefaults(item), ...item })) : items
   for (const item of rows) {
-    const issue = useLedger ? validateLedgerRow(item) : !validStockCount(item.actualStock) ? '请核对实盘数。实际为空库存时请填 0。' : ''
+    const issue = useLedger ? validateLedgerRow(item) : validStockCount(item.actualStock) ? null
+      : { field: 'actualStock', message: '核对实盘数，无库存填 0' }
     if (issue) {
-      saveError.value = useLedger ? '「' + (item.materialDesc || item.materialCode) + '」' + issue : '请核对「' + item.materialDesc + '」的实盘数。实际为空库存时请填 0。'
+      await showRowError(item, issue)
       return
     }
   }
@@ -410,7 +487,24 @@ async function saveItems(items, requestNo, fromPhoto = false) {
     } : {})
   }))
   saving.value = true
+  let photoFailed
   try {
+    const photos = []
+    for (const item of rows) {
+      const inventoryId = partId(item)
+      const evidence = itemPhotos.get(inventoryId)
+      if (!evidence) continue
+      if (!evidence.photoId) {
+        try {
+          const response = await uploadInventoryCountPhoto(inventoryId, evidence.file)
+          evidence.photoId = response.data.photoId
+        } catch {
+          photoFailed = item
+          return
+        }
+      }
+      photos.push({ inventoryId, photoId: evidence.photoId })
+    }
     await createInventoryOrder({
       inventoryNo: requestNo, inventoryDate: form.date, inventoryRemark: form.remark.trim(), workshopCode: form.workshop,
       filterParams: {
@@ -419,8 +513,10 @@ async function saveItems(items, requestNo, fromPhoto = false) {
         warehouseAreaName: form.area, shelves: [...form.shelves], ...(useLedger ? { quLedger: true } : {})
       },
       inventoryAllList,
+      ...(photos.length ? { photos } : {}),
       abnormalList: inventoryAllList.filter(item => inventoryQuantitiesDiffer(item.sysStockNum, item.actualStock))
     })
+    for (const item of rows) removeItemPhoto(partId(item))
     saveNotice.value = fromPhoto
       ? `已盘点 ${items[0].materialCode} · ${items[0].actualStock} ${items[0].unit || '个'}`
       : '已保存 ' + items.length + ' 项'
@@ -434,24 +530,27 @@ async function saveItems(items, requestNo, fromPhoto = false) {
     await loadParts()
   } catch (error) {
     saveError.value = error.response?.data?.msg || '保存暂未确认，请先到盘点管理核对是否已生成记录。'
-  } finally { saving.value = false }
+  } finally {
+    saving.value = false
+    if (photoFailed) await showRowError(photoFailed, { field: 'photo', message: '上传失败，可重试或移除' })
+  }
 }
 
 function beforeUnload(event) {
-  if (!draft.size && !photo.value && !form.remark.trim() && !saving.value) return
+  if (!draft.size && !photo.value && !itemPhotos.size && !form.remark.trim() && !saving.value) return
   event.preventDefault()
   event.returnValue = ''
 }
 onBeforeRouteLeave(async () => {
   if (saving.value) return false
-  if (!draft.size && !photo.value && !form.remark.trim()) return true
+  if (!draft.size && !photo.value && !itemPhotos.size && !form.remark.trim()) return true
   try {
     await ElMessageBox.confirm('当前盘点尚未保存，离开会丢失本次填写。', '离开盘点', { confirmButtonText: '放弃填写', cancelButtonText: '继续盘点' })
     return true
   } catch { return false }
 })
 useAppPullRefresh(()=>Promise.all([loadScope(),loadParts()]),{
- blocked:()=>candidateLoading.value||saving.value||recognizing.value||draft.size>0||Boolean(photo.value)
+ blocked:()=>candidateLoading.value||saving.value||recognizing.value||draft.size>0||itemPhotos.size>0||Boolean(photo.value)
 })
 onMounted(() => {
   window.addEventListener('beforeunload', beforeUnload)
@@ -461,6 +560,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
   window.removeEventListener('beforeunload', beforeUnload)
   clearPhoto()
+  clearItemPhotos()
   partRequest++
   scopeRequest++
 })
@@ -480,10 +580,11 @@ onBeforeUnmount(() => {
 .count-remark input{font-size:16px}
 .count-remark small{color:#687c8d;font-weight:400}
 .count-camera,.count-search button,.count-link{font:inherit;cursor:pointer}
-.count-camera{display:flex;align-items:center;justify-content:center;gap:9px;min-height:50px;border:1px solid #9e2740;border-radius:10px;background:#a52d46;color:white;font-weight:650}
+.count-camera{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;border:1px solid #d7e1e9;border-radius:8px;background:white;color:#873044;font-weight:600}
 .count-link{padding:6px 2px;min-height:38px;background:none;border:0;color:#a02b44}
-.count-search{display:grid;grid-template-columns:minmax(0,1fr) 56px 56px;gap:8px}
+.count-search{display:grid;grid-template-columns:minmax(0,1fr) 54px auto;gap:8px}
 .count-search button{border:1px solid #d7e1e9;border-radius:8px;background:white;color:#344d61}
+.count-search button:last-child{min-width:54px;padding-inline:9px;white-space:nowrap}
 .count-search button[aria-expanded="true"]{background:#f9edf0;border-color:#d9a8b4;color:#9e2740}
 .count-photo-review header strong{flex:1}
 .count-photo-review header :deep(.el-image){width:42px;height:42px;border-radius:6px;cursor:zoom-in}
@@ -508,12 +609,19 @@ onBeforeUnmount(() => {
 .count-difference-reason{grid-column:1/-1}
 .count-difference-reason textarea{resize:vertical}
 .count-item-actions{font-size:12px;color:#287550}
+.count-item-photo{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:5px}
+.count-item-photo button{min-width:48px;min-height:48px;display:inline-flex;align-items:center;justify-content:center;gap:4px}
+.count-item-photo :deep(.el-image){width:48px;height:48px;border-radius:5px;cursor:zoom-in}
+.count-item-photo .count-item-camera{margin-inline-start:auto;padding-inline:12px;border:1px solid #e8c7ce;border-radius:8px;background:#fbf4f5}
+.count-photo-state{color:#287550;font-size:13px}
 .count-item-actions>span:only-child{margin-inline-start:auto}
 .count-item-actions .count-clear{margin-inline-end:auto;color:#536b7f}
 .count-item-actions .has-difference,.count-field-error{color:#a82945}
+.count-field-item .count-row-error{margin-block:6px;color:#a82945}
+.count-field-item [aria-invalid="true"]{border-color:#a82945}
 .count-field-footer{position:sticky;bottom:0;z-index:2;display:grid;gap:8px;padding:8px 10px;background:#fff;border-top:1px solid #dce5eb;color:#4b6479;font-size:13px}
 .count-field-footer p{width:100%}
 .count-remark-toggle,.count-save-actions :deep(.el-button){flex:none}
-.count-field-footer :deep(.el-button){min-height:42px}
+.count-field-footer .count-remark-toggle,#app .count-field-footer :deep(.el-button){min-height:48px}
 button:disabled{opacity:.55;cursor:default}
 </style>

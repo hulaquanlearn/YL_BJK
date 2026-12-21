@@ -1,6 +1,7 @@
 const fs=require('node:fs/promises'),path=require('node:path'),crypto=require('node:crypto');
 const {ApiError}=require('./utils');
 const {WORKSHOPS,workshopForRole}=require('./workshop-scope');
+const {isRobotAnnotationLine}=require('./robot-code');
 const LIMIT=3,active=new Set();
 const BATCH_QUESTION='结合完整程序与信号配置，只解释本批次行范围：关键变量、例程目的、调用、等待、I/O与异常路径。本范围内每个例程至少给出一条目的与条件说明；最多80条简洁中文注释，区分源码事实、名称推测、现场待确认，不根据点位名称或轴配置断言工具朝向。';
 const readableWorkshops=new Set(['qu_making','brewing']);
@@ -21,9 +22,15 @@ function annotationPlan(saved,{scope='full',fileId}={}){
  if(scope==='missing'){files=files.filter(f=>f.id===fileId);if(!files.length)throw new ApiError(400,'请选择可读程序文件')}
  const plan=[];
  for(const file of files){
+  const lines=file.text.split(/\r\n|\n|\r/);
   const notes=(saved.analysis?.annotations||[]).filter(a=>a.fileId===file.id);
   const ranges=scope==='full'?[{startLine:1,endLine:file.lineCount}]:file.routines.filter(r=>!notes.some(n=>n.line>=r.startLine&&n.line<=r.endLine));
-  for(const range of ranges)for(let startLine=range.startLine;startLine<=range.endLine;startLine+=150){const target={fileId:file.id,startLine,endLine:Math.min(startLine+149,range.endLine)},key=targetKey(target);if(scope==='missing'||saved.batchState?.[key]?.status!=='done')plan.push({...target,key})}
+  for(const range of ranges)for(let startLine=range.startLine;startLine<=range.endLine;startLine+=150){
+   const endLine=Math.min(startLine+149,range.endLine);
+   const target={fileId:file.id,startLine,endLine},key=targetKey(target);
+   if(!lines.slice(startLine-1,endLine).some(line=>isRobotAnnotationLine(line,file.kind)))continue;
+   if(scope==='missing'||saved.batchState?.[key]?.status!=='done')plan.push({...target,key});
+  }
  }
  return plan;
 }

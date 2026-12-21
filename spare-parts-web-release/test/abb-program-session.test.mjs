@@ -96,6 +96,33 @@ test('stop aborts the active simulation transport and a later run gets a fresh u
  await session.run();assert.equal(signal.aborted,false);assert.equal(session.state.pc,2);assert.equal(session.ended,true);
 });
 
+test('signal diagnosis holds the automatic wait and resumes the same checkpoint with simulated input',async()=>{
+ const updates=[],bodies=[],automation={profile:'fixture'},joints=robotReferenceJoints.slice()
+ const session=new AbbProgramSession({getJoints:()=>joints,stopMotion:()=>{},move:async()=>{},update:p=>updates.push(p),request:async body=>{
+  bodies.push(body)
+  if(body.state?.pc===20)return {state:{pc:21,signals:{diReady:body.signals.diReady}},events:[],stop:{type:'end'}}
+  return {state:{pc:20,signals:{diReady:0}},events:[],stop:{type:'wait',kind:'until',line:20,autoSeconds:.01}}
+ }})
+ await session.run({routine:'main',automation,pauseOnSignalWait:true})
+ assert.equal(bodies.length,1)
+ assert.equal(session.state.pc,20)
+ assert.equal(updates.at(-2).stop.line,20)
+ await session.run({routine:'main',automation,pauseOnSignalWait:true,signals:{diReady:1}})
+ assert.equal(bodies.at(-1).manualFeedback,true)
+ assert.deepEqual(bodies.at(-1).state.signals,{diReady:0})
+ assert.equal(session.ended,true)
+ assert.equal(session.state.signals.diReady,1)
+
+ const legacyRequests=[]
+ const legacy=new AbbProgramSession({getJoints:()=>joints,stopMotion:()=>{},move:async()=>{},update:()=>{},request:async body=>{
+  legacyRequests.push(body)
+  return legacyRequests.length===1?{state:{pc:20},events:[],stop:{type:'wait',kind:'until',autoSeconds:.01}}:{state:{pc:21},events:[],stop:{type:'end'}}
+ }})
+ await legacy.run({routine:'main',automation})
+ assert.equal(legacy.ended,true)
+ assert.equal(legacyRequests.at(-1).manualFeedback,undefined)
+})
+
 test('selected routines publish committed tool output signals even without an automated filling cell',async()=>{
  const updates=[],signals={do18_pidai_zhengzhuan:1,go32_47_boqi_zhuansu:750};
  const session=new AbbProgramSession({getJoints:()=>robotReferenceJoints,move:async()=>{},stopMotion:()=>{},update:p=>updates.push(p),request:async()=>({state:{signals},events:[],stop:{type:'end'}})});
@@ -106,3 +133,19 @@ test('IO preceding a motion drives the belt during that motion without premature
  let finish;const updates=[];const session=new AbbProgramSession({getJoints:()=>robotReferenceJoints,move:()=>new Promise(r=>{finish=r}),stopMotion:()=>{},update:p=>updates.push(p),request:async()=>({state:{pc:1,signals:{do18_pidai_zhengzhuan:1}},events:[{type:'motion',instruction:'MoveAbsJ',joints:robotReferenceJoints}],stop:{type:'end'}})});
  const running=session.run();await new Promise(r=>setImmediate(r));assert.equal(session.state,null);assert.equal(updates.find(p=>p.current?.instruction==='MoveAbsJ').toolSignals.do18_pidai_zhengzhuan,1);finish();await running;assert.equal(session.state.pc,1);
 });
+
+test('diagnosis reads new overrides after motion and does not prefetch stale signals',async()=>{
+ const joints=[0,0,0,0,90,0],requests=[]
+ let live={diReady:0}
+ const session=new AbbProgramSession({getJoints:()=>joints,update(){},
+  move:async()=>{assert.equal(requests.length,1);live={diReady:1,giCount:3,aiHeight:2.5}},
+  request:async body=>{
+   requests.push(body)
+   return body.state?{state:{pc:2},events:[],stop:{type:'end'}}:{state:{pc:1},events:[{type:'motion',instruction:'MoveAbsJ',joints}],stop:{type:'yield'}}
+  }})
+ await session.run({executionMode:'diagnose',diagnosticFeed:true,automation:{},pauseOnSignalWait:true,readSignals:()=>live})
+ assert.equal(requests[0].diagnosticFeed,true)
+ assert.equal(requests[0].signals.diReady,0)
+ assert.deepEqual(requests[1].signals,live)
+ assert.equal(session.ended,true)
+})

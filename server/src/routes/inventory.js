@@ -2,6 +2,9 @@ const express = require('express');
 const { pool } = require('../db');
 const { ApiError, asyncHandler, positiveInt } = require('../utils');
 const { inventoryOrderViews } = require('../inventory-order-view');
+const { visibleRecord } = require('../business-record-archive');
+const { VISIBLE_MOVEMENT } = require('../stock-movement-archive');
+const { photoSelection, bindPhotos, registerPhotoRoutes, photoInventoryIds } = require('../inventory-count-photos');
 const { freezeQuCount, quCountMonth, orderWorkbookRows, monthlyWorkbookRows } = require('../qu-inventory-count');
 const { makeQuInventoryCountWorkbook } = require('../qu-inventory-count-export');
 const {
@@ -17,6 +20,8 @@ const {
 } = require('../workshop-scope');
 
 const router = express.Router();
+registerPhotoRoutes(router, pool);
+const visibleOrder = visibleRecord('inventory_orders', 'inventory_orders.id');
 
 function requireDate(value) {
   const date = String(value || '').trim();
@@ -43,7 +48,7 @@ async function sendQuCountWorkbook(res, rows, name) {
 }
 
 router.get('/inventory-orders', asyncHandler(async (req, res) => {
-  const conditions = [];
+  const conditions = [visibleOrder];
   const params = [];
   const workshopCode = inventoryOrderScope(req.user, req.query.workshopCode);
   if (workshopCode) {
@@ -53,6 +58,10 @@ router.get('/inventory-orders', asyncHandler(async (req, res) => {
   if (req.query.date) {
     conditions.push('inventoryDate = ?');
     params.push(req.query.date);
+  }
+  if (req.query.orderNo) {
+    conditions.push('inventoryNo = ?');
+    params.push(requireBoundedText(req.query.orderNo, '盘点单号', 100));
   }
   const scopeSql = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
   const [[counts]] = await pool.query(`SELECT COUNT(*) AS total,
@@ -75,7 +84,7 @@ router.get('/inventory-orders/export', asyncHandler(async (req, res) => {
   inventoryOrderScope(req.user, 'qu_making');
   const { start, end } = quCountMonth(req.query.month);
   const [orders] = await pool.query(
-    `SELECT * FROM inventory_orders WHERE workshop_code='qu_making' AND inventoryDate>=? AND inventoryDate<?
+    `SELECT * FROM inventory_orders WHERE workshop_code='qu_making' AND inventoryDate>=? AND inventoryDate<? AND ${visibleOrder}
        AND approveStatus IN ('已完成','已通过') ORDER BY inventoryDate DESC,createTime DESC,id DESC`,
     [start, end]
   );
@@ -87,7 +96,7 @@ router.get('/inventory-orders/export', asyncHandler(async (req, res) => {
 router.get('/inventory-orders/:id/export', asyncHandler(async (req, res) => {
   inventoryOrderScope(req.user, 'qu_making');
   const orderId = parseInventoryId(req.params.id, '盘点单ID');
-  const [[order]] = await pool.query("SELECT * FROM inventory_orders WHERE id=? AND workshop_code='qu_making' LIMIT 1", [orderId]);
+  const [[order]] = await pool.query(`SELECT * FROM inventory_orders WHERE id=? AND workshop_code='qu_making' AND ${visibleOrder} LIMIT 1`, [orderId]);
   if (!order) throw new ApiError(404, '制曲盘点单不存在');
   const [detail] = await inventoryOrderViews(pool, [order]);
   await sendQuCountWorkbook(res, orderWorkbookRows(detail), 'qu-inventory-count-' + orderId);
@@ -95,10 +104,18 @@ router.get('/inventory-orders/:id/export', asyncHandler(async (req, res) => {
 
 router.get('/inventory-orders/:id', asyncHandler(async (req, res) => {
   const orderId = parseInventoryId(req.params.id, '盘点单ID');
-  const [rows] = await pool.query('SELECT * FROM inventory_orders WHERE id = ? LIMIT 1', [orderId]);
+  const [rows] = await pool.query(`SELECT * FROM inventory_orders WHERE id = ? AND ${visibleOrder} LIMIT 1`, [orderId]);
   if (!rows.length) throw new ApiError(404, '盘点单不存在');
   inventoryOrderScope(req.user, rows[0].workshop_code || 'raw_grain');
-  res.json({ success: true, data: (await inventoryOrderViews(pool, rows))[0] });
+  const [[order], photos, [[movement]]] = await Promise.all([
+    inventoryOrderViews(pool, rows),
+    photoInventoryIds(pool, orderId),
+    pool.query(`SELECT 1 FROM stock_movements sm JOIN inventory i ON i.id=sm.inventory_id
+      WHERE sm.movement_type='inventory_adjustment' AND sm.related_order_no=?
+      AND COALESCE(i.workshop_code,'raw_grain')=? AND ${VISIBLE_MOVEMENT} LIMIT 1`,
+    [rows[0].inventoryNo, rows[0].workshop_code || 'raw_grain'])
+  ]);
+  res.json({ success: true, data: { ...order, photoInventoryIds: photos, hasAdjustmentMovements: Boolean(movement) } });
 }));
 
 router.post('/inventory-orders', asyncHandler(async (req, res) => {
@@ -117,6 +134,7 @@ router.post('/inventory-orders', asyncHandler(async (req, res) => {
   const inventoryUser = requireBoundedText(req.user?.displayName || req.user?.username, '盘点人', 100);
   const inventoryRemark = requireBoundedText(data.inventoryRemark, '盘点说明', 60000, { allowEmpty: true });
   let normalized = normalizeInventoryOrderLists(data.inventoryAllList, data.abnormalList || []);
+  const photos = photoSelection(data.photos, normalized.inventoryIds);
 
   const connection = await pool.getConnection();
   try {
@@ -177,6 +195,7 @@ router.post('/inventory-orders', asyncHandler(async (req, res) => {
        VALUES ${itemSql}`,
       itemParams
     );
+    await bindPhotos(connection, photos, result.insertId, req.user, workshopCode);
 
     for (const inventoryId of normalized.inventoryIds) {
       const before = Number(inventoryRowById.get(inventoryId).quantity);

@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>古井贡酒 · 酿造产线三维演示</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#edf3f5;color:#172e3d;--accent:#00796f;--light:#e0f4f0;font:14px/1.5 "Microsoft Yahei",sans-serif;display:grid;grid-template-columns:248px 1fr;grid-template-rows:64px 1fr;height:100dvh}
+button,select{color:inherit;font:inherit;background:none;border:none;border-radius:7px;cursor:pointer;padding:7px 13px;white-space:nowrap}
+button:hover,select:hover{background:#edf4f5}button:disabled{opacity:.35;cursor:auto}
+button:focus-visible,select:focus-visible{outline:2px solid var(--accent)}
+header,aside,footer{background:white}header{display:flex;align-items:center;gap:14px;grid-column:1/-1;border-bottom:1px solid #dce5e8;padding:0 24px}
+header svg{width:35px;height:35px;background:#006c66;color:white;padding:5px;border-radius:10px}
+h1,h2,p{margin:0}h1{font-size:20px;letter-spacing:.02em}header span{border-left:1px solid #cedce0;padding-left:16px;color:#526978}
+header small{margin-left:auto;color:#637886;font-size:13px}
+aside{border-right:1px solid #dce5e8;display:flex;min-height:0;flex-direction:column;padding:17px 13px 10px;gap:12px}
+h2{font-size:16px}aside h2{padding:0 7px;display:flex;align-items:center;justify-content:space-between}
+#count{font:12px monospace;color:#597081}nav{overflow:auto;scrollbar-width:thin;display:flex;flex:1;flex-direction:column;min-height:0}
+nav button{text-align:left;display:flex;gap:11px;align-items:center;flex:1;padding:3px 9px;min-height:32px;max-height:46px}
+nav b{color:#607987;display:grid;place-items:center;font:12px monospace;border-radius:50%;background:#f1f5f7;width:24px;height:24px;flex-shrink:0}
+nav .on{background:var(--light);font-weight:bold;color:var(--accent)}nav .on b{background:var(--accent);color:white}
+nav .past b{color:var(--accent);background:var(--light)}
+.group{background:#eef3f5;border-radius:10px;padding:4px;display:flex;gap:3px}.group button{flex:1;font-size:13px;padding:6px 10px}
+.group .on{background:#fff;color:var(--accent);font-weight:bold;box-shadow:0 1px 4px #28566521}
+main{min-width:0;min-height:0;display:flex;flex-direction:column;background:radial-gradient(ellipse at 48% 33%,#fff,#edf4f6 55%,#dde8ec)}
+.toolbar,.controls{display:flex;align-items:center;gap:10px}.toolbar{justify-content:space-between;margin:20px 24px 0;flex-wrap:wrap}
+.toolbar .group{background:#dae6eb}.toolbar span{font-size:13px;color:#637a87}
+#stage{flex:1;position:relative;min-height:0;overflow:hidden}
+canvas{display:block;cursor:grab;touch-action:none}canvas:active{cursor:grabbing}
+#status{position:absolute;inset:0;display:grid;place-items:center;background:#edf3f5;z-index:3;padding:15px}
+.tag{position:absolute;transform:translate(-50%,-100%);background:#183244f0;color:white;font-size:13px;box-shadow:0 5px 16px #18324426;padding:5px 11px}
+.tag:hover,.tag.active{background:var(--accent);z-index:2}
+.tag:after,.tag:before{content:"";position:absolute;left:50%;background:inherit;top:100%;width:1px;height:20px}
+.tag:after{width:6px;height:6px;margin:17px 0 0 -3px;border-radius:50%;box-shadow:0 0 0 2px #ffffffba}
+.legend{display:flex;gap:20px;justify-content:center;font-size:13px;color:#415866;align-items:center}
+.legend i{width:23px;height:3px;background:#008c80;display:inline-block;vertical-align:middle;margin-right:6px}
+.legend span+span i{background:#e48616}
+footer{border:1px solid #dce6ea;border-radius:16px;margin:15px 24px 22px;box-shadow:0 9px 30px #24425a0d;padding:20px 24px;display:flex;align-items:center;justify-content:space-between;gap:14px}
+footer h2{font-size:20px}footer p{margin:5px 0;color:#405866}#drive{font-size:13px;color:var(--accent)}
+#num{font:600 16px monospace;color:var(--accent);margin-right:10px}
+.controls button,select{padding:8px 10px;border:1px solid #dae5e9}#play{background:var(--accent);color:white;border-color:transparent;min-width:92px}
+#progress{height:4px;background:#d2e2e6;border-radius:6px;overflow:hidden;margin:0 25px 6px}#progress div{height:100%;background:var(--accent);width:0}
+@media(max-width:1050px){body{grid-template-columns:212px 1fr}.toolbar span{display:none}footer{flex-wrap:wrap;padding:14px;margin:10px 14px 16px}header small{font-size:11px}.controls{gap:5px}.toolbar{margin:14px 14px 0}}
+@media(max-width:740px){body{display:flex;flex-direction:column}header{padding:10px 13px;gap:8px}header svg{width:30px;height:30px}h1{font-size:17px}header span{font-size:12px;padding-left:9px}header small,aside h2{display:none}aside{padding:6px 10px;flex-shrink:0;gap:5px}nav{flex-direction:row;flex:auto}nav button{gap:5px}main{flex:1;overflow:auto}.toolbar{margin:8px 10px 0}.toolbar .group{width:100%}.group button{padding:5px 7px}#stage{min-height:230px}.tag{font-size:11px;padding:4px 6px}footer{padding:12px;gap:9px}footer h2{font-size:17px}footer p,#drive{font-size:12px}.controls{width:100%;justify-content:space-between}.controls button,select{font-size:13px;padding:6px}#play{min-width:73px}.legend{font-size:11px}}
+
+.choices{display:flex;gap:9px;align-items:center;margin:13px 22px 0}
+.choices button,.choices select{background:#fff;border:1px solid #dae6eb;font-size:13px}
+.choices .group{margin-left:auto;background:#dce8ec}
+.choices .group button{background:none;border:0}
+.choices .on,.choices .group .on{background:var(--accent);color:white}
+#single.on{background:#23659c}
+.toolbar{margin-top:7px}
+.tag.blue{background:#205f95}.tag.green{background:#00756d}
+.tag.bay{padding:4px 9px;background:#314d60}.tag.bay.active{background:#00796f}
+.tag.bay:before,.tag.bay:after{display:none}.tag.bay:hover{background:#00796f}
+.tag.area{background:#00675f;padding:6px 12px}
+#stage.wide .tag.bay{font-size:12px;padding:3px 5px}
+@media(max-width:1120px){.choices{margin:10px 12px 0;gap:4px;flex-wrap:wrap}.choices select,.choices button,.choices .group button{padding:6px 7px}}
+@media(max-width:740px){.choices{justify-content:center}.choices .group{width:100%}.toolbar{margin-top:4px}.choices select,.choices button,.choices .group button{font-size:12px;padding:4px 7px}#stage.wide .tag.bay{font-size:10px;padding:2px}#stage.wide .tag.area{font-size:11px;padding:4px}}
+@media(max-width:520px){.toolbar .group button{padding:6px 3px;font-size:11px}}
+.tag.lower:before{top:auto;bottom:100%;height:53px}
+.tag.lower:after{top:auto;bottom:calc(100% + 50px)}
+#corridors{position:absolute;inset:0;background:#fff;padding:clamp(10px,3vw,38px);z-index:4;overflow:auto}
+#corridors:not([hidden]){display:flex;flex-direction:column;justify-content:space-between;gap:8px}
+#corridors svg{width:100%;min-height:110px;flex:1}
+#corridors h2{font-size:20px}#corridors p{color:#00796f;margin-top:5px}#corridors small{color:#50677a}
+@media(max-width:740px){.toolbar .group{flex-wrap:wrap}#corridors{inset:1%;font-size:12px}#corridors h2{font-size:15px}}
+#feedPhase{position:absolute;z-index:3;top:12px;left:16px;border-left:4px solid #39ddbb;background:#123346ed;color:white;border-radius:5px;padding:8px 14px;pointer-events:none;font-size:15px;letter-spacing:.04em}
+@media(max-width:740px){#feedPhase{font-size:12px;top:4px;left:6px;padding:5px 8px}}
+#linkLabels b{position:absolute;z-index:3;left:3%;top:16%;background:#006d65;color:#fff;padding:6px 12px;border-radius:6px}
+#linkLabels b+b{top:auto;bottom:16%;background:#9e4809}
+.toolbar .group{flex-wrap:wrap}.toolbar span{white-space:nowrap}
+@media(max-width:1340px){.toolbar span{display:none}}
+.embedded header{padding-left:138px}
+@media(max-width:740px){.embedded header{padding-left:95px}.embedded header svg,.embedded header h1{display:none}.embedded header span{border:0;padding-left:0}}
+header small{color:#6a5429}header small strong{background:#ffefcd;color:#884600;padding:4px 9px;border-radius:6px;white-space:nowrap;font-size:13px}
+@media(max-width:740px){header small{display:block;font-size:0}header small strong{font-size:11px;padding:3px 5px}header span{min-width:0}.embedded header{height:auto;min-height:54px}}
+</style>
+</head>
+<body>
+<header><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M2 7 12 2 22 7 12 12Z M2 7V17L12 22L22 17V7M12 12V22M7 4.5 17 9.5V14"/></svg><h1>酿造产线</h1><span>一车间 · 5 条产线 / 15 栋</span><small><strong>布局待核</strong>　设备位置及动作仅作示意</small></header>
+<aside><h2>工艺流程 <span id="count"></span></h2><div class="group"><button id="return">摊晾回窖</button><button id="discard">丢糟外送</button></div><nav aria-label="工序"></nav></aside>
+<main>
+<div class="choices"><button id="factory">一车间总览</button><select aria-label="产线" id="line"></select><select id="bay" aria-label="窖池栋"></select><div class="group"><button id="single">单工位 RGV</button><button id="double">双工位 RGV</button></div></div><div class="toolbar"><div class="group"><button id="all">全线</button><button id="top">俯视</button><button id="transfer">出入窖</button><button id="feed">上甑联动</button><button id="section">三层侧视</button><button id="link">酿酒辅房</button><button id="gallery">丢糟去向</button><button id="follow">跟随工序</button><button id="labels">隐藏标签</button></div><span>拖动旋转　右键平移　滚轮缩放</span></div>
+<div id="stage"><div id="linkLabels" hidden><b>辅房三层　原粮 RGV · 五粮及曲粉</b><b>辅房二层　原粮丢糟皮带机</b></div><div id="feedPhase" hidden></div><section id="corridors" hidden></section><div id="status">正在装配行车、输送设备与机器人…</div></div>
+<div id="progress"><div></div></div>
+<div class="legend"><span><i></i>回窖路线</span><span><i></i>丢糟路线</span></div>
+<footer><div aria-live="polite"><h2><span id="num"></span><span id="title"></span></h2><p id="desc"></p><div id="drive"></div></div>
+<div class="controls"><button id="prev">上一步</button><button id="play">▶ 播放</button><button id="next">下一步</button><select aria-label="演示速度" id="speed"><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select></div>
+</footer>
+</main>
+<script>/*BUNDLE*/</script></body></html>

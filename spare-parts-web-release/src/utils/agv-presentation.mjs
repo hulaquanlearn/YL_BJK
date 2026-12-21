@@ -58,6 +58,15 @@ export function createPartHighlighter(parts){
 }
 // Two balanced rails keep every assembly name visible. The complete list is
 // also available outside the canvas so small screens never lose a part.
+export function agvOverview(anchors,groups) {
+  const visible=new Map(anchors.map(a=>[a.id,a]))
+  return groups.flatMap(group=>{
+    const members=group.parts.map(p=>visible.get(p.id||p)).filter(Boolean)
+    const primary=members.find(a=>a.text.includes('待核')) || members[0]
+    return primary?[primary]:[]
+  })
+}
+
 export function layoutAgvLabels(anchors,width,height,{leftBottom=0,rightBottom=0}={}){
  const w=Math.min(160,Math.max(105,width*.23)),gap=6,top=65
  const sorted=[...anchors].sort((a,b)=>a.x-b.x||a.id.localeCompare(b.id)),half=Math.ceil(sorted.length/2),labels=[]

@@ -45,26 +45,29 @@ test('work storage has no business entry and old bookmarks redirect into the per
  for(const source of [appSource,portalSource])assert.doesNotMatch(source,/to="\/work-storage"/)
  assert.match(routerSource,/path: '\/work-storage', redirect: '\/account\?tab=storage'/)
  const accountSource=fs.readFileSync(path.join(root,'src/views/Account.vue'),'utf8')
- assert.match(accountSource,/<el-tab-pane v-if="canUseStorage" label="数据管理" name="storage"><WorkStorage v-if="tab==='storage'"/)
+ assert.match(accountSource, /<WorkStorage v-if="canUseStorage && tab==='storage'"/)
 })
 
 test('portal lists the full desktop navigation in its business centers and keeps logout', () => {
   assert.match(portalSource, />数字工作台</)
   assert.doesNotMatch(portalSource, /常用功能|class="module-enter"/)
   const spare = portalSource.match(/<article\b[^>]*class="module-card spare-card"[^>]*>[\s\S]*?<\/article>/)?.[0] || ''
-  const engineering = portalSource.match(/<article v-if="showEngineeringCenter"[^>]*>[\s\S]*?<\/article>/)?.[0] || ''
-  const work = portalSource.match(/<article v-if="showWorkCenter"[^>]*>[\s\S]*?<\/article>/)?.[0] || ''
+  const engineering = portalSource.match(/<article\b[^>]*class="module-card knowledge-card"[^>]*>[\s\S]*?<\/article>/)?.[0] || ''
+  const work = portalSource.match(/<article\b[^>]*class="module-card work-card"[^>]*>[\s\S]*?<\/article>/)?.[0] || ''
   const routes = (source) => Array.from(source.matchAll(/\bto="([^\"]+)"/g), ([, route]) => route)
-  assert.deepEqual(routes(spare), ['/inventory', '/replenishment', '/movements', '/warehouse-3d', '/check', '/statistics', '/model-library', '/data-quality'])
-  assert.deepEqual(routes(engineering), ['/robot-program', '/knowledge', '/intelligent-inquiry'])
-  assert.deepEqual(routes(work), ['/fire-inspection', '/professional-inspection', '/maintenance-records', '/agv-vehicles', '/control-passwords'])
-  assert.match(spare, /v-if="showWarehouseLocation\(user\)" to="\/warehouse-3d"/)
-  assert.match(spare, /v-if="showWorkbenchFeature\(user,'\/model-library'\)" to="\/model-library"/)
-  assert.match(spare, /v-if="canReadFeature\(user,'\/data-quality'\)" to="\/data-quality"/)
-  assert.match(portalSource, /showEngineeringCenter\s*=\s*computed\(\(\)\s*=>\s*canReadFeature\(user,\s*'\/intelligent-inquiry'\)\)/)
-  assert.match(engineering, /v-if="showWorkbenchFeature\(user,'\/robot-program'\)"[^>]*to="\/robot-program"[\s\S]*?v-if="canReadFeature\(user,'\/knowledge'\)"[^>]*to="\/knowledge"[\s\S]*?to="\/intelligent-inquiry"/)
-  assert.match(work, /v-if="canReadFeature\(user,'\/control-passwords'\)" to="\/control-passwords"[\s\S]*?v-else class="password-entry-locked" aria-disabled="true"/)
+  assert.deepEqual(routes(spare), ['centerPaths.spare', 'stock.lowRoute', '/inventory', '/tool-ledger', 'stock.refillRoute', '/movements', '/warehouse-3d', '/check', '/statistics', '/model-library', '/data-quality'])
+  assert.deepEqual(routes(engineering), ['centerPaths.engineering', '/robot-program', '/agv-vehicles', '/knowledge', '/intelligent-inquiry'])
+  assert.deepEqual(routes(work), ['centerPaths.work', '/fire-inspection', 'repairPath', '/professional-inspection', '/control-passwords'])
+  for (const section of [spare, engineering, work]) {
+    assert.match(section, /v-if="isFeatureEntryVisible/)
+    assert.match(section, /feature-locked/)
+  }
   assert.match(appSource, /<template v-else-if="isKnowledge">[\s\S]*?to="\/knowledge"[\s\S]*?to="\/intelligent-inquiry"[\s\S]*?<\/template>/)
+  const engineeringNav = appSource.match(/<template v-else-if="isKnowledge">[\s\S]*?<\/template>/)?.[0] || ''
+  const workNav = appSource.match(/<template v-if="isWork">[\s\S]*?<\/template>/)?.[0] || ''
+  assert.match(engineeringNav, /feature-locked[^>]+to="\/agv-vehicles"/)
+  assert.doesNotMatch(workNav, /to="\/agv-vehicles"/)
+  assert.match(routerSource,/path:'\/agv-vehicles'.*module:'knowledge'/)
   assert.match(routerSource,/path: '\/intelligent-inquiry'.*module: 'knowledge'/)
   assert.doesNotMatch(portalSource, />账户与权限中心</)
   assert.match(portalSource, /command="logout"[\s\S]*退出登录/)

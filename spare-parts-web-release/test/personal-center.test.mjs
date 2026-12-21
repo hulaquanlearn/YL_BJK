@@ -2,15 +2,16 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import vm from 'node:vm'
+import {defineAsyncComponent} from 'vue'
 import {canReadFeature} from '../src/utils/feature-access.mjs'
 import {isBusinessWrite} from '../src/utils/write-permission.mjs'
 function account(role='viewer',tab='usage',appSurface=false){
  const calls=[],watchers=[],guards=[],updates=[],route={query:{tab}},source=fs.readFileSync(new URL('../src/views/Account.vue',import.meta.url),'utf8').match(/<script setup>([\s\S]*?)<\/script>/)[1].replace(/^import .+$/gm,'')
- const ctx=vm.createContext({isAppSurface:()=>appSurface,useAppPullRefresh(){},navigator:{userAgent:'Mozilla/5.0 Windows'},ref:value=>({value}),computed:fn=>({get value(){return fn()}}),onMounted(){},onBeforeUnmount(){},onBeforeRouteLeave:fn=>guards.push(fn),onBeforeRouteUpdate:fn=>updates.push(fn),watch:(get,callback)=>watchers.push({get,callback}),useRoute:()=>route,useRouter:()=>({replace:value=>calls.push(['navigate',value])}),getUser:()=>({id:'2',username:'worker',role,displayName:'原姓名'}),getToken:()=> 'token',setSession:(token,user)=>calls.push(['session',token,user]),clearSession:()=>calls.push(['clear']),ElMessage:{success:text=>calls.push(['success',text]),warning:text=>calls.push(['warning',text])},updateMyProfile:async body=>{calls.push(['profile',body]);return {data:{user:{id:'2',role,displayName:body.displayName}}}},changePassword:async body=>{calls.push(['password',body]);return {success:true}},staffPositionLabel:()=> '员工'})
- vm.runInContext(source+'\nthis.subject={tab,displayName,user,saveProfile,passwords,savePassword,requestTab,selectTab,appMenu,showAppMenu};',ctx);return {state:ctx.subject,calls,guards,updates,navigateTab(value){route.query.tab=value;for(const w of watchers)w.callback(w.get())}}
+ const ctx=vm.createContext({defineAsyncComponent,isAppSurface:()=>appSurface,useAppPullRefresh(){},navigator:{userAgent:'Mozilla/5.0 Windows'},ref:value=>({value}),computed:fn=>({get value(){return fn()}}),onMounted(){},onBeforeUnmount(){},onBeforeRouteLeave:fn=>guards.push(fn),onBeforeRouteUpdate:fn=>updates.push(fn),watch:(get,callback)=>watchers.push({get,callback}),useRoute:()=>route,useRouter:()=>({replace:value=>calls.push(['navigate',value])}),getUser:()=>({id:'2',username:'worker',role,displayName:'原姓名'}),getToken:()=> 'token',setSession:(token,user)=>calls.push(['session',token,user]),clearSession:()=>calls.push(['clear']),ElMessage:{success:text=>calls.push(['success',text]),warning:text=>calls.push(['warning',text])},updateMyProfile:async body=>{calls.push(['profile',body]);return {data:{user:{id:'2',role,displayName:body.displayName}}}},changePassword:async body=>{calls.push(['password',body]);return {success:true}},staffPositionLabel:()=> '员工'})
+ vm.runInContext(source+'\nthis.subject={tab,displayName,user,editor,identityLabel,closeEdit,saveProfile,passwords,savePassword,requestTab,selectTab,appMenu,showAppMenu,showUsage,canUseStorage,isAdmin};',ctx);return {state:ctx.subject,calls,guards,updates,navigateTab(value){route.query.tab=value;for(const w of watchers)w.callback(w.get())}}
 }
 test('every authenticated role can maintain its own profile; usage query parameters do not grant access',()=>{
- for(const role of ['admin','raw_grain','qu_making','brewing','viewer']){assert.equal(canReadFeature({role,staffWorkshopCode:'raw_grain',staffPosition:'employee'},'/account'),true);assert.equal(account(role).state.tab.value,role==='admin'?'usage':'profile')}
+ for(const role of ['admin','raw_grain','qu_making','brewing','viewer']){assert.equal(canReadFeature({role,staffWorkshopCode:'raw_grain',staffPosition:'employee'},'/account'),true);assert.equal(account(role).state.tab.value,'usage');assert.equal(account(role).state.showUsage.value,role==='admin')}
  assert.equal(isBusinessWrite('PATCH','/auth/profile'),false);assert.equal(isBusinessWrite('PATCH','/users/1'),true)
 })
 test('App admins can switch between usage, user management and profile; office storage is web-only',()=>{
@@ -34,12 +35,13 @@ test('App admins can switch between usage, user management and profile; office s
  }
 })
 
-test('storage and users stay inside the administrator personal center, including query navigation and browser history',()=>{
+test('web account tabs are visible while their content remains administrator-only',()=>{
  for(const role of ['admin','raw_grain','qu_making','brewing','viewer']){
-  const p=account(role,'storage');assert.equal(p.state.tab.value,role==='admin'?'storage':'profile')
+  const p=account(role,'storage');assert.equal(p.state.tab.value,'storage')
   p.navigateTab('profile');assert.equal(p.state.tab.value,'profile')
-  p.navigateTab('storage');assert.equal(p.state.tab.value,role==='admin'?'storage':'profile')
-  p.navigateTab('users');assert.equal(p.state.tab.value,role==='admin'?'users':'profile')
+  p.navigateTab('storage');assert.equal(p.state.tab.value,'storage')
+  p.navigateTab('users');assert.equal(p.state.tab.value,'users')
+  assert.equal(p.state.canUseStorage.value,role==='admin');assert.equal(p.state.isAdmin.value,role==='admin')
   p.navigateTab('unknown');assert.equal(p.state.tab.value,'profile')
  }
 })
@@ -58,9 +60,9 @@ function userEditor(role, { appSurface = false, confirm = async () => {} } = {})
   const writes = [];
   const resets = [];
   const context = vm.createContext({
-    isAppSurface: () => appSurface, onMounted() {}, useAppPullRefresh() {},
+    isAppSurface: () => appSurface, onMounted() {}, onBeforeUnmount() {}, useAppPullRefresh() {},
     ref: value => ({ value }), computed: fn => ({ get value() { return fn(); } }),
-    getUser: () => ({ id: '1', role }), getUsers: async () => ({ data: [] }), ElMessage: { success() {} },
+    getToken: () => 'fixture-account-session', getUser: () => ({ id: '1', role }), getUsers: async () => ({ data: [] }), ElMessage: { success() {} },
     ElMessageBox: { confirm },
     createUser: async data => writes.push(data), updateUser: async (_id, data) => writes.push(data),
     resetUserPassword: async (...args) => resets.push(args)
@@ -172,3 +174,51 @@ test('desktop account settings use a single aligned header and keep their small-
   assert.match(usersComponent, /@change="changeAccountEnabled\(person,\$event\)" \/>\s*<span :class="\['user-status'/);
   assert.match(usersComponent, /@change="changeInquiryQuota\(person,\$event\)" \/>\s*<span class="user-inquiry-quota"/);
 });
+test('personal profile opens first and only shows a single read-only identity',()=>{
+ const view=fs.readFileSync(new URL('../src/views/Account.vue',import.meta.url),'utf8')
+ assert.match(view,/<el-tab-pane label="个人资料" name="profile">/)
+ assert.ok(view.indexOf('name="profile"')<view.indexOf('name="usage"'))
+ assert.doesNotMatch(view,/identity-grid|保存资料|未分配/)
+ const {state}=account('admin','')
+ assert.equal(state.tab.value,'profile')
+ assert.equal(state.identityLabel.value,'系统管理员')
+ state.user.value={role:'qu_making'}
+ assert.equal(state.identityLabel.value,'制曲车间管理员')
+ state.user.value={role:'viewer',staffWorkshopCode:'raw_grain',staffPosition:'shift_leader'}
+ assert.equal(state.identityLabel.value,'原粮车间 · 工段长')
+ state.user.value.staffWorkshopCode='qu_making'
+ assert.equal(state.identityLabel.value,'制曲车间 · 班长')
+})
+test('cancelling a profile edit discards drafts without submitting anything',()=>{
+ const {state,calls}=account('viewer','profile')
+ state.editor.value='password'
+ state.passwords.value={oldPassword:'A1a',newPassword:'B2b',confirm:'B2b'}
+ state.displayName.value='草稿'
+ state.closeEdit()
+ assert.equal(state.editor.value,'')
+ assert.equal(state.displayName.value,'原姓名')
+ assert.equal(Object.values(state.passwords.value).join(''),'')
+ assert.equal(calls.length,0)
+})
+test('late avatar responses never display another account’s image', async()=>{
+ const source=fs.readFileSync(new URL('../src/components/ProfileAvatar.vue',import.meta.url),'utf8').match(/<script setup>([\s\S]*?)<\/script>/)[1].replace(/^import .+$/gm,'')
+ const pending=[],props={user:{id:1}},listeners={}
+ let token='one'
+ const context={ref:value=>({value}),computed:fn=>({get value(){return fn()}}),defineProps:()=>props,
+  watch:(_,fn)=>fn(),getUser:()=>props.user,getToken:()=>token,onBeforeUnmount(){},
+  window:{addEventListener:(event,fn)=>{listeners[event]=fn}},
+  fetch:()=>new Promise(resolve=>pending.push(image=>resolve({ok:true,json:async()=>({success:true,image})})))}
+ vm.runInNewContext(source+'\nthis.ui={image,open,draft}',context)
+ context.ui.open.value=true
+ context.ui.draft.value='draft'
+ token='two'
+ props.user={id:2}
+ listeners['auth-changed']()
+ assert.equal(context.ui.open.value,false)
+ assert.equal(context.ui.draft.value,'')
+ pending[1]('current')
+ await new Promise(resolve=>setImmediate(resolve))
+ pending[0]('old')
+ await new Promise(resolve=>setImmediate(resolve))
+ assert.equal(context.ui.image.value,'current')
+})

@@ -87,3 +87,15 @@ test('a direct part asset URL cannot bypass workshop visibility', async () => {
   await visit('/another-workshop.png', { ...employee, staffPosition: 'shift_leader' });
   assert.equal(calls.length, 3);
 });
+
+test('制曲库房模型遵循现有车间查看范围', async () => {
+  const router = partAssetReadScope({ query: async () => [[{ referencesFound: 0 }]] }, { bundled: true });
+  const visit = user => new Promise((resolve, reject) => {
+    router({ path: '/warehouse-layouts/qu-making-room-v1.glb', baseUrl: '/models', user }, {},
+      error => error ? reject(error) : resolve());
+  });
+  await visit(employee);
+  await visit({ role: 'admin' });
+  await assert.rejects(visit({ ...employee, staffWorkshopCode: 'raw_grain' }), { status: 404 });
+  await assert.rejects(visit({ ...employee, staffWorkshopCode: 'raw_grain', staffPosition: 'group_leader' }), { status: 404 });
+});

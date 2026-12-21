@@ -16,8 +16,20 @@
             <div class="filter-tabs">
               <button :class="{active:filter==='all'}" @click="filter='all'">全部 {{ parts.length }}</button>
               <button :class="{active:filter==='category'}" @click="filter='category'">已绑定 {{ withCategoryModel }}</button><button :class="{active:filter==='none'}" @click="filter='none'">未绑定 / 待生成 {{ withoutAnyModel }}</button>
+              <button :class="{active:filter==='review'}" @click="filter='review'">待核对物料 {{ pendingBindings.length }}</button>
             </div>
-            <div v-if="$showControl(canEditAny)" class="selection-tools"><el-button text size="small" @click="selectVisible">全选筛选结果</el-button><el-button v-if="selected.size" text size="small" @click="selected.clear()">取消选择</el-button><ActionMenu :disabled="!canEditAny" aria-label="模型绑定更多操作" :items="[{key:'import',label:'导入模型名称绑定'}]" @select="openImportBindings"/></div>
+            <el-dropdown v-if="$showControl(canEditAny)" class="binding-actions-menu" trigger="click" :disabled="!canEditAny" @command="runBindingAction">
+              <el-button text size="small" :disabled="!canEditAny">
+                物料操作<el-icon class="binding-actions-arrow"><ArrowRight /></el-icon>
+              </el-button>
+              <template #dropdown>
+                <el-dropdown-menu>
+                  <el-dropdown-item command="select">全选筛选结果</el-dropdown-item>
+                  <el-dropdown-item v-if="selected.size" command="clear">取消选择</el-dropdown-item>
+                  <el-dropdown-item divided command="import">导入模型名称绑定</el-dropdown-item>
+                </el-dropdown-menu>
+              </template>
+            </el-dropdown>
           </div>
 
           <div v-if="selected.size" class="batch-workbench">
@@ -120,7 +132,6 @@ import { computed, onMounted, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import WorkbookUploadMark from '../components/WorkbookUploadMark.vue'
-import ActionMenu from '../components/ActionMenu.vue'
 import { Search, Box, Camera, Download, ArrowRight } from '@element-plus/icons-vue'
 import ModelCatalogShowroom from '../components/ModelCatalogShowroom.vue'
 import ModelPreview from '../components/ModelPreview.vue'
@@ -170,7 +181,12 @@ const withoutAnyModel = computed(() => parts.value.filter(item => !item.category
 const modelPage = ref(1)
 const pagedParts = computed(()=>filteredParts.value.slice((modelPage.value-1)*24,modelPage.value*24))
 watch(()=>[query.workshopCode,query.search,filter.value],()=>{modelPage.value=1})
-const filteredParts = computed(() => parts.value.filter(item => (!bindingModelFilter.value || Number(item.categoryModelId)===Number(bindingModelFilter.value)) && (filter.value === 'category' ? Boolean(item.categoryModelId && item.categoryModelUrl) : filter.value === 'none' ? (!item.categoryModelId || !item.categoryModelUrl) : true)))
+const scopedBindings = computed(()=>parts.value.filter(item=>!bindingModelFilter.value || Number(item.categoryModelId)===Number(bindingModelFilter.value)))
+const pendingBindings = computed(()=>scopedBindings.value.filter(partModelNeedsReview))
+const filteredParts = computed(() => {
+  if (filter.value === 'review') return pendingBindings.value
+  return scopedBindings.value.filter(item => filter.value === 'category' ? Boolean(item.categoryModelId && item.categoryModelUrl) : filter.value === 'none' ? (!item.categoryModelId || !item.categoryModelUrl) : true)
+})
 
 watch(()=>filteredParts.value.length, count=>{modelPage.value=Math.min(modelPage.value,Math.max(1,Math.ceil(count/24)))})
 
@@ -223,6 +239,12 @@ async function reloadCurrent() { if (activeTab.value === 'categories') await Pro
 async function modelsReviewed(){await Promise.all([loadCategoryModels(),loadCatalogParts(),loadParts()])}
 function toggleSelect(item) { if (canEditPart(item)) selected.has(item.id) ? selected.delete(item.id) : selected.add(item.id) }
 function selectVisible() { for (const item of filteredParts.value) if (canEditPart(item)) selected.add(item.id); if (!selected.size) ElMessage.warning('当前结果没有可修改的备件') }
+function runBindingAction(command) {
+  if (!canEditAny) return
+  if (command === 'select') selectVisible()
+  if (command === 'clear') selected.clear()
+  if (command === 'import') openImportBindings()
+}
 
 async function runBatches(ids, action, label) {
   const batches = []
@@ -282,7 +304,10 @@ onBeforeUnmount(()=>{partsRequest++;categoryRequest++;catalogPartsRequest++;cata
 
 <style scoped>
 .model-library{padding:0}.library-tabs:deep(.el-tabs__header){margin-bottom:14px}
-.workbench-head{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:14px 18px;margin-bottom:12px}.search-row{display:grid;grid-template-columns:180px minmax(260px,560px) auto;gap:8px}.category-search{grid-template-columns:minmax(260px,560px) auto auto}.result-panel{padding:16px 18px}.result-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;flex-wrap:wrap}.filter-tabs,.selection-tools{display:flex;gap:6px;flex-wrap:wrap}.filter-tabs button{padding:7px 13px;border:1px solid #dfe4ec;border-radius:8px;color:#586274;background:#fff;cursor:pointer;white-space:nowrap}.filter-tabs button.active{border-color:#be203b;color:#fff;background:#be203b}.selection-tools{justify-content:flex-end;margin-left:auto}.selection-tools .el-button{margin:0}.binding-filter{margin-bottom:12px}
+.workbench-head{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:14px 18px;margin-bottom:12px}.search-row{display:grid;grid-template-columns:180px minmax(260px,560px) auto;gap:8px}.category-search{grid-template-columns:minmax(260px,560px) auto auto}.result-panel{padding:16px 18px}.result-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;flex-wrap:wrap}.filter-tabs{display:flex;gap:6px;flex-wrap:wrap}.filter-tabs button{padding:7px 13px;border:1px solid #dfe4ec;border-radius:8px;color:#586274;background:#fff;cursor:pointer;white-space:nowrap}.filter-tabs button.active{border-color:#be203b;color:#fff;background:#be203b}.binding-filter{margin-bottom:12px}
+.binding-actions-menu{margin-left:auto}
+.binding-actions-menu .el-button{font-size:13px}
+.binding-actions-arrow{margin-left:4px;transform:rotate(90deg)}
 .batch-workbench{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;padding:12px 14px;border:1px solid #b9d9f8;border-radius:10px;background:#f2f8ff}.batch-workbench>div{margin-right:auto}.batch-workbench strong,.batch-workbench span{display:block}.batch-workbench .el-select{width:230px;flex-shrink:0}.batch-model-status{flex-basis:100%;margin:0;font-size:12px;color:#687386}
 .binding-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;min-height:120px}.ml-card{position:relative;min-width:0;display:flex;flex-direction:column;overflow:hidden;border:1px solid #e1e7ef;border-radius:12px;background:#fff;transition:border-color .15s,box-shadow .15s}.ml-card:hover{border-color:#bdcbd9;box-shadow:0 3px 12px #26394d08}.ml-card.selected{border-color:#be203b;box-shadow:0 0 0 2px #be203b17}.binding-selection{position:absolute;top:10px;right:12px;z-index:2}.binding-selection .el-checkbox{height:26px}.part-card-heading{padding:14px 40px 10px 14px;min-height:85px;box-sizing:border-box}.part-card-heading strong{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:13px;line-height:1.6;height:42px;color:#243e56;overflow-wrap:anywhere}.part-card-heading code{display:block;margin-top:5px;color:#8391a1;font-size:11px}
 .binding-visuals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin:0 13px;border:1px solid #e7ecf2;border-radius:8px;overflow:hidden}.binding-visual{position:relative;min-width:0;height:156px;padding:26px 8px 8px;box-sizing:border-box;border:0;background:#f5f7fa;color:#8c9aab;font:inherit;text-align:center}.binding-visual+.binding-visual{border-left:1px solid #e7ecf2}.binding-visual:is(button){cursor:pointer}.binding-visual:is(button):hover{background:#eef3f8}.binding-visual:is(button):focus-visible{outline:2px solid #be203b;outline-offset:-3px}.photo-visual{background:#fff}.photo-visual img{display:block;width:100%;height:100%;object-fit:contain}.visual-title{position:absolute;top:10px;left:10px;right:7px;font-size:10px;line-height:1.4;text-align:left;color:#8797aa}.binding-thumbnail{height:100%;width:100%}.binding-thumbnail :deep(span){font-size:10px;line-height:1.6;padding:5px}.visual-review{position:absolute;bottom:7px;left:50%;transform:translateX(-50%);white-space:nowrap;padding:2px 6px;border-radius:4px;color:#95600d;background:#fff4d9;font-size:10px}.visual-empty{display:flex;height:100%;align-items:center;justify-content:center;flex-direction:column;gap:8px;font-size:11px;line-height:1.6}.visual-empty .el-icon{font-size:25px;color:#97a7b9}
@@ -291,6 +316,6 @@ onBeforeUnmount(()=>{partsRequest++;categoryRequest++;catalogPartsRequest++;cata
 .binding-import-tools{display:flex;align-items:center;gap:12px;margin-bottom:16px;flex-wrap:wrap}.binding-import-dialog :deep(.el-dialog__header){border-bottom:1px solid #e5eaf0;padding-bottom:16px}.binding-import-dialog :deep(.el-dialog__footer){border-top:1px solid #e5eaf0;padding-top:16px;margin-top:18px}.binding-import-dialog>p{color:#64748b;font-size:13px;line-height:1.7}.binding-import-tools .binding-template-download{color:#be203b;background:#fff;border-color:#be203b}.binding-import-tools .binding-template-download:hover,.binding-import-tools .binding-template-download:focus-visible{color:#a71930;background:#fff1f4;border-color:#a71930}
 @media(min-width:1600px){.binding-list{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:1080px){.binding-list{grid-template-columns:repeat(2,minmax(0,1fr))}.workbench-head{align-items:stretch;flex-direction:column}.search-row,.category-search{width:100%}.category-editor-layout{grid-template-columns:1fr}}
-@media(max-width:680px){.search-row,.category-search{grid-template-columns:1fr}.result-panel{padding:12px}.binding-list{gap:12px}.binding-visuals{margin:0 10px}.binding-visual{height:140px;padding-inline:5px}.part-card-heading{padding-left:11px}.binding-model{padding:10px 11px}.result-toolbar{align-items:flex-start}.selection-tools{justify-content:flex-start;margin-left:0}.batch-workbench .el-select{width:100%}}
+@media(max-width:680px){.search-row,.category-search{grid-template-columns:1fr}.result-panel{padding:12px}.binding-list{gap:12px}.binding-visuals{margin:0 10px}.binding-visual{height:140px;padding-inline:5px}.part-card-heading{padding-left:11px}.binding-model{padding:10px 11px}.result-toolbar{align-items:flex-start}.binding-actions-menu{margin-left:0}.batch-workbench .el-select{width:100%}}
 @media(max-width:540px){.binding-list{grid-template-columns:minmax(0,1fr)}.binding-visual{height:168px}.part-card-heading{min-height:79px}.card-actions{min-height:44px}}
 </style>

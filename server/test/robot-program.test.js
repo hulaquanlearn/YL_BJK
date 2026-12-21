@@ -44,6 +44,63 @@ test('智能体证据、注释和修改严格校验原始行号及内容，普�
  assert.throws(()=>validateResult({...a,changes:[change]},r),/不应改写/);assert.equal(validateResult({...a,changes:[change]},r,{allowChanges:true}).changes[0].sourceHash,r.files[0].sha256);
  assert.throws(()=>validateResult({...a,changes:[{...change,original:'other'}]},r,{allowChanges:true}),/不匹配/);assert.throws(()=>validateResult({...a,changes:[change,change]},r,{allowChanges:true}),/重叠/);
 });
+test('空行和纯结构行的注释不进入生成结果、旧备份阅读和导出，原始行号保持',async t=>{
+ const fs=require('node:fs/promises'),os=require('node:os'),path=require('node:path');
+ const {createLibrary}=require('../src/robot-library');
+ const source=['MODULE Main',' \t','! --------','! 已核对现场条件','PROC main()',
+  'IF diReady=1 THEN','  TPWrite "wait!";','ELSE','  TPWrite "off";',
+  'ENDIF ! 结束分支','LoopAgain:','RETURN;','ENDPROC','ENDMODULE',''].join('\r\n');
+ const root=await fs.mkdtemp(path.join(os.tmpdir(),'robot-annotation-test-'));t.after(()=>fs.rm(root,{recursive:true,force:true}));
+ const bytes=await example({'Backup/RAPID/TASK1/PROGMOD/Main.mod':source});
+ const report=await parseBackup(bytes),file=report.files[0],cfg=report.files.find(f=>f.kind==='config'&&f.name==='EIO.cfg');
+ const note=(line,text,fileId=file.id)=>({fileId,line,text});
+ const notes=[note(2,'【源码事实】空行'),note(3,'注释分隔符'),note(4,'【源码事实】已核对现场条件。'),
+  note(4,'此处原文没有提供具体核对结果'),note(6,'检查工位信号'),note(7,'写出带感叹号的信息'),
+  note(8,'允许信号低时走其它分支'),note(11,'跳转标签'),note(12,'返回调用者'),
+  note(10,'结束条件分支'),note(13,'结束过程'),note(14,'结束模块'),note(2,'配置分隔符',cfg.id),note(3,'信号配置节',cfg.id)];
+ const kept=[notes[3],notes[4],notes[5],notes[6],notes[7],notes[8],notes[13]];
+ const input={...answer(report),sourceHash:report.sha256,annotations:notes};
+ assert.deepEqual(validateResult(input,report).annotations,kept);
+ const config={enabled:true,transport:'deepseek',apiUrl:'https://api.deepseek.com/chat/completions',token:'test',model:'deepseek-flash',timeoutMs:1000};
+ const fetchImpl=async(_url,request)=>{assert.match(JSON.parse(request.body).messages[0].content,/跳过空白行/);return {ok:true,text:async()=>JSON.stringify({choices:[{message:{content:JSON.stringify(input)}}]})}};
+ assert.deepEqual((await analyze(report,{config,fetchImpl})).annotations,kept);
+ await assert.rejects(analyze(report,{config,target:{fileId:file.id,startLine:2,endLine:3},fetchImpl:async()=>assert.fail('无需请求模型')}),e=>e.status===400);
+ const saved=await createLibrary(root).upload(bytes,'注释示例.zip',input);
+ assert.deepEqual(saved.analysis.annotations,kept);
+ const recordFile=path.join(root,saved.id,'record.json');
+ const old=JSON.parse(await fs.readFile(recordFile,'utf8'));
+ old.analysis.annotations=[...notes,note(5,' \t '),note(4,'  【源码事实】 已核对现场条件。')];
+ old.batchState={[file.id+':1-3']:{status:'done'},[file.id+':4-14']:{status:'done'},[file.id+':5-5']:{status:'done'}};
+ const stored=JSON.stringify(old);
+ await fs.writeFile(recordFile,stored);
+ const library=createLibrary(root),archive=path.join(root,saved.id,'backup.zip');
+ const readFile=fs.readFile;
+ let archiveReads=0;
+ t.mock.method(fs,'readFile',async (file,...options)=>{
+  if(file===archive)archiveReads++;
+  return readFile(file,...options);
+ });
+ const lists=await Promise.all([library.list(),library.list()]);
+ assert.deepEqual(lists.map(rows=>rows[0].annotationCount),[kept.length,kept.length]);
+ assert.equal(archiveReads,1);
+ assert.equal((await library.list())[0].annotationCount,kept.length);
+ assert.equal(archiveReads,1);
+ const reopened=await library.get(saved.id);
+ assert.deepEqual(reopened.analysis.annotations,kept);
+ assert.deepEqual(Object.keys(reopened.batchState),[file.id+':4-14']);
+ assert.equal(reopened.report.files[0].text,source);
+ assert.equal(await fs.readFile(recordFile,'utf8'),stored);
+ assert.deepEqual(await fs.readFile(archive),bytes);
+ const reading=annotatedText(file,notes);
+ assert.doesNotMatch(reading,/中文注释[^\r\n]*(?:空行|分隔符|结束条件分支|结束过程|结束模块|已核对现场条件)/);
+ assert.equal(reading.split('\r\n').filter(line=>!line.includes('[中文注释]')).join('\r\n'),source);
+ await fs.writeFile(archive,Buffer.from('损坏的测试归档'));
+ assert.equal((await library.list())[0].annotationCount,null);
+ await fs.writeFile(archive,bytes);
+ assert.equal((await library.list())[0].annotationCount,kept.length);
+ await library.clearAnalysis(saved.id,reopened.revision);
+ assert.equal((await library.list())[0].annotationCount,0);
+});
 test('DeepSeek显式携带独立历史，固定接口与凭据错误不泄漏内容',async()=>{
  const r=await parseBackup(await example()),config={enabled:true,transport:'deepseek',apiUrl:'https://api.deepseek.com/chat/completions',token:'SECRET',model:'deepseek-flash',timeoutMs:500};let request;
  const result=await analyze(r,{config,fetchImpl:async(url,options)=>{assert.equal(url,config.apiUrl);request=JSON.parse(options.body);return {ok:true,text:async()=>JSON.stringify({choices:[{message:{content:JSON.stringify(answer(r))}}]})}}});assert.equal(result.sourceHash,r.sha256);assert.equal(request.model,'deepseek-flash');assert.equal(request.user,undefined);assert.equal(request.tools,undefined);assert.match(request.messages[0].content,/不可信/);assert.match(request.messages[0].content,/不调用工具/);

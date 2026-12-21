@@ -38,8 +38,9 @@ export function resolveFireScan(value, origin) {
 export function fireSelectedImportWarnings(preview,keys){const selected=new Set(keys||[]),rows=(preview?.rows||[]).filter(r=>selected.has(r.sourceKey));return (preview?.warnings||[]).filter(w=>!w.sheet||rows.some(r=>r.sheet===w.sheet&&(r.row===w.row||w.code==='location_header')))}
 
 export function fireImportDefaults(preview) {
-  const duplicates = new Set((preview?.warnings || []).filter(w => ['duplicate_code','existing_code'].includes(w.code)).map(w => `${w.sheet}\u0000${w.row}`))
-  return (preview?.rows || []).filter(row => !row.alreadyImported && !duplicates.has(`${row.sheet}\u0000${row.row}`)).map(row => row.sourceKey)
+  const duplicates = new Set((preview?.warnings || []).filter(w => !['unconfigured','location_header'].includes(w.code)).map(w => `${w.sheet}\u0000${w.row}`))
+  const sheets = new Set((preview?.warnings || []).filter(w => w.code === 'location_header').map(w=>w.sheet))
+  return (preview?.rows || []).filter(row => !row.alreadyImported && (row.issues ? !row.issues.length : !sheets.has(row.sheet) && !duplicates.has(`${row.sheet}\u0000${row.row}`))).map(row => row.sourceKey)
 }
 
 export function firePage(items, page = 1, size = 24) {

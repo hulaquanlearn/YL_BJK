@@ -14,5 +14,13 @@ export const maintenanceApi={
  assess:(maintenance,signal,history=[])=>client.post('/ai/chat',{maintenance,aiProvider:'deepseek',...(history.length?{messages:history}:{})},{baseURL:'/api',timeout:180000,signal}),
  correct:(id,body)=>client.patch('/'+encodeURIComponent(id)+'/correction',body),
  complete:(id,note)=>client.patch('/'+encodeURIComponent(id)+'/complete',{note}),
+ standards:params=>client.get('/standards',{params}),
+ standard:id=>client.get('/standards/'+id),
+ saveStandard:doc=>{
+   const data=new FormData()
+   data.append('payload',JSON.stringify(doc))
+   return client.post('/standards'+(doc.id?'/'+doc.id:''),data,{timeout:90000})
+ },
+ exportStandard:({id,revision})=>client.get('/standards/'+id+'/export',{params:{revision},responseType:'blob',timeout:90000}),
  export:params=>client.get('/export',{params,responseType:'blob',timeout:90000})
 }

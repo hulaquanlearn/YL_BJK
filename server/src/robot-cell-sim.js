@@ -37,10 +37,11 @@ function createCell(report,options){
 }
 function seedCell(state){
  const right=state.cell.barrel==='right';Object.assign(state.signals,{di08_robot_pn_jiaohu_ok:1,do02_robotathome:1,di100_robot_yunxing_ok:1,di96_zuozhen_shangliao:Number(!right),di97_youzhen_shangliao:Number(right),go320_336_sifu_weizhi:right?2:1,gi112_127_zaoyuan:7,di102_shangzhen_jieshu:0,di20_boqi_wuliao:1,di103_boqi_liao_man:0,di16_huzhao_guanbi_daowei:1,di17_huzhao_dakai_daowei:0});
+ if(state.verification)return;
  const g=state.globals,w=g[right?'wobjbarrelr':'wobjbarrell'];for(const name of ['wobjinuse','wobjjidian','wobjjidian_hy'])if(w&&name in g)g[name]=JSON.parse(JSON.stringify(w));
  if('bbarrellinuse' in g)g.bbarrellinuse=!right;if('bbarrelrinuse' in g)g.bbarrelrinuse=right;
 }
-function updateCell(state,events){
+function updateCell(state,events,overrides=null){
  const c=state.cell;if(!c)return;
  const s=state.signals,g=state.globals;c.layerThickness=Number(g.nlayerthick)||40;
  // Fill fields for callers/tests that constructed a legacy cell object directly.
@@ -50,7 +51,7 @@ function updateCell(state,events){
  c.hopperVolume=Number(c.hopperVolume)||0;c.suppliedVolume=Number(c.suppliedVolume)||0;c.bucketVolume=Number(c.bucketVolume)||0;
  const high=c.hopperCapacityLitres/1000*(c.hopperHighFraction??.95),low=c.hopperCapacityLitres/1000*(c.hopperLowFraction??.2);
  const now=Number(state.virtualTime)||0,dt=Math.max(0,Math.min(60,now-(Number(c.lastUpdateTime)||0)));c.lastUpdateTime=now;
- const set=(name,value)=>{if(s[name]!==value){s[name]=value;events.push({type:'simulated-input',signal:name,value,reason:'工位模型反馈'})}};
+ const set=(name,value)=>{if(!overrides?.has(name)&&s[name]!==value){s[name]=value;events.push({type:'simulated-input',signal:name,value,reason:'工位模型反馈'})}};
  const cover=c.coverFeedback||(c.coverFeedback={simulated:true,source:'源Do105盖顶阶段握手；不映射实体液压锅盖',delaySeconds:.2,active:false});
  if(!!s.do105_gaiding!==cover.active){cover.active=!!s.do105_gaiding;cover.readyAt=now+cover.delaySeconds}
  set('di105_gaiding',Number(cover.active&&now>=cover.readyAt));
@@ -109,7 +110,7 @@ function updateCell(state,events){
   if(c.chainActive&&refillTime>0){const add=Math.min(high-c.hopperVolume,(c.chainRateLitresPerSecond/1000)*refillTime);c.hopperVolume+=add;c.suppliedVolume+=add;if(c.hopperVolume>=high-1e-12){c.chainActive=0;c.refillActive=false}}
  }
  if(!empty)c.autoFeedInjected=false;
- if(s.do22_boji_zz_dk&&!c.receiving){const wasEmpty=c.stage==='空斗返回';c.stage=empty?'空斗返回':'铺料';if(empty&&c.emptySince==null){c.emptySince=now;if(!wasEmpty)events.push({type:'cell',stage:'空斗返回',gate:0,chain:c.chainActive,hopperLitres:c.hopperVolume*1000})}}else if(c.bucketVolume>1e-8)c.emptySince=null;
+ if(s.do22_boji_zz_dk&&!c.receiving){const emptyStage=state.verification?'料斗已空':'空斗返回',wasEmpty=c.stage===emptyStage;c.stage=empty?emptyStage:'铺料';if(empty&&c.emptySince==null){c.emptySince=now;if(!wasEmpty)events.push({type:'cell',stage:emptyStage,gate:0,chain:c.chainActive,hopperLitres:c.hopperVolume*1000})}}else if(c.bucketVolume>1e-8)c.emptySince=null;
  // Source layer offsets command the path; only deposited bulk raises the pot.
  c.height=Math.min(c.targetHeight,potHeight(c.depositedVolume));
  if(c.depositedVolume>=c.targetVolume-1e-9){set('di102_shangzhen_jieshu',1);c.stage='收尾'}

@@ -1,7 +1,7 @@
 const {AsyncLocalStorage}=require('node:async_hooks'),fs=require('node:fs/promises'),path=require('node:path'),crypto=require('node:crypto');
 const {ApiError,asyncHandler}=require('./utils');
 const {providerFetch}=require('./ai-provider-transport');
-const {parseInquiry,questionWithoutWorkshops}=require('./inquiry-intent');
+const {parseInquiry,questionWithoutWorkshops,isEquipmentSubject,MODEL_CODE}=require('./inquiry-intent');
 const context=new AsyncLocalStorage(),stores=new WeakMap();
 const day=value=>new Date(new Date(value).getTime()+8*3600000).toISOString().slice(0,10);
 const clients=['web','miniprogram','android','unknown'];
@@ -10,7 +10,11 @@ const outcomes=['pending','success','failed','blocked','fallback','restricted','
 function featureFor(req){
  if(req.method!=='POST')return null;
  if(req.path==='/ai/chat')return 'knowledge_chat';
- if(req.path==='/ai/inquiry'&&parseInquiry(questionWithoutWorkshops(req.body?.question),req.body?.mode,req.body?.context).kind==='maintenance')return 'knowledge_chat';
+ if(req.path==='/ai/inquiry'){
+  const {kind,subject}=parseInquiry(questionWithoutWorkshops(req.body?.question),req.body?.mode,req.body?.context);
+  if(req.body?.guided===true && kind!=='message' && kind!=='inventory')return 'knowledge_chat';
+  if(kind==='maintenance'||kind==='knowledge'||kind==='inventory'&&!MODEL_CODE.test(subject)&&isEquipmentSubject(subject,req.body?.question,kind))return 'knowledge_chat';
+ }
  if(req.path==='/fire-inspection/photo-recognitions')return 'fire_photo_recognition';
  if(req.path==='/inventory-card-recognitions')return 'inventory_card_recognition';
  if(req.path==='/robot-program/connection-check')return 'robot_connection';

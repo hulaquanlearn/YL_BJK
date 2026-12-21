@@ -1,6 +1,6 @@
 param(
     [string]$ApkPath = (Join-Path $PSScriptRoot '../app/build/outputs/apk/release/app-release.apk'),
-    [string]$Destination = (Join-Path $PSScriptRoot '../releases/1.9.10-android.20'),
+    [string]$Destination = '',
     [string]$BaseUrl = 'https://czsdsg.cn',
     [string]$SdkPath = 'D:\Android\android-sdk',
     [string]$JdkPath = '',
@@ -22,7 +22,8 @@ if ($taskSignature -notmatch [regex]::Escape("certificate SHA-256 digest: $taskC
 $taskUri = [uri]$BaseUrl
 if ($taskUri.Scheme -ne 'https' -or $taskUri.UserInfo -or $taskUri.Query -or $taskUri.Fragment -or $taskUri.AbsolutePath -ne '/') { throw 'BaseUrl must be an HTTPS origin.' }
 $taskVersion = $taskPackage.Groups[3].Value
-if ($taskVersion -notmatch '^[A-Za-z0-9._-]+$') { throw 'Invalid release version name.' }
+if ($taskVersion -notmatch '^[A-Za-z0-9][A-Za-z0-9._-]*$') { throw 'Invalid release version name.' }
+if (-not $Destination) { $Destination = Join-Path $PSScriptRoot ('../releases/' + $taskVersion) }
 New-Item -ItemType Directory -Path $Destination -Force | Out-Null
 $taskName = "digital-workbench-$taskVersion.apk"
 $taskTarget = Join-Path $Destination $taskName

@@ -18,7 +18,7 @@ const source=fs.readFileSync(filename,'utf8')
 const {descriptor,errors}=parse(source,{filename:filename.pathname})
 assert.deepEqual(errors,[])
 const exposed='host,failure,partInfo,labels,expanded,restoredParts,selectedSystem,selectedPart,selectedInfo,selectedGroup,selectionState,systemRows,timelinePercent,drawer,toggleDrawer,collapsedGroups,hiddenParts,labelsEnabled,autoRotate,viewMode,sectionEnabled,sectionPosition,playing,explosionAmount,groupCount,groupAction,toggleGroup,togglePartVisibility,showAllParts,toggleSection,setSectionPosition,toggleLabels,toggleRotation,setView,expandAll,resetAssembly,inspect,inspectSystem,clearSelection,scrubAssembly,resize,get parts(){return parts},get model(){return model},get camera(){return camera},get controls(){return controls},get renderer(){return renderer}'
-const instrumented=parse(source.replace('</script>',`defineExpose({${exposed}})\n</script>`),{filename:filename.pathname}).descriptor
+const instrumented=parse(source.replace('</script>',`defineExpose({${exposed},toggleFreeView})\n</script>`),{filename:filename.pathname}).descriptor
 const compiled=compileScript(instrumented,{id:'agv-workbench-test',inlineTemplate:true})
 assert.ok(compiled.content.includes('__expose('),'test exposure must not silently stop instrumenting the real setup')
 const executable=compiled.content
@@ -49,7 +49,7 @@ function harness(props={family:'latent',variant:'old'},options={}){
   }
   const context=vm.createContext({
     Vue:{...Vue,onMounted:fn=>mounted.push(fn),onBeforeUnmount:fn=>unmounted.push(fn)},
-    useModelFullscreen:()=>({fullscreen:Vue.ref(false),toggle(){},close:async()=>{}}),THREE:{...THREE,WebGLRenderer:Renderer},OrbitControls:Controls,buildVehicleModel,modelTitle,modelSurfaceAnchor,...presentation,...workbench,
+    useModelFullscreen:()=>({fullscreen:Vue.ref(false),toggle(){},close:async()=>{}}),THREE:{...THREE,WebGLRenderer:Renderer},OrbitControls:Controls,FreeModelControls:Controls,buildVehicleModel,modelTitle,modelSurfaceAnchor,...presentation,...workbench,
     document:fakeDocument,window:{devicePixelRatio:2,matchMedia:()=>({matches:!!options.reducedMotion})},
     ResizeObserver:Observer,IntersectionObserver:Observer,
     requestAnimationFrame:fn=>{frames.set(++id,fn);return id},cancelAnimationFrame:key=>frames.delete(key)
@@ -64,6 +64,27 @@ function harness(props={family:'latent',variant:'old'},options={}){
   return {s:api,frames,step,cleanup,materials,canvasEvents,documentEvents,observers,fakeDocument,html:()=>renderToString(Vue.createSSRApp({render:()=>render({},[])})),get renders(){return renderCalls},get cleaned(){return removed&&rendererDisposed&&contextLost}}
 }
 const positions=s=>s.parts.map(part=>[part.name,...part.position.toArray()])
+
+test('360 input wakes a resting viewer and zoom stays outside until the body is opened',()=>{
+  const h=harness(),s=h.s
+  try{
+    h.step(2);s.toggleFreeView();h.step(2)
+    assert.equal(h.frames.size,0)
+    s.controls.target.set(0,.22,0)
+    s.camera.position.set(.35,.22,0)
+    s.controls._dragging=true
+    s.controls.listeners.get('start')()
+    h.step()
+    assert.ok(s.camera.position.x>.686+s.camera.near)
+    assert.equal(h.frames.size,1,'continue polling input during a drag')
+    s.controls._dragging=false;h.step()
+    assert.equal(h.frames.size,0,'stop polling after input settles')
+    s.toggleSection();s.camera.position.set(.35,.22,0);h.step()
+    assert.equal(s.camera.position.x,.35,'section mode allows an internal close-up')
+    s.toggleSection();h.step()
+    assert.ok(s.camera.position.x>.686+s.camera.near)
+  }finally{h.cleanup()}
+})
 
 for(const props of [{family:'latent',variant:'old'},{family:'latent',variant:'new'},{family:'counterweight',variant:'old'},{family:'flipping',variant:'old'}]){
   test(`${props.family}/${props.variant} compiled workbench controls and resource lifecycle`,async()=>{

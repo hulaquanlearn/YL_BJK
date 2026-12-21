@@ -1,11 +1,11 @@
 <template>
- <button type="button" class="app-fire-issue-card" :aria-label="identity+' · '+f.issueStatus(issue.status)+' · '+problem+' · 上报人：'+reporter" @click="$emit('open',issue.assets?.length===1?issue.assets[0].id:'')">
-  <header><strong>{{ identity }}</strong><span :class="issue.status">{{ f.issueStatus(issue.status) }}</span></header>
+ <button type="button" class="app-fire-issue-card" :aria-label="identity+' · '+'异常'+' · '+problem+' · 点检人：'+reporter" @click="$emit('open',issue.assets?.length===1?issue.assets[0].id:'')">
+  <header><strong>{{ identity }}</strong></header>
   <p class="app-fire-issue-problem"><span>异常</span><strong>{{ problem }}</strong></p>
   <p class="app-fire-issue-location"><el-icon><Location /></el-icon><span>{{ location }}</span></p>
   <img v-if="cover && f.photoUrls[cover.id]" class="app-fire-issue-photo" :src="f.photoUrls[cover.id]" :alt="photoLabel" />
   <small v-else>{{ cover ? photoLabel+' · 点击查看详情' : '暂无'+photoLabel }}</small>
-  <footer><span>上报人 {{ reporter }}</span><time>{{ f.time(issue.createdAt) }}</time></footer>
+  <footer><span>点检人 {{ reporter }}</span><time>{{ issue.actualCheckedAt ? f.time(issue.actualCheckedAt) : '—' }}</time></footer>
  </button>
 </template>
 <script setup>

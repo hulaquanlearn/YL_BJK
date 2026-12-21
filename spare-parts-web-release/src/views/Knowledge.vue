@@ -2,30 +2,28 @@
   <div class="knowledge-page">
     <div v-if="!appAssistantPage" class="knowledge-layout">
       <aside v-if="!nativeAndroid" class="knowledge-sidebar knowledge-library-rail" aria-label="知识分类">
-        <nav class="knowledge-library-navigator" aria-label="知识资料库">
-          <div v-for="(label, key) in desktopLibraries" :key="key" class="knowledge-library-group" :class="{'is-open':filters.library===key}">
-            <div class="knowledge-library-row">
-              <button type="button" class="knowledge-library-button" :aria-expanded="filters.library===key"
-                :aria-controls="filters.library===key ? 'knowledge-library-'+key : undefined"
-                :aria-current="filters.library===key && !filters.category && !filters.referenceFamily ? 'true' : undefined" @click="openLibrarySection(key)">
-                <el-icon aria-hidden="true"><ArrowRight /></el-icon><span>{{ label }}</span>
-              </button>
-              <button v-if="key==='maintenance' && filters.library===key && $showControl(canMaintain)" type="button" class="knowledge-category-settings"
-                aria-label="维保知识分类配置" title="维保知识分类配置" @click="openStageManager"><el-icon aria-hidden="true"><Setting /></el-icon></button>
-            </div>
-            <div v-if="filters.library===key" :id="'knowledge-library-'+key" class="knowledge-library-children">
-              <template v-if="key==='parts'">
-                <button v-for="family in spareDocumentFamilies" :key="family" type="button" class="knowledge-category-button"
-                  :aria-pressed="filters.referenceFamily===family" @click="selectReferenceFamily(family)"><span>{{ family }}</span></button>
-              </template>
-              <template v-else>
-                <button v-for="item in categories" :key="item.category" type="button" class="knowledge-category-button"
-                  :aria-pressed="filters.category===item.category" @click="setCategory(item.category)"><span>{{ item.category }}</span><b>{{ item.total }}</b></button>
-              </template>
-            </div>
-          </div>
-        </nav>
-        <div class="sidebar-foot"><el-icon><View /></el-icon>累计查阅 {{ stats.views }} 次</div>
+        <KnowledgeNavigation :navigation="navigation" :library="filters.library" :category="filters.category" :family="filters.referenceFamily" :counts="categories" :views="stats.views" :can-manage="isAdmin" :can-configure="canMaintain" :own-fault-only="ownFaultOnly" @select="selectNavigation" @configure="loadNavigationOptions" @updated="navigationUpdated">
+          <template #options><section v-loading="navigationOptionsLoading"><el-alert v-if="navigationOptionsError" :title="navigationOptionsError" type="error" :closable="false"/><p class="stage-tip">本页工序与标签按各自的新增、保存按钮立即生效，不使用“保存入口与分类”。</p>
+      <el-select v-model="stageWorkshopCode" :disabled="!isAdmin" style="width:100%;margin-bottom:12px" @change="loadManagerData"><el-option v-for="item in managerWorkshops" :key="item.code" :label="item.name" :value="item.code"/></el-select>
+      <template v-if="stageWorkshopCode!=='qu_making'">
+      <h3 class="manager-heading">工序 / 区域</h3>
+      <div class="stage-create"><el-input v-write v-model="newStage.name" maxlength="80" placeholder="新增工序或区域名称" @keyup.enter="addStage"/><el-input-number v-write v-model="newStage.sortOrder" :min="0" :max="99999"/><el-button v-write type="primary" :loading="stageSaving" @click="addStage">新增</el-button></div>
+      <div class="stage-list">
+        <div v-for="item in stageRows" :key="item.id" class="stage-row">
+          <el-input v-write v-model="item.name" maxlength="80"/>
+          <el-input-number v-write v-model="item.sortOrder" :min="0" :max="99999"/>
+          <el-switch v-write v-model="item.enabled" inline-prompt active-text="启用" inactive-text="停用"/>
+          <el-button v-write :loading="item.saving" @click="saveStage(item)">保存</el-button>
+          <el-button v-if="!nativeAndroid" v-write type="danger" plain @click="deleteStage(item)">删除</el-button>
+        </div>
+      </div>
+      <div class="stage-footer"><p class="stage-tip">停用后不会再出现在上传选择框中，已有资料的工序信息仍会保留。</p><el-button v-write type="primary" :loading="stageSaving" @click="saveAllStages">一键保存全部</el-button></div>
+      </template>
+      <el-divider />
+      <div class="manager-section is-tags"><div><h3>常用标签</h3></div><div class="tag-create"><el-input v-write v-model="newTag" maxlength="60" placeholder="输入常用标签" @keyup.enter="addTag"/><el-button v-write type="primary" :loading="tagSaving" @click="addTag">新增标签</el-button></div></div>
+      <div class="managed-tags"><el-tag v-write v-for="item in tagRows" :key="item.id" closable effect="plain" @close="removeTag(item)">{{ item.name }}</el-tag><el-empty v-if="!tagRows.length" :image-size="42" description="当前车间还没有常用标签"/></div>
+          </section></template>
+        </KnowledgeNavigation>
       </aside>
       <main class="knowledge-main">
         <section v-if="!nativeAndroid" class="knowledge-filter" aria-label="搜索知识">
@@ -37,10 +35,10 @@
           </template>
           <el-button :loading="loading" @click="search">查询</el-button><el-button v-if="appFilterCount || filters.search" text @click="reset">重置</el-button><el-button v-if="canUseAssistant" class="knowledge-ai-entry" text @click="openAssistant()"><el-icon><ChatDotRound /></el-icon>问 AI</el-button>
         </section>
-        <div v-if="!nativeAndroid && filters.category" class="active-filters"><span>当前筛选</span><el-tag v-if="filters.category" closable @close="setCategory('')">{{ filters.category }}</el-tag></div>
+        <div v-if="!nativeAndroid && filters.category" class="active-filters"><span>当前筛选</span><el-tag v-if="filters.category" closable @close="setCategory('')">{{ categoryDisplayLabel(filters.category) }}</el-tag></div>
         <section v-if="nativeAndroid" class="app-knowledge-tools" aria-label="查找知识">
           <nav v-if="!ownFaultOnly" class="app-library-tabs" aria-label="知识资料库">
-            <button v-for="(label,key) in libraries" :key="key" type="button" :aria-pressed="filters.library===key" @click="setLibrary(key)">{{label}}</button>
+            <button v-for="item in appEntries" :key="item.id" type="button" :aria-pressed="activeNavigationEntry?.id===item.id" @click="selectNavigation({entryId:item.id,source:item.source,category:'',family:''})">{{item.label}}</button>
           </nav>
           <form class="app-knowledge-search" @submit.prevent="search">
             <el-input v-model="filters.search" clearable :placeholder="searchPlaceholder" aria-label="搜索知识" @clear="search"><template #prefix><el-icon><Search /></el-icon></template></el-input>
@@ -52,10 +50,10 @@
             <el-button v-if="canUseAssistant" class="knowledge-ai-entry" @click="openAssistant()">问 AI</el-button>
           </div>
           <div v-show="appFiltersOpen" id="app-knowledge-filters" class="app-knowledge-filters">
-            <label>分类<el-select :model-value="filters.category" aria-label="分类" placeholder="全部分类" @change="setCategory"><el-option label="全部分类" value=""/><el-option v-for="item in appCategories" :key="item" :label="item" :value="item"/></el-select></label>
+            <label v-if="filters.library!=='parts'">分类<el-select :model-value="filters.category" aria-label="分类" placeholder="全部分类" @change="setCategory"><el-option label="全部分类" value=""/><el-option v-for="item in appCategories" :key="item.value" :label="item.label" :value="item.value"/></el-select></label>
             <label v-if="!ownFaultOnly">车间<el-select v-model="filters.workshopCode" aria-label="车间" placeholder="全部车间" @change="workshopChanged"><el-option label="全部车间" value=""/><el-option v-for="item in workshops" :key="item.code" :label="item.name" :value="item.code"/></el-select></label>
             <el-button @click="reset">清除筛选</el-button>
-            <div v-if="filters.library==='parts'" class="app-spare-filters" aria-label="备件资料筛选"><el-select v-model="filters.referenceFamily" clearable placeholder="全部部件类别" @change="search"><el-option v-for="item in spareDocumentFamilies" :key="item" :label="item" :value="item"/></el-select><el-select v-model="filters.documentKind" clearable placeholder="全部文件类型" @change="search"><el-option v-for="item in spareDocumentKinds" :key="item" :label="item" :value="item"/></el-select><el-select v-model="filters.referenceManufacturer" filterable clearable placeholder="全部厂家" @change="search"><el-option v-for="item in referenceManufacturers" :key="item" :label="item" :value="item"/></el-select></div>
+            <div v-if="filters.library==='parts'" class="app-spare-filters" aria-label="备件资料筛选"><el-select v-model="filters.referenceFamily" clearable placeholder="全部部件类别" @change="search"><el-option v-for="item in referenceFamilyOptions" :key="item.value" :label="item.label" :value="item.value"/></el-select><el-select v-model="filters.documentKind" clearable placeholder="全部文件类型" @change="search"><el-option v-for="item in spareDocumentKinds" :key="item" :label="item" :value="item"/></el-select><el-select v-model="filters.referenceManufacturer" filterable clearable placeholder="全部厂家" @change="search"><el-option v-for="item in referenceManufacturers" :key="item" :label="item" :value="item"/></el-select></div>
           </div>
         </section>
     <section class="knowledge-content">
@@ -71,7 +69,7 @@
               <dt>措施</dt><dd>{{pair.action || '待核'}}</dd>
             </dl>
           </section><p v-else-if="documentSummary(item)">{{ documentSummary(item) }}</p>
-          <div class="card-meta"><span><el-icon><FolderOpened /></el-icon>{{ item.referenceMetadata?.family || item.category }}</span><span v-if="item.referenceMetadata?.manufacturer">{{item.referenceMetadata.manufacturer}} · {{item.referenceMetadata.documentKind}}</span><span v-if="item.processStage&&item.processStage!==item.category"><el-icon><Guide /></el-icon>{{ item.processStage }}</span><span v-if="item.equipmentName"><el-icon><SetUp /></el-icon>{{ equipmentSummary(item.equipmentName).name }}</span><span v-if="item.tags?.length" class="inline-tags"><el-tag v-for="tag in item.tags.slice(0,3)" :key="tag" size="small" effect="plain">{{ tag }}</el-tag></span></div>
+          <div class="card-meta"><span><el-icon><FolderOpened /></el-icon>{{ categoryDisplayLabel(item.referenceMetadata?.family || item.category,item) }}</span><span v-if="item.referenceMetadata?.manufacturer">{{item.referenceMetadata.manufacturer}} · {{item.referenceMetadata.documentKind}}</span><span v-if="item.processStage&&item.processStage!==item.category"><el-icon><Guide /></el-icon>{{ item.processStage }}</span><span v-if="item.equipmentName"><el-icon><SetUp /></el-icon>{{ equipmentSummary(item.equipmentName).name }}</span><span v-if="item.tags?.length" class="inline-tags"><el-tag v-for="tag in item.tags.slice(0,3)" :key="tag" size="small" effect="plain">{{ tag }}</el-tag></span></div>
           <footer><span v-if="item.uploadedByName">{{ item.uploadedByName }}</span><span><el-tag v-if="item.hasFile&&item.indexStatus==='failed'" size="small" :type="indexTagType(item.indexStatus)" effect="plain">{{ indexStatusLabel(item.indexStatus) }}</el-tag><el-icon><View /></el-icon>{{ item.viewCount }}<span v-if="item.hasFile" class="attachment-indicator"><el-icon><Paperclip /></el-icon>附件</span></span></footer>
         </article>
       </div>
@@ -103,12 +101,12 @@
       <el-form label-position="top" class="knowledge-editor-form" :disabled="submitting">
         <section class="knowledge-form-basics" aria-label="知识基本信息">
         <el-form-item label="所属车间 *"><el-select v-model="form.workshopCode" :disabled="!isAdmin" @change="formWorkshopChanged"><el-option v-for="item in editableWorkshops" :key="item.code" :label="item.name" :value="item.code"/></el-select></el-form-item>
-        <div class="form-grid"><el-form-item label="标题 *"><el-input v-model="form.title" maxlength="200" show-word-limit/></el-form-item><el-form-item label="分类 *"><el-select v-model="form.category" :filterable="form.entryType!=='fault'" :allow-create="form.entryType!=='fault'" default-first-option :placeholder="form.entryType==='fault'?'选择 AGV 或工作站':'选择或输入分类'"><el-option v-for="item in form.entryType==='fault'?maintenanceCategories:categoryOptions" :key="item" :label="item" :value="item"/></el-select></el-form-item></div>
-        <div class="form-grid"><el-form-item v-if="form.workshopCode!=='qu_making'||form.entryType!=='fault'" label="工序 / 区域"><el-select v-model="form.processStage" clearable filterable placeholder="选择已配置的工序/区域"><el-option v-for="item in activeStages" :key="item.id" :label="item.name" :value="item.name"/></el-select></el-form-item><el-form-item label="设备型号"><el-input v-model="form.equipmentName" clearable maxlength="150" placeholder="填写设备型号（选填）"/></el-form-item></div>
+        <div class="form-grid"><el-form-item label="标题 *"><el-input v-model="form.title" maxlength="200" show-word-limit/></el-form-item><el-form-item label="分类 *"><el-select v-model="form.category" :filterable="form.entryType!=='fault'" :allow-create="form.entryType!=='fault' && formCategorySource!=='parts'" default-first-option :placeholder="form.entryType==='fault'?'选择 AGV 或工作站':'选择或输入分类'"><el-option v-for="item in categoryOptions" :key="item.value" :label="item.label" :value="item.value"/></el-select></el-form-item></div>
+        <div class="form-grid"><el-form-item v-if="form.workshopCode!=='qu_making'||form.entryType!=='fault'" label="工序 / 区域"><el-select v-model="form.processStage" clearable filterable placeholder="选择已配置的工序/区域"><el-option v-if="form.processStage&&!formStageAvailable()" :label="form.processStage+'（已停用，请重选或清空）'" :value="form.processStage" disabled/><el-option v-for="item in activeStages" :key="item.id" :label="item.name" :value="item.name"/></el-select></el-form-item><el-form-item label="设备型号"><el-input v-model="form.equipmentName" clearable maxlength="150" placeholder="填写设备型号（选填）"/></el-form-item></div>
         <el-form-item label="标签"><el-select v-model="form.tagList" multiple filterable allow-create default-first-option placeholder="可选已有标签，也可输入后回车新增临时标签" :reserve-keyword="false" @change="updateTags"><el-option v-for="tag in tagSuggestions" :key="tag" :label="tag" :value="tag"/></el-select></el-form-item>
         </section>
         <section class="knowledge-form-content" aria-label="知识内容与附件">
-        <section v-if="form.category==='备件资料'" class="reference-metadata-editor" aria-label="备件资料分类与来源"><el-form-item label="适用范围"><el-select v-model="form.referenceMetadata.applicability"><el-option label="各车间通用资料" value="shared"/><el-option label="所属车间专用资料" value="workshop"/></el-select></el-form-item><div class="form-grid"><el-form-item label="部件类别"><el-select v-model="form.referenceMetadata.family"><el-option v-for="item in spareDocumentFamilies" :key="item" :label="item" :value="item"/></el-select></el-form-item><el-form-item label="文件类型"><el-select v-model="form.referenceMetadata.documentKind"><el-option v-for="item in spareDocumentKinds" :key="item" :label="item" :value="item"/></el-select></el-form-item></div><div class="form-grid"><el-form-item label="厂家"><el-input v-model="form.referenceMetadata.manufacturer" maxlength="100"/></el-form-item><el-form-item label="适用型号 / 系列"><el-select v-model="form.referenceMetadata.models" multiple filterable allow-create default-first-option placeholder="输入完整型号后回车"/></el-form-item></div><el-form-item label="原始来源链接"><el-input v-model="form.referenceMetadata.sourceUrl" maxlength="1500" placeholder="https://..."/></el-form-item><div class="form-grid"><el-form-item label="资料版本"><el-input v-model="form.referenceMetadata.documentVersion" maxlength="160"/></el-form-item><el-form-item label="参考页"><el-input v-model="form.referenceMetadata.sourcePages" maxlength="160" placeholder="例如 PDF第3页 / 印刷第39页"/></el-form-item></div><el-form-item label="资料核实状态"><el-select v-model="form.referenceMetadata.verification"><el-option v-for="(label,value) in referenceStatusLabels" :key="value" :label="label" :value="value"/></el-select></el-form-item><el-form-item label="已核实范围"><el-input v-model="form.referenceMetadata.verifiedScope" type="textarea" :rows="2" maxlength="2000"/></el-form-item><el-form-item label="未核实部位 / 版本或品牌差异"><el-input v-model="form.referenceMetadata.limitations" type="textarea" :rows="2" maxlength="2000"/></el-form-item></section>
+        <section v-if="form.category==='备件资料'" class="reference-metadata-editor" aria-label="备件资料分类与来源"><el-form-item label="适用范围"><el-select v-model="form.referenceMetadata.applicability"><el-option label="各车间通用资料" value="shared"/><el-option label="所属车间专用资料" value="workshop"/></el-select></el-form-item><div class="form-grid"><el-form-item label="部件类别"><el-select v-model="form.referenceMetadata.family"><el-option v-for="item in referenceFamilyOptions" :key="item.value" :label="item.label" :value="item.value"/></el-select></el-form-item><el-form-item label="文件类型"><el-select v-model="form.referenceMetadata.documentKind"><el-option v-for="item in spareDocumentKinds" :key="item" :label="item" :value="item"/></el-select></el-form-item></div><div class="form-grid"><el-form-item label="厂家"><el-input v-model="form.referenceMetadata.manufacturer" maxlength="100"/></el-form-item><el-form-item label="适用型号 / 系列"><el-select v-model="form.referenceMetadata.models" multiple filterable allow-create default-first-option placeholder="输入完整型号后回车"/></el-form-item></div><el-form-item label="原始来源链接"><el-input v-model="form.referenceMetadata.sourceUrl" maxlength="1500" placeholder="https://..."/></el-form-item><div class="form-grid"><el-form-item label="资料版本"><el-input v-model="form.referenceMetadata.documentVersion" maxlength="160"/></el-form-item><el-form-item label="参考页"><el-input v-model="form.referenceMetadata.sourcePages" maxlength="160" placeholder="例如 PDF第3页 / 印刷第39页"/></el-form-item></div><el-form-item label="资料核实状态"><el-select v-model="form.referenceMetadata.verification"><el-option v-for="(label,value) in referenceStatusLabels" :key="value" :label="label" :value="value"/></el-select></el-form-item><el-form-item label="已核实范围"><el-input v-model="form.referenceMetadata.verifiedScope" type="textarea" :rows="2" maxlength="2000"/></el-form-item><el-form-item label="未核实部位 / 版本或品牌差异"><el-input v-model="form.referenceMetadata.limitations" type="textarea" :rows="2" maxlength="2000"/></el-form-item></section>
         <template v-if="form.entryType==='document'">
           <el-form-item label="资料摘要"><el-input v-model="form.summary" type="textarea" :rows="3" maxlength="1000" show-word-limit placeholder="说明资料用途和适用范围，便于检索"/></el-form-item>
           <el-form-item v-if="editingId&&detail?.hasFile" label="附件显示名"><el-input v-model="form.originalFilename" maxlength="255"/><small class="field-help">可修正历史乱码文件名，必须保留原扩展名。</small></el-form-item>
@@ -126,27 +124,7 @@
       <template #footer><el-button :disabled="submitting" @click="closeEditor">取消</el-button><el-button v-if="!nativeAndroid" v-write type="primary" :loading="submitting" @click="submit">{{ submitting ? `正在处理 ${uploadProgress}%` : (editingId?'保存修订':'提交知识') }}</el-button></template>
     </el-dialog>
 
-    <el-dialog v-model="stageVisible" title="知识选项配置" width="min(760px,94vw)">
-      <el-select v-model="stageWorkshopCode" :disabled="!isAdmin" style="width:100%;margin-bottom:12px" @change="loadManagerData"><el-option v-for="item in managerWorkshops" :key="item.code" :label="item.name" :value="item.code"/></el-select>
-      <h3 class="manager-heading">工序 / 区域</h3>
-      <div v-if="stageWorkshopCode==='qu_making'" class="managed-tags"><el-tag v-for="item in maintenanceCategories" :key="item" effect="plain">{{item}}</el-tag></div>
-      <template v-else>
-      <div class="stage-create"><el-input v-write v-model="newStage.name" maxlength="80" placeholder="新增工序或区域名称" @keyup.enter="addStage"/><el-input-number v-write v-model="newStage.sortOrder" :min="0" :max="99999"/><el-button v-write type="primary" :loading="stageSaving" @click="addStage">新增</el-button></div>
-      <div class="stage-list">
-        <div v-for="item in stageRows" :key="item.id" class="stage-row">
-          <el-input v-write v-model="item.name" maxlength="80"/>
-          <el-input-number v-write v-model="item.sortOrder" :min="0" :max="99999"/>
-          <el-switch v-write v-model="item.enabled" inline-prompt active-text="启用" inactive-text="停用"/>
-          <el-button v-write :loading="item.saving" @click="saveStage(item)">保存</el-button>
-          <el-button v-if="!nativeAndroid" v-write type="danger" plain @click="deleteStage(item)">删除</el-button>
-        </div>
-      </div>
-      <div class="stage-footer"><p class="stage-tip">停用后不会再出现在上传选择框中，已有资料的工序信息仍会保留。</p><el-button v-write type="primary" :loading="stageSaving" @click="saveAllStages">一键保存全部</el-button></div>
-      </template>
-      <el-divider />
-      <div class="manager-section is-tags"><div><h3>常用标签</h3></div><div class="tag-create"><el-input v-write v-model="newTag" maxlength="60" placeholder="输入常用标签" @keyup.enter="addTag"/><el-button v-write type="primary" :loading="tagSaving" @click="addTag">新增标签</el-button></div></div>
-      <div class="managed-tags"><el-tag v-write v-for="item in tagRows" :key="item.id" closable effect="plain" @close="removeTag(item)">{{ item.name }}</el-tag><el-empty v-if="!tagRows.length" :image-size="42" description="当前车间还没有常用标签"/></div>
-    </el-dialog>
+
 
     <el-dialog v-model="detailVisible" class="knowledge-detail-dialog" width="min(760px,94vw)" align-center append-to-body destroy-on-close @closed="detailRequest++;detailLoading=false" :title="detail?.title || detailTarget?.title || '资料详情'">
       <p v-if="detailLoading" role="status">正在加载资料…</p><div v-else-if="detailError" role="alert" class="knowledge-detail-error">{{detailError}}<el-button text @click="openDetail(detailTarget)">重试</el-button></div><div v-else-if="detail" class="knowledge-detail">
@@ -157,7 +135,7 @@
             <small>{{ formatSize(detail.fileSize) }}</small>
           </div>
           <div class="detail-file-actions">
-            <el-button type="primary" :loading="previewLoading" @click="openPreview(detail)">在线阅读</el-button>
+            <el-button type="primary" @click="openPreview(detail)">在线阅读</el-button>
             <el-button plain :loading="downloading" @click="download(detail)"><el-icon><Download /></el-icon>下载</el-button>
           </div>
         </div>
@@ -167,10 +145,10 @@
           <section v-if="documentSummary(detail)" class="detail-document-summary"><div class="md-content" v-html="renderMd(documentSummary(detail))"></div></section>
           <section v-if="!detail.hasFile && detail.contentText" class="detail-document-text"><div class="md-content" v-html="renderMd(detail.contentText)"></div></section>
         </template>
-        <details class="detail-information">
+        <details v-if="detail.entryType==='fault'" class="fault-information">
           <summary>资料信息</summary>
           <dl>
-            <div v-if="detail.category"><dt>分类</dt><dd>{{ detail.category }}</dd></div>
+            <div v-if="detail.category"><dt>分类</dt><dd>{{ categoryDisplayLabel(detail.category,detail) }}</dd></div>
             <div v-if="detail.processStage&&detail.processStage!==detail.category"><dt>工序</dt><dd>{{ detail.processStage }}</dd></div>
             <div v-if="detail.equipmentName"><dt>设备</dt><dd>{{ equipmentSummary(detail.equipmentName).name }}<details v-if="equipmentSummary(detail.equipmentName).vehicles.length"><summary>涉及车号（{{equipmentSummary(detail.equipmentName).vehicles.length}}）</summary>{{equipmentSummary(detail.equipmentName).vehicles.join('、')}}</details></dd></div>
             <div v-if="detail.tags?.length"><dt>标签</dt><dd>{{ detail.tags.join('、') }}</dd></div>
@@ -180,7 +158,6 @@
             <div><dt>查阅次数</dt><dd>{{ detail.viewCount ?? 0 }}</dd></div>
             <div v-if="detail.indexStatus === 'failed'"><dt>全文检索</dt><dd>暂不可用</dd></div>
           </dl>
-          <SpareDocumentInfo :metadata="detail.referenceMetadata" />
         </details>
       </div>
       <template v-if="detail && (canAskEntry(detail) || detail.canEditFault || $showControl(detail.canEdit))" #footer>
@@ -205,21 +182,23 @@
     <el-dialog v-model="historyVisible" title="修订历史" width="min(760px,94vw)"><el-alert :title="`当前版本 V${detail?.revisionNo||1}；下方是每次修改前自动保留的版本。`" type="info" :closable="false"/><div v-loading="historyLoading" class="revision-list"><article v-for="item in revisions" :key="item.revisionNo"><div><strong>V{{ item.revisionNo }} · {{ item.title }}</strong><small>{{ formatTime(item.createdAt) }} · {{ item.createdByName||'系统用户' }}<template v-if="item.originalFilename"> · {{ item.originalFilename }}</template></small><p v-if="item.changeSummary">{{ item.changeSummary }}</p></div><el-button v-write="detail?.canEdit" v-if="$showControl(detail?.canEdit)" plain @click="restoreRevision(item)">恢复为新版本</el-button></article><el-empty v-if="!historyLoading&&!revisions.length" :image-size="54" description="尚无历史修订"/></div></el-dialog>
     <el-dialog v-model="previewVisible" append-to-body class="knowledge-file-reader"
       :class="{ 'is-pdf-preview': previewKind === 'pdf', 'is-reader-fullscreen': previewFullscreen }"
-      :title="detail?.originalFilename || '在线阅读'" width="min(1180px,96vw)" top="3vh"
-      :fullscreen="previewFullscreen" destroy-on-close @closed="closePreview">
+      :title="previewItem?.originalFilename || '在线阅读'" width="min(1180px,96vw)" top="3vh"
+      :fullscreen="previewFullscreen" destroy-on-close @close="closePreview">
       <el-alert v-if="previewNotice" :title="previewNotice" type="warning" :closable="false" show-icon />
       <div class="file-preview" :class="{ 'is-pdf': previewKind === 'pdf' }">
-        <el-image v-if="previewKind === 'image'" :src="previewUrl" :preview-src-list="[previewUrl]" alt="资料预览，点击放大" fit="contain" preview-teleported />
+        <p v-if="previewLoading" class="preview-status" role="status">正在打开资料…</p>
+        <p v-else-if="previewError" class="preview-status" role="alert">{{previewError}} <el-button text @click="openPreview(previewItem)">重试</el-button></p>
+        <el-image v-else-if="previewKind === 'image'" :src="previewUrl" :preview-src-list="[previewUrl]" alt="资料预览，点击放大" fit="contain" preview-teleported />
         <video v-else-if="previewKind === 'video'" :src="previewUrl" controls />
         <audio v-else-if="previewKind === 'audio'" :src="previewUrl" controls />
-        <PdfReader v-else-if="previewKind === 'pdf'" :file="previewFile"
+        <PdfReader v-else-if="previewKind === 'pdf' && (previewLoadPdf || previewFile)" :file="previewFile" :load-file="previewLoadPdf"
           :fullscreen="previewFullscreen" allow-fullscreen @toggle-fullscreen="previewFullscreen = !previewFullscreen" />
-        <iframe v-else :src="previewUrl" title="资料在线预览" sandbox></iframe>
+        <iframe v-else-if="previewUrl" :src="previewUrl" title="资料在线预览" sandbox></iframe>
       </div>
       <template #footer>
         <template v-if="!previewFullscreen">
-          <el-button v-if="canEditAny" @click="openAssistant(detail)">问 AI</el-button>
-          <el-button @click="download(detail)">下载原文件</el-button>
+          <el-button v-if="canEditAny && previewItem" @click="openAssistant(previewItem)">问 AI</el-button>
+          <el-button v-if="previewItem" @click="download(previewItem)">下载原文件</el-button>
         </template>
       </template>
     </el-dialog>
@@ -230,6 +209,7 @@
 import FaultKnowledgeContent from '../components/FaultKnowledgeContent.vue'
 import KnowledgeAssistantContent from '../components/knowledge/KnowledgeAssistantContent.vue'
 import KnowledgeFaultEditor from '../components/knowledge/KnowledgeFaultEditor.vue'
+import KnowledgeNavigation from '../components/knowledge/KnowledgeNavigation.vue'
 import KnowledgeMaintenanceReview from '../components/knowledge/KnowledgeMaintenanceReview.vue'
 import {equipmentSummary,faultKnowledgeContent} from '../utils/fault-knowledge-content.mjs'
 import {isAppSurface} from '../app/surface.mjs'
@@ -238,9 +218,10 @@ import {useAppPullRefresh} from '../app/pull-refresh.mjs'
 // The compact knowledge pages are shared by Android, iOS and phone web apps.
 const nativeAndroid=isAppSurface()
 
-import PdfReader from '../components/PdfReader.vue'
+import PdfReader, { warmPdfReader } from '../components/PdfReader.vue'
 import { computed, onMounted, onBeforeUnmount, reactive, ref, watch } from 'vue'
-import SpareDocumentInfo from '../components/SpareDocumentInfo.vue'
+import {createKnowledgeNavigationState,navigationCategoryOptions,editorCategorySource,navigationCurrentEntry,navigationEntryOptions,navigationFilterOptions,navigationDisplayLabel,createKnowledgeOptionState} from '../utils/knowledge-navigation-state.mjs'
+import {clientPlatform} from '../utils/client-platform.mjs'
 import {spareDocumentFamilies,spareDocumentKinds,referenceStatusLabels,emptyReferenceMetadata} from '../utils/spare-documents.mjs'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { onBeforeRouteLeave, useRouter } from 'vue-router'
@@ -248,7 +229,7 @@ import { marked } from 'marked'
 import { knowledgeSection } from '../utils/knowledge-section.mjs'
 import DOMPurify from 'dompurify'
 import { chatKnowledgeAssistant, createKnowledgeEntry, createKnowledgeProcessStage, createKnowledgeTag, deleteKnowledgeEntry, deleteKnowledgeProcessStage, deleteKnowledgeTag, downloadKnowledgeFile, getKnowledgeEntries, getKnowledgeReferenceFacets, getKnowledgeEntry, getKnowledgeProcessStages, getKnowledgeRevision, getKnowledgeRevisions, getKnowledgeStats, getKnowledgeTags, previewKnowledgeFileResponse, reindexKnowledgeEntry, restoreKnowledgeRevision, saveKnowledgeProcessStages, updateKnowledgeEntry, updateKnowledgeProcessStage } from '../api'
-import { canEditAnyWorkshop, getUser, getToken, userWorkshopCode, isViewer } from '../auth'
+import { canEditAnyWorkshop, getUser, getToken, clearSession, userWorkshopCode, isViewer } from '../auth'
 import {maintenanceApi} from '../api-maintenance-records'
 import {knowledgeFaultApi} from '../api/knowledge-fault'
 
@@ -288,8 +269,10 @@ const workshops=[{code:'raw_grain',name:'原粮车间'},{code:'qu_making',name:'
 const ownWorkshop=userWorkshopCode()||'raw_grain'
 const editableWorkshops=isAdmin?workshops:workshops.filter(item=>item.code===ownWorkshop)
 const managerWorkshops=isViewer()?workshops:editableWorkshops
-const loading=ref(false), submitting=ref(false), downloading=ref(false), createVisible=ref(false), detailVisible=ref(false), stageVisible=ref(false), stageSaving=ref(false), uploadRef=ref()
+const loading=ref(false), submitting=ref(false), downloading=ref(false), createVisible=ref(false), detailVisible=ref(false), stageSaving=ref(false), uploadRef=ref()
 const previewVisible=ref(false),previewLoading=ref(false),previewUrl=ref(''),previewFile=ref(null),previewKind=ref('document'),previewNotice=ref('')
+const previewItem=ref(null),previewLoadPdf=ref(null),previewError=ref('')
+let previewDownload
 const previewFullscreen = ref(false)
 const editingId=ref(''),historyVisible=ref(false),historyLoading=ref(false),reindexing=ref(false),revisions=ref([])
 const aiQuestion=ref(''),aiLoading=ref(false),aiAnswer=ref(''),aiEvidence=ref([]),aiMessages=ref([]),aiContext=ref(null)
@@ -321,7 +304,7 @@ function selectMaintenanceType(type){
   maintenanceType.value=type
   maintenanceTypeChanged()
 }
-function assistantAuthChanged(){invalidateAssistant();if(appAssistantPage.value)returnFromKnowledgeAssistant(router)}
+function assistantAuthChanged(){navigation.authChanged();optionState.clearAll();createVisible.value=false;resetForm();invalidateAssistant();if(previewVisible.value)previewVisible.value=false;if(appAssistantPage.value)returnFromKnowledgeAssistant(router)}
 function assistantSessionKey(){const id=getUser()?.id;return id?'knowledge-chat:'+id+':'+(assistantMode.value==='maintenance'?'maintenance:'+maintenanceType.value+':':'')+(aiContext.value?aiContext.value.entryId+':'+aiContext.value.revisionNo:'library')+(aiContext.value?.cause?':cause:'+aiContext.value.cause:''):null}
 function saveAssistantConversation(){
   try{const key=assistantSessionKey();if(!key||typeof sessionStorage==='undefined')return;let turns=aiTurns.value.filter(t=>!t.pending).slice(-20);let record={schema:1,at:Date.now(),messages:aiMessages.value,turns};while(JSON.stringify(record).length>500000&&turns.length>1){turns=turns.slice(1);record.turns=turns}sessionStorage.setItem(key,JSON.stringify(record))}catch{}
@@ -347,14 +330,11 @@ const uploadProgress=ref(0), stageWorkshopCode=ref(ownWorkshop)
 const entries=ref([]), total=ref(0), detail=ref(null), selectedFile=ref(null), uploadFiles=ref([])
 const stats=reactive({total:0,documents:0,faults:0,views:0,categories:[]})
 const libraries={maintenance:'维保知识',equipment:'设备资料',parts:'备件资料'}
-const desktopLibraries=ownFaultOnly?{maintenance:libraries.maintenance}:libraries
 const requestedLibrary=query=>ownFaultOnly||query.library===undefined?'maintenance':Object.hasOwn(libraries,query.library)?query.library:'equipment'
-const libraryLabel=computed(()=>libraries[filters.library])
+const activeNavigationEntry=computed(()=>navigationCurrentEntry({items:navigation.items.value,source:filters.library,activeId:navigation.activeId.value})||(!Array.isArray(navigation.items.value)?{id:filters.library,source:filters.library,label:libraries[filters.library]}:undefined))
+const appEntries=computed(()=>navigationEntryOptions({items:navigation.items.value,libraries,ownFaultOnly}))
+const libraryLabel=computed(()=>activeNavigationEntry.value?.label||libraries[filters.library])
 const searchPlaceholder=computed(()=>filters.library==='maintenance'?'输入故障现象或原因':'搜索标题、设备或关键词')
-function libraryCategories(library,rows=defaultCategories){
- if(library==='maintenance')return [...maintenanceCategories]
- return rows.filter(category=>library==='parts'?category==='备件资料':category!=='备件资料'&&category!=='故障经验')
-}
 function faultPreview(item){const preview=item?.faultPreview;return {fault:typeof preview?.fault==='string'?preview.fault:String(item?.faultSymptom||''),pairs:Array.isArray(preview?.pairs)?preview.pairs.slice(0,2).map(pair=>({cause:typeof pair?.cause==='string'?pair.cause:'',action:typeof pair?.action==='string'?pair.action:''})):[]}}
 function showFaultPreview(item){
  const {fault}=faultPreview(item)
@@ -369,16 +349,27 @@ function documentSummary(item){
   .trim()
 }
 const filters=reactive({search:String(router.currentRoute.value.query.search||'').slice(0,100),workshopCode:ownFaultOnly?'raw_grain':'',faultField:'all',type:requestedLibrary(router.currentRoute.value.query)==='maintenance'?'fault':'document',library:requestedLibrary(router.currentRoute.value.query),category:'',referenceFamily:'',referenceManufacturer:'',documentKind:'',page:1,pageSize:24})
-const defaultCategories=['备件资料','工艺资料','设备资料','PLC程序','机器人程序','安全规范','操作规程','其他']
 const maintenanceCategories=['AGV','工作站']
-const categoryOptions=ref(libraryCategories(filters.library))
+const navigation=createKnowledgeNavigationState({ref,ownFaultOnly,getToken,getUser,clearSession,clientPlatform})
+const editingCategory=ref(''),editingEntryType=ref('')
 const referenceManufacturers=ref([])
 const categories=ref([]), activeStages=ref([]), stageRows=ref([])
 const tagSuggestions=ref([])
 const tagRows=ref([]), newTag=ref(''), tagSaving=ref(false)
 const newStage=reactive({name:'',sortOrder:100})
-const emptyForm=()=>({workshopCode:filters.workshopCode||(isAdmin?'':ownWorkshop),entryType:filters.library==='maintenance'?'fault':'document',title:'',category:filters.library==='parts'?'备件资料':filters.category||(filters.library==='maintenance'?'':'设备资料'),referenceMetadata:emptyReferenceMetadata(),processStage:'',equipmentName:'',summary:'',tags:'',tagList:[],faultSymptom:'',faultCause:'',solution:'',preventiveAction:'',originalFilename:''})
+const knowledgeSession=()=>JSON.stringify([getToken(),getUser()])
+let editorLoad=0
+const optionState=createKnowledgeOptionState({getSession:knowledgeSession,isDisposed:()=>knowledgeDisposed,editorWorkshop:()=>form.workshopCode,managerWorkshop:()=>stageWorkshopCode.value,fetchStages:(...args)=>getKnowledgeProcessStages(...args),fetchTags:(...args)=>getKnowledgeTags(...args),
+ publishStages:(rows,manage)=>{const mapped=rows.map(item=>({...item,enabled:item.status==='active',saving:false}));if(manage)stageRows.value=mapped;else activeStages.value=mapped.filter(item=>item.enabled)},
+ publishTags:(rows,manage)=>{if(manage)tagRows.value=rows;else tagSuggestions.value=rows.filter(item=>item.status==='active').map(item=>item.name)}
+})
+function invalidateEditorOptions(){editorLoad++;optionState.clearEditor()}
+function initialFormCategory(){const options=navigationCategoryOptions({items:navigation.items.value,source:filters.library,activeId:navigation.activeId.value});return options.some(item=>item.value===filters.category)?filters.category:options[0]?.value||''}
+const emptyForm=()=>({workshopCode:filters.workshopCode||(isAdmin?'':ownWorkshop),entryType:filters.library==='maintenance'?'fault':'document',title:'',category:initialFormCategory(),referenceMetadata:emptyReferenceMetadata(),processStage:'',equipmentName:'',summary:'',tags:'',tagList:[],faultSymptom:'',faultCause:'',solution:'',preventiveAction:'',originalFilename:''})
 const form=reactive(emptyForm())
+const formCategorySource=computed(()=>editorCategorySource(filters.library,form.entryType,editingId.value?editingCategory.value:''))
+const categoryOptions=computed(()=>navigationCategoryOptions({items:navigation.items.value,source:formCategorySource.value,activeId:navigation.activeId.value,legacy:editingId.value&&form.entryType===editingEntryType.value?editingCategory.value:''}))
+watch(()=>form.entryType,()=>{if(!createVisible.value)return;const options=categoryOptions.value;if(!options.some(item=>item.value===form.category))form.category=options[0]?.value||''})
 let editorBaseline='',editorCloseRequest=null
 function editorSnapshot(){return JSON.stringify({...form,file:selectedFile.value?{name:selectedFile.value.name,size:selectedFile.value.size,lastModified:selectedFile.value.lastModified}:null})}
 function editorDirty(){return createVisible.value&&editorSnapshot()!==editorBaseline}
@@ -390,11 +381,11 @@ async function approveEditorClose(){
   if(!editorCloseRequest)editorCloseRequest=ElMessageBox.confirm('内容尚未保存，离开后本次填写内容将丢失。是否放弃修改？','尚未保存',{type:'warning',confirmButtonText:'放弃修改',cancelButtonText:'继续编辑'}).then(()=>!submitting.value,()=>false).finally(()=>{editorCloseRequest=null})
   return editorCloseRequest
 }
-async function beforeEditorClose(done){if(await approveEditorClose())done()}
-async function closeEditor(){if(await approveEditorClose())createVisible.value=false}
+async function beforeEditorClose(done){if(await approveEditorClose()){invalidateEditorOptions();done()}}
+async function closeEditor(){if(await approveEditorClose()){invalidateEditorOptions();createVisible.value=false}}
 function beforeKnowledgeUnload(event){if(createVisible.value&&(submitting.value||editorDirty())){event.preventDefault();event.returnValue=''}}
 onBeforeRouteLeave(approveEditorClose)
-onBeforeUnmount(()=>{knowledgeDisposed=true;invalidateAssistant();detailRequest++;closePreview();window.removeEventListener('auth-changed',assistantAuthChanged);window.removeEventListener('beforeunload',beforeKnowledgeUnload)})
+onBeforeUnmount(()=>{knowledgeDisposed=true;optionState.clearAll();navigation.dispose();invalidateAssistant();detailRequest++;closePreview();window.removeEventListener('auth-changed',assistantAuthChanged);window.removeEventListener('beforeunload',beforeKnowledgeUnload)})
 
 async function loadStats(){
  const request=++statsRequest,workshopCode=filters.workshopCode,library=filters.library
@@ -403,34 +394,65 @@ async function loadStats(){
  Object.assign(stats,result.data||{})
  const counts=result.data?.categories||[]
  categories.value=library==='maintenance'?maintenanceCategories.map(category=>({category,total:counts.find(item=>item.category===category)?.total||0})):counts
- categoryOptions.value=libraryCategories(library,[...new Set([...defaultCategories,...categories.value.map(item=>item.category)])])
- tagSuggestions.value=result.data?.tags||[]
 }
-async function loadStages(includeDisabled=false,workshopCode=includeDisabled?stageWorkshopCode.value:form.workshopCode){const result=await getKnowledgeProcessStages(includeDisabled,workshopCode);const rows=(result.data||[]).map(item=>({...item,enabled:item.status==='active',saving:false}));if(includeDisabled)stageRows.value=rows;activeStages.value=rows.filter(item=>item.enabled)}
-async function loadTags(includeDisabled=false,workshopCode=includeDisabled?stageWorkshopCode.value:form.workshopCode){const result=await getKnowledgeTags(includeDisabled,workshopCode);const rows=result.data||[];if(includeDisabled)tagRows.value=rows;tagSuggestions.value=[...new Set([...tagSuggestions.value,...rows.filter(item=>item.status==='active').map(item=>item.name)])]}
+async function loadStages(includeDisabled=false,workshopCode=includeDisabled?stageWorkshopCode.value:form.workshopCode){return optionState.load('Stages',includeDisabled,workshopCode)}
+async function loadTags(includeDisabled=false,workshopCode=includeDisabled?stageWorkshopCode.value:form.workshopCode){return optionState.load('Tags',includeDisabled,workshopCode)}
+async function refreshManagedOptions(kind,workshopCode,session){
+ if(knowledgeDisposed||session!==knowledgeSession())return false
+ const tasks=[]
+ if(stageWorkshopCode.value===workshopCode)tasks.push(optionState.load(kind,true,workshopCode))
+ if(form.workshopCode===workshopCode)tasks.push(optionState.load(kind,false,workshopCode))
+ await Promise.all(tasks)
+ return !knowledgeDisposed&&session===knowledgeSession()
+}
 async function loadManagerData(){await Promise.all([loadStages(true),loadTags(true)])}
 let loadToken=0
 async function load(){const token=++loadToken;loading.value=true;try{const result=await getKnowledgeEntries({...filters,faultField:filters.library==='maintenance'?filters.faultField:undefined});if(knowledgeDisposed||token!==loadToken)return;entries.value=result.data||[];total.value=Number(result.total)||0}finally{if(token===loadToken)loading.value=false}}
-const appCategories=computed(()=>filters.library==='maintenance'?maintenanceCategories:[...new Set([...categories.value.map(item=>item.category),filters.category].filter(Boolean))])
+const appCategories=computed(()=>navigationFilterOptions({items:navigation.items.value,source:filters.library,activeId:navigation.activeId.value,categories:categories.value,legacy:filters.category}))
+const referenceFamilyOptions=computed(()=>navigationFilterOptions({items:navigation.items.value,source:'parts',activeId:navigation.activeId.value,families:spareDocumentFamilies}))
+function categoryDisplayLabel(value,item){const source=item?(item.category==='备件资料'?'parts':item.entryType==='fault'?'maintenance':'equipment'):filters.library;return navigationDisplayLabel({items:navigation.items.value,source,activeId:navigation.activeId.value,value})}
+async function navigationUpdated(){
+ const previous=navigation.activeId.value,entry=appEntries.value.find(item=>item.id===previous&&item.source===filters.library)||appEntries.value.find(item=>item.source===filters.library)||appEntries.value[0]
+ if(entry&&entry.source!==filters.library)return selectNavigation({entryId:entry.id,source:entry.source,category:'',family:''})
+ navigation.activeId.value=entry?.id||''
+ const allowed=new Set(navigationFilterOptions({items:navigation.items.value,source:filters.library,activeId:navigation.activeId.value}).map(item=>item.value))
+ const invalidCategory=filters.category&&(filters.library==='parts'?filters.category!=='备件资料':!allowed.has(filters.category))
+ const invalidFamily=filters.referenceFamily&&(filters.library!=='parts'||!allowed.has(filters.referenceFamily))
+ if(previous!==navigation.activeId.value||invalidCategory||invalidFamily){Object.assign(filters,{category:'',referenceFamily:'',referenceManufacturer:'',documentKind:'',page:1});await Promise.all([load(),loadStats()])}
+}
 const appFilterCount=computed(()=>[filters.faultField!=='all'&&filters.faultField,filters.category,filters.workshopCode,filters.referenceFamily,filters.documentKind,filters.referenceManufacturer].filter(Boolean).length)
 function setCategory(category){filters.category=category;filters.referenceFamily='';filters.referenceManufacturer='';filters.documentKind='';search()}
-function openLibrarySection(library){return library===filters.library?setCategory(''):setLibrary(library)}
-function selectReferenceFamily(family){filters.referenceFamily=filters.referenceFamily===family?'':family;search()}
-function applyLibrary(library){library=requestedLibrary({library});invalidateAssistant();reviewVisible.value=false;Object.assign(filters,{library,type:library==='maintenance'?'fault':'document',faultField:'all',category:'',referenceFamily:'',referenceManufacturer:'',documentKind:'',page:1});entries.value=[];total.value=0;Object.assign(stats,{total:0,documents:0,faults:0,views:0,categories:[]});categories.value=[];tagSuggestions.value=[];categoryOptions.value=libraryCategories(library)}
+let navigationSelection=0
+async function selectNavigation({source,category,family,entryId}){
+  if(entryId)navigation.activeId.value=entryId
+  const selection=++navigationSelection
+  if(source!==filters.library)await setLibrary(source)
+  if(selection!==navigationSelection||source!==filters.library||knowledgeDisposed)return
+  Object.assign(filters,{category,referenceFamily:family,referenceManufacturer:'',documentKind:'',page:1})
+  await load()
+}
+function applyLibrary(library){library=requestedLibrary({library});invalidateAssistant();reviewVisible.value=false;Object.assign(filters,{library,type:library==='maintenance'?'fault':'document',faultField:'all',category:'',referenceFamily:'',referenceManufacturer:'',documentKind:'',page:1});entries.value=[];total.value=0;Object.assign(stats,{total:0,documents:0,faults:0,views:0,categories:[]});categories.value=[]}
 async function setLibrary(library){library=requestedLibrary({library});if(library===filters.library)return;applyLibrary(library);await Promise.all([load(),loadStats(),router.replace({query:{...router.currentRoute.value.query,library:library==='maintenance'?undefined:library,entryId:undefined,search:filters.search||undefined}})])}
 function search(){filters.page=1;load()}
 function reset(){Object.assign(filters,{search:'',workshopCode:ownFaultOnly?'raw_grain':'',type:filters.library==='maintenance'?'fault':'document',faultField:'all',category:'',referenceFamily:'',referenceManufacturer:'',documentKind:'',page:1,pageSize:24});Promise.all([load(),loadStats()])}
 async function workshopChanged(){filters.page=1;filters.category='';await Promise.all([load(),loadStats()])}
 async function openCreate(){
-  editingId.value=''
+  if(submitting.value)return ElMessage.warning('正在提交知识，请稍后再打开编辑')
+  const intent=++editorLoad,session=knowledgeSession()
+  if(!navigation.items.value)await navigation.load()
+  if(knowledgeDisposed||intent!==editorLoad||session!==knowledgeSession())return
+  editingId.value='';editingCategory.value='';editingEntryType.value=''
   Object.assign(form,emptyForm())
+  if(form.category==='备件资料'){const options=referenceFamilyOptions.value;form.referenceMetadata.family=options.some(item=>item.value===filters.referenceFamily)?filters.referenceFamily:options.find(item=>item.value===form.referenceMetadata.family)?.value||options[0]?.value||''}
   selectedFile.value=null;uploadFiles.value=[];uploadProgress.value=0;markEditorClean()
   createVisible.value=true
-  if(!form.workshopCode){activeStages.value=[];return}
-  try{await Promise.all([loadStages(false,form.workshopCode),loadTags(false,form.workshopCode)])}catch{activeStages.value=[]}
+  if(!form.workshopCode){optionState.clearEditor();return}
+  try{await Promise.all([loadStages(false,form.workshopCode),loadTags(false,form.workshopCode)])}catch{ /* 当前请求已清空失效建议，保留表单填写内容 */ }
 }
 async function openEdit(item){
-  editingId.value=String(item.id)
+  if(submitting.value)return ElMessage.warning('正在提交知识，请稍后再打开编辑')
+  const intent=++editorLoad,session=knowledgeSession()
+  editingId.value=String(item.id);editingCategory.value=item.category||'';editingEntryType.value=item.entryType||'document'
   Object.assign(form,emptyForm(),{
     workshopCode:item.workshopCode||ownWorkshop,entryType:item.entryType||'document',title:item.title||'',
     category:item.category||'',processStage:item.processStage||'',equipmentName:item.equipmentName||'',
@@ -441,11 +463,11 @@ async function openEdit(item){
   selectedFile.value=null;uploadFiles.value=[];uploadProgress.value=0
   markEditorClean()
   await Promise.all([loadStages(false,form.workshopCode),loadTags(false,form.workshopCode)])
-  createVisible.value=true
+  if(!knowledgeDisposed&&intent===editorLoad&&session===knowledgeSession())createVisible.value=true
 }
-async function formWorkshopChanged(){form.processStage='';form.equipmentName='';form.tagList=[];form.tags='';await Promise.all([loadStages(false,form.workshopCode),loadTags(false,form.workshopCode)])}
+async function formWorkshopChanged(){invalidateEditorOptions();form.processStage='';form.equipmentName='';form.tagList=[];form.tags='';await Promise.all([loadStages(false,form.workshopCode),loadTags(false,form.workshopCode)])}
 function rawFile(file){const value=file?.raw||file;return typeof Blob!=='undefined'&&value instanceof Blob?value:null}
-function resetForm(){Object.assign(form,emptyForm());form.tagList=[];selectedFile.value=null;uploadFiles.value=[];uploadProgress.value=0;editingId.value='';uploadRef.value?.clearFiles();markEditorClean()}
+function resetForm(){invalidateEditorOptions();editingCategory.value='';editingEntryType.value='';Object.assign(form,emptyForm());form.tagList=[];selectedFile.value=null;uploadFiles.value=[];uploadProgress.value=0;editingId.value='';uploadRef.value?.clearFiles();markEditorClean()}
 function fileChanged(file,files=[]){
   const picked=rawFile(file)||rawFile(files.at(-1))
   if(!picked){selectedFile.value=null;uploadFiles.value=[];uploadRef.value?.clearFiles();return ElMessage.error('浏览器未能读取所选文件，请重新选择')}
@@ -454,31 +476,83 @@ function fileChanged(file,files=[]){
   uploadFiles.value=files.slice(-1)
 }
 function fileRemoved(_file,files=[]){uploadFiles.value=files;selectedFile.value=rawFile(files.at(-1))}
-async function openStageManager(){stageWorkshopCode.value=ownWorkshop;await loadManagerData();stageVisible.value=true}
-async function addStage(){if(!newStage.name.trim())return ElMessage.warning('请填写工序/区域名称');stageSaving.value=true;try{await createKnowledgeProcessStage({workshopCode:stageWorkshopCode.value,name:newStage.name.trim(),sortOrder:newStage.sortOrder});newStage.name='';newStage.sortOrder=100;await loadStages(true);ElMessage.success('已新增')}finally{stageSaving.value=false}}
-async function saveStage(item){if(!item.name.trim())return ElMessage.warning('名称不能为空');item.saving=true;try{await updateKnowledgeProcessStage(item.id,{name:item.name.trim(),sortOrder:item.sortOrder,status:item.enabled?'active':'disabled'});await loadStages(true);ElMessage.success('已保存')}finally{item.saving=false}}
-async function saveAllStages(){stageSaving.value=true;try{await saveKnowledgeProcessStages({workshopCode:stageWorkshopCode.value,items:stageRows.value.map(item=>({id:item.id,name:item.name.trim(),sortOrder:item.sortOrder,status:item.enabled?'active':'disabled'}))});await loadStages(true);ElMessage.success('全部配置已保存')}finally{stageSaving.value=false}}
-async function deleteStage(item){try{const usageCount=Number(item.usageCount)||0;await ElMessageBox.confirm(`确认删除工序"${item.name}"？${usageCount>0?`该工序下有 ${usageCount} 条知识，删除后相关知识的工序字段将被清空。`:''}`,'删除工序',{type:'warning',confirmButtonText:'确认删除'});await deleteKnowledgeProcessStage(item.id);await loadStages(true);ElMessage.success('已删除')}catch{ /* 用户取消 */ }}
-async function addTag(){if(!newTag.value.trim())return ElMessage.warning('请填写标签名称');tagSaving.value=true;try{await createKnowledgeTag({workshopCode:stageWorkshopCode.value,name:newTag.value.trim()});newTag.value='';await loadTags(true);ElMessage.success('标签已新增')}finally{tagSaving.value=false}}
-async function removeTag(item){try{await ElMessageBox.confirm(`从可选标签中删除“${item.name}”？已有知识上的标签文字会保留。`,'删除标签',{type:'warning'});await deleteKnowledgeTag(item.id);await loadTags(true);ElMessage.success('标签已删除')}catch{/* 用户取消 */}}
+const navigationOptionsLoading=ref(false),navigationOptionsError=ref('')
+async function loadNavigationOptions(){stageWorkshopCode.value=ownWorkshop;navigationOptionsLoading.value=true;navigationOptionsError.value='';try{await loadManagerData()}catch{navigationOptionsError.value='工序与标签加载失败，请重新打开此页重试'}finally{navigationOptionsLoading.value=false}}
+async function addStage(){if(!newStage.name.trim())return ElMessage.warning('请填写工序/区域名称');const workshopCode=stageWorkshopCode.value,session=knowledgeSession();stageSaving.value=true;try{await createKnowledgeProcessStage({workshopCode,name:newStage.name.trim(),sortOrder:newStage.sortOrder});if(!await refreshManagedOptions('Stages',workshopCode,session))return;newStage.name='';newStage.sortOrder=100;ElMessage.success('已新增')}finally{stageSaving.value=false}}
+async function saveStage(item){if(!item.name.trim())return ElMessage.warning('名称不能为空');const workshopCode=stageWorkshopCode.value,session=knowledgeSession();item.saving=true;try{await updateKnowledgeProcessStage(item.id,{name:item.name.trim(),sortOrder:item.sortOrder,status:item.enabled?'active':'disabled'});if(await refreshManagedOptions('Stages',workshopCode,session))ElMessage.success('已保存')}finally{item.saving=false}}
+async function saveAllStages(){const workshopCode=stageWorkshopCode.value,session=knowledgeSession();stageSaving.value=true;try{await saveKnowledgeProcessStages({workshopCode,items:stageRows.value.map(item=>({id:item.id,name:item.name.trim(),sortOrder:item.sortOrder,status:item.enabled?'active':'disabled'}))});if(await refreshManagedOptions('Stages',workshopCode,session))ElMessage.success('全部配置已保存')}finally{stageSaving.value=false}}
+async function deleteStage(item){const workshopCode=stageWorkshopCode.value,session=knowledgeSession();try{const usageCount=Number(item.usageCount)||0;await ElMessageBox.confirm(`确认删除工序"${item.name}"？${usageCount>0?`该工序下有 ${usageCount} 条知识，删除后相关知识的工序字段将被清空。`:''}`,'删除工序',{type:'warning',confirmButtonText:'确认删除'});if(knowledgeDisposed||session!==knowledgeSession())return;await deleteKnowledgeProcessStage(item.id);if(await refreshManagedOptions('Stages',workshopCode,session))ElMessage.success('已删除')}catch{ /* 用户取消 */ }}
+async function addTag(){if(!newTag.value.trim())return ElMessage.warning('请填写标签名称');const workshopCode=stageWorkshopCode.value,session=knowledgeSession();tagSaving.value=true;try{await createKnowledgeTag({workshopCode,name:newTag.value.trim()});if(!await refreshManagedOptions('Tags',workshopCode,session))return;newTag.value='';ElMessage.success('标签已新增')}finally{tagSaving.value=false}}
+async function removeTag(item){const workshopCode=stageWorkshopCode.value,session=knowledgeSession();try{await ElMessageBox.confirm(`从可选标签中删除“${item.name}”？已有知识上的标签文字会保留。`,'删除标签',{type:'warning'});if(knowledgeDisposed||session!==knowledgeSession())return;await deleteKnowledgeTag(item.id);if(await refreshManagedOptions('Tags',workshopCode,session))ElMessage.success('标签已删除')}catch{/* 用户取消 */}}
 function updateTags(val){form.tags=Array.isArray(val)?val.join(','):''}
+function formStageAvailable(){return !form.processStage||(form.workshopCode==='qu_making'?(form.entryType==='fault'||['AGV','工作站','AGV运维'].includes(form.processStage)):activeStages.value.some(item=>item.name===form.processStage))}
 async function submit(){
   if(submitting.value)return
   if(!canEditAny)return ElMessage.warning('当前账号不能提交知识')
   if(!editableWorkshops.some(item=>item.code===form.workshopCode))return ElMessage.warning('请选择知识所属车间')
   if(!form.title.trim()||!form.category.trim())return ElMessage.warning('请填写标题和分类')
+  if(!formStageAvailable())return ElMessage.warning('所选工序/区域已停用或不存在，请重新选择或清空')
   const pickedFile=selectedFile.value||rawFile(uploadFiles.value.at(-1))||rawFile(uploadRef.value?.uploadFiles?.at(-1))
   if(form.entryType==='document'&&!pickedFile&&!(editingId.value&&detail.value?.hasFile))return ElMessage.warning('请选择资料附件')
   if(form.entryType==='fault'&&(!form.faultSymptom.trim()||!form.solution.trim()))return ElMessage.warning('请填写故障现象和维修措施')
   const data=new FormData();Object.entries(form).forEach(([key,value])=>{if(key==='tagList')return;data.append(key,key==='referenceMetadata'?JSON.stringify(value):value)});if(pickedFile)data.append('file',pickedFile,pickedFile.name||'knowledge-upload.bin')
-  submitting.value=true;uploadProgress.value=0;try{const result=editingId.value?await updateKnowledgeEntry(editingId.value,data):await createKnowledgeEntry(data,event=>{if(event.total)uploadProgress.value=Math.min(99,Math.round(event.loaded*100/event.total))});uploadProgress.value=100;ElMessage.success(result.msg||(editingId.value?'知识已修订':'知识已提交'));const changedId=editingId.value;createVisible.value=false;await Promise.all([load(),loadStats()]);if(changedId){const refreshed=await getKnowledgeEntry(changedId);detail.value=refreshed.data}}finally{submitting.value=false}
+  const intent=editorLoad,session=knowledgeSession();submitting.value=true;uploadProgress.value=0;try{const result=editingId.value?await updateKnowledgeEntry(editingId.value,data):await createKnowledgeEntry(data,event=>{if(event.total)uploadProgress.value=Math.min(99,Math.round(event.loaded*100/event.total))});if(knowledgeDisposed||intent!==editorLoad||session!==knowledgeSession())return;uploadProgress.value=100;ElMessage.success(result.msg||(editingId.value?'知识已修订':'知识已提交'));const changedId=editingId.value;createVisible.value=false;invalidateEditorOptions();await Promise.all([load(),loadStats()]);if(changedId){const refreshed=await getKnowledgeEntry(changedId);if(!knowledgeDisposed&&session===knowledgeSession()&&String(detail.value?.id)===String(changedId))detail.value=refreshed.data}}finally{submitting.value=false}
 }
-async function openDetail(item){if(!item?.id||detailLoading.value&&detailTarget.value?.id===item.id)return;const request=++detailRequest;detailTarget.value=item;detailVisible.value=true;detailLoading.value=true;detailError.value='';detail.value=null;try{const result=await getKnowledgeEntry(item.id);if(knowledgeDisposed||request!==detailRequest)return;detail.value=result.data;item.viewCount=detail.value.viewCount}catch(e){if(!knowledgeDisposed&&request===detailRequest)detailError.value=e.response?.data?.msg||'资料加载失败，请重试'}finally{if(request===detailRequest)detailLoading.value=false}}
+const isPdfAttachment = item => /\.pdf$/i.test(item?.originalFilename || '')
+async function openDetail(item){if(!item?.id||detailLoading.value&&detailTarget.value?.id===item.id)return;const request=++detailRequest;detailTarget.value=item;detailVisible.value=true;detailLoading.value=true;detailError.value='';detail.value=null;try{const result=await getKnowledgeEntry(item.id);if(knowledgeDisposed||request!==detailRequest)return;detail.value=result.data;item.viewCount=detail.value.viewCount;if(isPdfAttachment(detail.value))void warmPdfReader().catch(()=>{})}catch(e){if(!knowledgeDisposed&&request===detailRequest)detailError.value=e.response?.data?.msg||'资料加载失败，请重试'}finally{if(request===detailRequest)detailLoading.value=false}}
 async function download(item){downloading.value=true;try{const blob=await downloadKnowledgeFile(item.id);const url=URL.createObjectURL(blob);const link=document.createElement('a');link.href=url;link.download=item.originalFilename||'知识附件';document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url)}finally{downloading.value=false}}
 
-function closePreview(){previewRequest++;previewLoading.value=false;previewFullscreen.value=false;if(previewUrl.value)URL.revokeObjectURL(previewUrl.value);previewUrl.value='';previewFile.value=null;previewNotice.value=''}
+function closePreview(){
+  previewRequest++
+  previewDownload?.abort()
+  previewDownload=undefined
+  previewLoading.value=false
+  previewFullscreen.value=false
+  if(previewUrl.value)URL.revokeObjectURL(previewUrl.value)
+  previewUrl.value=''
+  previewFile.value=null
+  previewLoadPdf.value=null
+  previewItem.value=null
+  previewError.value=''
+  previewNotice.value=''
+}
 function previewKindFor(blob){const type=String(blob?.type||'').toLowerCase();if(type.includes('pdf'))return'pdf';if(type.startsWith('image/'))return'image';if(type.startsWith('video/'))return'video';if(type.startsWith('audio/'))return'audio';return'document'}
-async function openPreview(item){if(previewLoading.value)return;closePreview();const request=++previewRequest;previewLoading.value=true;try{const result=await previewKnowledgeFileResponse(item.id);if(knowledgeDisposed||request!==previewRequest)return;const blob=result.blob;previewKind.value=previewKindFor(blob);const encoded=result.headers?.['x-preview-notice']||'';try{previewNotice.value=decodeURIComponent(encoded)}catch{previewNotice.value=String(encoded)}if(previewKind.value==='pdf')previewFile.value=blob;else previewUrl.value=URL.createObjectURL(blob);previewVisible.value=true}catch(e){if(!knowledgeDisposed&&request===previewRequest)ElMessage.warning(e.response?.data?.msg||'资料预览失败，请重试或下载原文件')}finally{if(request===previewRequest)previewLoading.value=false}}
+async function openPreview(item){
+  if(!item?.id || (previewLoading.value || previewLoadPdf.value) && previewItem.value?.id===item.id)return
+  closePreview()
+  const request=previewRequest
+  const current=()=>!knowledgeDisposed&&request===previewRequest
+  previewItem.value=item
+  const pdf=isPdfAttachment(item)
+  previewKind.value=pdf?'pdf':'document'
+  const load=async signal=>{
+    const result=await previewKnowledgeFileResponse(item.id,signal)
+    if(current()){
+      const encoded=result.headers?.['x-preview-notice']||''
+      try{previewNotice.value=decodeURIComponent(encoded)}catch{previewNotice.value=String(encoded)}
+    }
+    return result.blob
+  }
+  if(pdf){
+    // Hand the protected URL to PDF.js rather than waiting for a complete Blob.
+    // Every byte-range request still passes through the API's permission checks.
+    previewLoadPdf.value=async()=>({url:`/api/knowledge/${encodeURIComponent(item.id)}/preview`,httpHeaders:{Authorization:`Bearer ${getToken()}`}})
+    previewVisible.value=true
+    return
+  }
+  const controller=new AbortController()
+  previewDownload=controller
+  previewLoading.value=true
+  previewVisible.value=true
+  try{
+    const blob=await load(controller.signal)
+    if(!current())return
+    previewKind.value=previewKindFor(blob)
+    if(previewKind.value==='pdf')previewFile.value=blob
+    else previewUrl.value=URL.createObjectURL(blob)
+  }catch(e){if(current())previewError.value=e.response?.data?.msg||'资料预览失败，请重试或下载原文件'}
+  finally{if(current()){previewLoading.value=false;previewDownload=undefined}}
+}
 async function openAssistant(item=null,cause='',restoring=false){
   if(aiLoading.value)return ElMessage.warning('请等待当前问题回答完成')
   if(cause&&!restoring&&!canAskCause(item))return ElMessage.warning('当前账号不能使用此知识问答')
@@ -599,7 +673,7 @@ watch(()=>router.currentRoute.value.query,routeQueryChanged)
 useAppPullRefresh(()=>Promise.all([load(),loadStats()]),{
  blocked:()=>loading.value||assistantVisible.value||createVisible.value||detailVisible.value||previewVisible.value||reviewVisible.value||appFiltersOpen.value
 })
-onMounted(async()=>{window.addEventListener('auth-changed',assistantAuthChanged);window.addEventListener('beforeunload',beforeKnowledgeUnload);try{
+onMounted(async()=>{void navigation.load();window.addEventListener('auth-changed',assistantAuthChanged);window.addEventListener('beforeunload',beforeKnowledgeUnload);try{
   const entryId=router.currentRoute.value.query.entryId
   if(appAssistantPage.value)void restoreAssistantPage(entryId)
   else if(entryId)void openDetail({id:entryId})
@@ -810,12 +884,12 @@ onMounted(async()=>{window.addEventListener('auth-changed',assistantAuthChanged)
 .knowledge-detail-dialog .detail-file-actions{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .knowledge-detail-dialog .detail-file-actions .el-button{min-width:0;min-height:44px;padding-inline:8px;margin:0}
 .knowledge-detail-dialog :is(.detail-document-summary,.detail-document-text){min-width:0;overflow-x:auto}
-.knowledge-detail-dialog .detail-information{font-size:13px;color:#526a7c}
-.knowledge-detail-dialog .detail-information>summary{width:fit-content;padding:5px 0;cursor:pointer}
-.knowledge-detail-dialog .detail-information dl{display:grid;gap:6px;margin:8px 0 0}
-.knowledge-detail-dialog .detail-information dl>div{display:grid;grid-template-columns:68px minmax(0,1fr);gap:8px}
-.knowledge-detail-dialog .detail-information dt{color:#697987}
-.knowledge-detail-dialog .detail-information dd{margin:0}
+.knowledge-detail-dialog .fault-information{font-size:13px;color:#526a7c}
+.knowledge-detail-dialog .fault-information>summary{width:fit-content;padding:5px 0;cursor:pointer}
+.knowledge-detail-dialog .fault-information dl{display:grid;gap:6px;margin:8px 0 0}
+.knowledge-detail-dialog .fault-information dl>div{display:grid;grid-template-columns:68px minmax(0,1fr);gap:8px}
+.knowledge-detail-dialog .fault-information dt{color:#697987}
+.knowledge-detail-dialog .fault-information dd{margin:0}
 .knowledge-detail-dialog .knowledge-detail-actions{display:flex;align-items:center;gap:8px;width:100%}
 .knowledge-detail-dialog .knowledge-fault-actions{flex-wrap:wrap}
 .knowledge-detail-dialog .knowledge-fault-actions .el-button{margin:0}
@@ -835,6 +909,11 @@ onMounted(async()=>{window.addEventListener('auth-changed',assistantAuthChanged)
 .knowledge-file-reader.el-dialog.is-pdf-preview>.el-dialog__footer{flex:none;padding:8px 12px!important}
 .knowledge-file-reader.el-dialog.is-reader-fullscreen{position:fixed;inset:0;width:100%!important;max-width:none!important;height:100vh!important;height:100dvh!important;max-height:none!important;margin:0!important;border-radius:0!important}
 .knowledge-file-reader.el-dialog.is-reader-fullscreen>.el-dialog__footer{display:none}
+.knowledge-file-reader .preview-status{padding:12px 16px;margin:0;color:#586d80}
+.knowledge-file-reader.el-dialog.is-reader-fullscreen>.el-dialog__header{display:none}
+/* Follow the real viewport in both orientations; never rotate the reading controls. */
+.knowledge-file-reader.is-reader-fullscreen .pdf-toolbar{padding-top:max(6px,env(safe-area-inset-top));padding-left:max(8px,env(safe-area-inset-left));padding-right:max(8px,env(safe-area-inset-right))}
+.knowledge-file-reader.is-reader-fullscreen .pdf-surface{padding-bottom:max(8px,env(safe-area-inset-bottom))}
 
 </style>
 <style src="../components/knowledge/knowledge-assistant.css"></style>

@@ -10,4 +10,11 @@ for(const [file,name]of [['office.js','office']]){
  test(name+' cancels old successes and old 401s after account switch or logout',async()=>{for(const next of ['B',''])for(const fail of [false,true]){const f=client(file,name),result=f.http.get('/records');await tick();f.switch(next);const config=f.reads[0].config;if(fail)f.reads[0].reject({config,response:{status:401,data:{msg:'old'}}});else f.reads[0].resolve({config,status:200,data:{owner:'A'}});await assert.rejects(result,e=>realAxios.isCancel(e));assert.equal(f.token(),next);assert.deepEqual(f.effects,[])}})
  test(name+' rechecks the session after Blob decoding and still handles current 401',async()=>{const f=client(file,name),body=pending(),blob=new Blob(['{}']);blob.text=()=>body.promise;const result=f.http.get('/export');await tick();f.reads[0].reject({config:f.reads[0].config,response:{status:401,data:blob}});await tick();f.switch();body.resolve('{"msg":"expired"}');await assert.rejects(result,e=>realAxios.isCancel(e));assert.deepEqual(f.effects,[]);const current=client(file,name),r=current.http.get('/records');await tick();current.reads[0].reject({config:current.reads[0].config,response:{status:401,data:{msg:'expired'}}});await assert.rejects(r);assert.equal(current.token(),'');assert.ok(current.effects.includes('/login'))})
  test(name+' keeps current successful writes and honors external cancellation',async()=>{const f=client(file,name),r=f.http.post('/reports',{note:'current'});await tick();const config=f.reads[0].config;assert.equal(config.headers.Authorization,'Bearer A');f.reads[0].resolve({config,status:200,data:{success:true}});assert.equal((await r).success,true);const c=f.http.get('/cancel');await tick();f.reads[1].reject(new realAxios.CanceledError('user canceled'));await assert.rejects(c,e=>realAxios.isCancel(e));assert.deepEqual(f.effects,[])})
+ test(name+' never dispatches an operation confirmed under an earlier session',async()=>{
+  const f=client(file,name),request=f.http.delete('/records/5',{expectedSessionToken:'A'})
+  f.switch('B')
+  await assert.rejects(request,e=>realAxios.isCancel(e))
+  assert.deepEqual(f.reads,[])
+  assert.deepEqual(f.effects,[])
+ })
 }

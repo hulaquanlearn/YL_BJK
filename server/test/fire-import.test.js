@@ -29,3 +29,32 @@ test('fire preview duplicate fingerprint detects committed same-code changes wit
 });
 
 test('import warnings apply to selected rows and relevant sheet headers',()=>{const {selectedImportWarnings}=require('../src/fire-import');const p={rows:[{sourceKey:'safe',sheet:'灭火器',row:2},{sourceKey:'duplicate',sheet:'灭火器',row:3}],warnings:[{sheet:'灭火器',row:3,code:'duplicate_code'}]};assert.equal(selectedImportWarnings(p,new Set(['safe'])).length,0);assert.equal(selectedImportWarnings(p,new Set(['duplicate'])).length,1);p.warnings.push({sheet:'灭火器',row:1,code:'location_header'});assert.equal(selectedImportWarnings(p,new Set(['safe'])).length,1)})
+
+test('fire correction workbook keeps source fields and only rejected rows across sheets',async()=>{
+ const {classifyFireImport,fireCorrectionWorkbook}=require('../src/fire-import');
+ const source=new Excel.Workbook();
+ for(const title of ['灭火器','消火栓']){
+  const ws=source.addWorksheet(title);
+  ws.addRow(['中心','部门','位置','编号','新编号','数量','备注']);
+  for(const [code,q] of [['good',2],['dup',1],['DUP',1],['bad',121],['existing',1],['missing','']])
+   ws.addRow(['A','车间','东门','0001',code,q,'原备注']);
+ }
+ const p=await parseFireWorkbook(Buffer.from(await source.xlsx.writeBuffer()));
+ classifyFireImport(p,[{type:'hydrant',code:'Existing'}]);
+ assert.equal(p.counts.rejected,9);assert.equal(p.counts.ready,3);
+ const wb=new Excel.Workbook();await wb.xlsx.load(await fireCorrectionWorkbook(p));
+ assert.equal(wb.worksheets.length,2);
+ assert.equal(wb.worksheets[0].rowCount,5);
+ assert.equal(wb.worksheets[1].rowCount,6);
+ for (const ws of wb.worksheets) {
+  for(let n=2;n<=ws.rowCount;n++){
+   const row=ws.getRow(n);
+   assert.ok(row.getCell(2).text);assert.equal(row.getCell(7).text,'0001');
+   assert.notEqual(row.getCell(8).text,'good');assert.equal(row.getCell(13).text,'原备注');
+   row.getCell(8).value='FIX'+n;row.getCell(10).value=1;
+  }
+ }
+ const fixed=await parseFireWorkbook(Buffer.from(await wb.xlsx.writeBuffer()));
+ classifyFireImport(fixed,[]);assert.equal(fixed.counts.ready,9);assert.equal(fixed.counts.rejected,0);
+ assert.equal(fixed.rows[0].notes,'原备注；中心：A');
+});

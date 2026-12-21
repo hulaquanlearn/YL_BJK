@@ -6,7 +6,7 @@
       <svg v-if="!unavailable" class="room-leaders" aria-hidden="true"><template v-for="computer in controlComputers" :key="computer.id"><line v-if="positions[computer.id]?.visible&&positions[computer.id]?.moved" :x1="positions[computer.id].anchorX" :y1="positions[computer.id].anchorY" :x2="positions[computer.id].x" :y2="positions[computer.id].y" /></template></svg>
       <div class="room-numbers" role="group" aria-label="按编号选择电脑">
         <button v-for="computer in controlComputers" v-show="unavailable || positions[computer.id]?.visible" :key="computer.id" type="button" class="room-number"
-          :class="{ active: selected === computer.id }" :style="unavailable ? null : {left:positions[computer.id]?.x+'px',top:positions[computer.id]?.y+'px'}"
+          :class="{ active: selected === computer.id }" :style="unavailable ? null : {left:positions[computer.id]?.x+'px',top:positions[computer.id]?.y+'px',width:topLabelSize,height:topLabelSize,fontSize:topLabelFont}"
           :aria-label="`选择${computer.id}号电脑，${computer.row}`" :aria-pressed="selected === computer.id" @pointerdown.stop @click.stop="$emit('select', computer.id)">{{ computer.id }}</button>
       </div>
     </div>
@@ -21,18 +21,32 @@ import { controlComputers, createControlRoom, layoutControlLabels, controlRoomGe
 const props = defineProps({ selected: Number, desktop: Boolean })
 const emit = defineEmits(['select'])
 const host = ref(null), unavailable = ref(false), positions = ref({})
+const topLabelSize = ref(), topLabelFont = ref()
 let renderer, scene, camera, controls, room, observer, frame = 0, down, fittedView = ''
 function draw() {
   frame = 0
   if (!renderer || !host.value || unavailable.value) return
-  renderer.render(scene, camera)
   const width = host.value.clientWidth, height = host.value.clientHeight, next = {}
   for (const [id, computer] of room.computers) {
     computer.frame.emissiveIntensity = props.selected === id ? .8 : 0
     const point = computer.label.clone().project(camera)
     next[id] = { x: (point.x + 1) * width / 2, y: (1 - point.y) * height / 2, visible: Math.abs(point.x) < .96 && Math.abs(point.y) < .92 && point.z < 1 }
   }
-  positions.value = layoutControlLabels(next,{width,height,size:width<650?32:36,gap:4})
+  if (fittedView === 'top') {
+    const visible = Object.values(next).filter(point => point.visible)
+    let closest = 38
+    for (const [index, point] of visible.entries()) {
+      for (const other of visible.slice(index + 1)) closest = Math.min(closest, Math.hypot(point.x - other.x, point.y - other.y))
+    }
+    const diameter = Math.max(13, Math.floor(closest - 3))
+    topLabelSize.value = diameter + 'px'
+    topLabelFont.value = Math.max(10, Math.floor(diameter / 2)) + 'px'
+    positions.value = next
+  } else {
+    topLabelSize.value = topLabelFont.value = undefined
+    const size = host.value.querySelector('.room-number')?.offsetWidth || (width < 650 ? 32 : 36)
+    positions.value = layoutControlLabels(next, { width, height, size, gap: 4 })
+  }
   renderer.render(scene, camera)
 }
 function schedule() { if (!frame) frame = requestAnimationFrame(draw) }
@@ -69,7 +83,7 @@ function fit() {
     centerDesktopControlRoom(camera, points, host.value.clientWidth, host.value.clientHeight)
   }
 }
-function topView() { if (camera) { fittedView = 'top'; camera.position.set(0, 19, 1.8); controls.target.set(0, 0, -2); controls.update(); fit(); schedule() } }
+function topView() { if (camera) { fittedView = 'top'; camera.position.set(0, 19, .3); controls.target.set(0, 0, -2); controls.update(); fit(); schedule() } }
 function markManualView() { fittedView = '' }
 function pointerDown(event) { down = { x: event.clientX, y: event.clientY } }
 function pointerUp(event) {
@@ -96,7 +110,7 @@ onMounted(() => {
     controls = new OrbitControls(camera, renderer.domElement); controls.enableDamping = false; controls.enablePan = false
     controls.minDistance = 7; controls.maxDistance = 45; controls.minPolarAngle = .12; controls.maxPolarAngle = Math.PI * .47
     controls.addEventListener('change', schedule)
-    if (props.desktop) controls.addEventListener('start', markManualView)
+    controls.addEventListener('start', markManualView)
     renderer.domElement.addEventListener('pointerdown', pointerDown); renderer.domElement.addEventListener('pointerup', pointerUp)
     observer = new ResizeObserver(resize); observer.observe(host.value); resize(); reset()
     renderer.domElement.addEventListener('webglcontextlost', showFallback); renderer.domElement.addEventListener('webglcontextrestored', restoreCanvas)

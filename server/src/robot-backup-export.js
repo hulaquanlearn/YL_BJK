@@ -1,6 +1,7 @@
 const archiver=require('archiver');
 const {ApiError}=require('./utils');
 const {validateResult}=require('./robot-agent');
+const {filterRobotAnnotations}=require('./robot-code');
 function reportText(report,result){
  const files=new Map(report.files.map(f=>[f.id,f]));
  const reference=r=>`${files.get(r.fileId)?.path}:${r.startLine}-${r.endLine}`;
@@ -10,7 +11,7 @@ function reportText(report,result){
   '## 使用说明','original/为备份中的原始RAPID文件，字节保持不变。reading/为UTF-8中文注释阅读副本（.txt）。proposal/仅在明确确认后生成修改阅读稿和差异。阅读稿未经过RobotStudio编译、仿真和现场验证，不是可直接恢复的控制器备份。账号、许可证、HOME日志等未纳入阅读包。'].join('\n\n');
 }
 function annotatedText(file,annotations){
- const grouped=new Map();for(const a of annotations.filter(a=>a.fileId===file.id)){if(!grouped.has(a.line))grouped.set(a.line,[]);grouped.get(a.line).push(a.text)}
+ const grouped=new Map();for(const a of filterRobotAnnotations(annotations,[file])){if(!grouped.has(a.line))grouped.set(a.line,[]);grouped.get(a.line).push(a.text)}
  const nl=file.text.includes('\r\n')?'\r\n':'\n';
  return file.text.split(/\r\n|\n|\r/).flatMap((line,i)=>{const comments=(grouped.get(i+1)||[]).map(t=>(line.match(/^\s*/)?.[0]||'')+(file.kind==='config'?'#':'!')+' [中文注释] '+t.replace(/[\r\n]/g,' '));return /^\s*MODULE\b/i.test(line)?[line,...comments]:[...comments,line]}).join(nl);
 }

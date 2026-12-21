@@ -72,7 +72,7 @@ body.workbench-mobile #app .inventory-summary .overview-value-card{grid-column:1
 body.workbench-mobile #app .replenishment-metrics,body.workbench-mobile #app .quality-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-block:12px}
 body.workbench-mobile #app .replenishment-metrics article,body.workbench-mobile #app .quality-metrics article{padding:14px;min-width:0;border-radius:14px;min-height:106px}
 body.workbench-mobile #app .replenishment-metrics .metric-value{font-size:23px;overflow-wrap:anywhere}
-body.workbench-mobile #app .selection-summary{position:sticky;top:calc(var(--mobile-header) + 52px);z-index:2;background:#fff;padding:12px;gap:10px;display:flex;flex-wrap:wrap;border-block:1px solid #eef1f5}
+body.workbench-mobile #app .selection-summary{position:static;margin-bottom:10px;background:#fff;padding:12px;gap:10px;display:flex;flex-wrap:wrap;border-radius:12px;overflow-wrap:anywhere}
 body.workbench-mobile #app .selection-summary .selection-details{display:flex;flex-wrap:wrap;gap:8px;font-size:12px}
 body.workbench-mobile #app .selection-summary .selection-actions{margin-left:auto}
 body.workbench-mobile #app .formula-tip{display:none}

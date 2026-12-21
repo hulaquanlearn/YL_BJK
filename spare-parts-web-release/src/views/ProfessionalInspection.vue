@@ -6,6 +6,7 @@
     <button type="button" role="tab" :aria-selected="mode==='write'" :disabled="!context||busy||preparing" @click="mode='write'">点检上报</button>
     <button type="button" role="tab" :aria-selected="mode==='records'" :disabled="!context||busy||preparing" @click="showRecords">我的记录</button>
    </div>
+   <MessageBell />
   </nav>
   <el-alert v-if="contextError" :title="contextError" type="error" :closable="false"><el-button text @click="bootstrap">重试</el-button></el-alert>
   <template v-if="context">
@@ -17,16 +18,17 @@
      <label for="pi-area">具体区域 <span>选填</span></label>
      <el-input id="pi-area" v-model="form.area" maxlength="150" :disabled="busy||preparing" placeholder="如东侧通道"/>
     </div>
-    <div class="mr-field"><label for="pi-description">问题描述 <b class="pi-required">*</b></label><el-input id="pi-description" v-model="form.description" type="textarea" :rows="3" maxlength="4000" :disabled="busy||preparing" placeholder="描述现场发现的问题" resize="vertical"/></div>
-    <div class="mr-field pi-photo-field"><label>问题照片 <b class="pi-required">*</b><span class="pi-field-note">1—4张</span></label>
+    <div class="mr-field"><label for="pi-description">问题描述 <span class="pi-required">必填</span></label><el-input id="pi-description" ref="descriptionInput" v-model="form.description" type="textarea" :rows="3" maxlength="4000" aria-required="true" :aria-invalid="descriptionError || undefined" :aria-describedby="descriptionError ? 'pi-description-error' : undefined" :disabled="busy||preparing" placeholder="描述现场发现的问题" resize="vertical"/><p v-if="descriptionError" id="pi-description-error" class="pi-error" role="alert">请填写问题描述</p></div>
+    <div class="mr-field pi-photo-field" role="group" aria-labelledby="pi-photos-label" :aria-describedby="photoError ? 'pi-photo-error' : undefined"><label id="pi-photos-label">问题照片 <span class="pi-required">必填</span><span class="pi-field-note">1—4 张，自动压缩，合计不超过 12MB</span></label>
      <div class="mr-photos pi-photos">
       <div v-for="(p,i) in photos" :key="p.url" class="mr-photo"><el-image :src="p.url" :preview-src-list="photos.map(photo=>photo.url)" :initial-index="i" fit="cover" preview-teleported/><button type="button" :aria-label="'移除照片'+(i+1)" :disabled="busy||preparing" @click="removePhoto(i)"><el-icon><Close/></el-icon></button></div>
       <template v-if="photos.length<4">
-       <label class="mr-add-photo pi-camera"><el-icon><Camera/></el-icon><span>拍照</span><input type="file" accept="image/jpeg" capture="environment" aria-label="拍照" :disabled="busy||preparing" @change="addPhoto"/></label>
+       <label class="mr-add-photo pi-camera"><el-icon><Camera/></el-icon><span>拍照</span><input ref="photoInput" type="file" accept="image/jpeg" capture="environment" aria-label="拍照" :disabled="busy||preparing" @change="addPhoto"/></label>
        <label class="mr-add-photo pi-album"><el-icon><Picture/></el-icon><span>从相册选</span><input type="file" accept="image/jpeg,image/png,image/webp" multiple aria-label="从相册选" :disabled="busy||preparing" @change="addPhoto"/></label>
       </template>
      </div>
      <p v-if="preparing" class="pi-photo-status" role="status">正在处理照片…</p>
+     <p v-if="photoError" id="pi-photo-error" class="pi-error" role="alert">请添加问题照片</p>
     </div>
     <el-alert v-if="formError" :title="formError" type="error" :closable="false"/>
     <div class="mr-save pi-save"><el-button native-type="submit" type="primary" :loading="busy" :disabled="preparing">保存上报</el-button></div>
@@ -70,10 +72,10 @@
      <div class="mr-list-summary pi-list-summary"><span class="mr-summary-text" aria-live="polite">{{mine?'本人上报':'制曲全部'}}<i>·</i>{{dateRangeLabel}} <strong>{{total}}</strong> 条</span><button type="button" aria-controls="pi-record-filters" :aria-expanded="filtersOpen" @click="openFilters"><el-icon><Filter/></el-icon>筛选<span v-if="filtersActive" class="pi-filter-dot"/></button></div>
     </template>
     <el-alert v-if="error" :title="error" type="error" :closable="false"/>
-    <div v-if="app" v-loading="loading" class="mr-record-list pi-records"><button v-for="r in rows" :key="r.id" type="button" class="mr-record-row pi-record-row" :aria-label="'查看'+r.location+'点检问题'" @click="openDetail(r)"><div class="mr-record-title"><strong>{{r.description}}</strong><span class="pi-record-type">{{shortType(r.specialty)}}</span></div><div class="mr-record-meta"><span>{{r.location}}{{r.equipment?' · '+r.equipment:''}} · {{r.actorName}} · {{r.photoCount}}张</span><time>{{r.inspectionDate.slice(5)}}</time></div><el-icon><ArrowRight/></el-icon></button><p v-if="!loading&&!rows.length&&!error" class="mr-empty">{{dateRangeLabel}}暂无点检记录</p></div>
+    <div v-if="app" v-loading="loading" class="mr-record-list pi-records"><button v-for="r in rows" :key="r.id" type="button" class="mr-record-row pi-record-row" :aria-label="'查看'+r.location+'点检问题'" @click="openDetail(r)"><div class="mr-record-title"><strong>{{r.description}}</strong><span class="pi-record-type">{{shortType(r.specialty)}}</span></div><div class="mr-record-meta"><span>{{r.location}}{{r.equipment?' · '+r.equipment:''}} · {{r.actorName}} · {{r.photoCount}}张</span><time>{{r.inspectionDate.slice(5)}}</time></div><el-icon><ArrowRight/></el-icon></button><p v-if="!loading&&!rows.length&&!error" class="mr-empty">{{dateRangeLabel}}暂无上报问题，不能据此判断点检是否完成</p></div>
     <template v-else>
-     <el-table v-loading="loading" :data="rows" stripe class="mr-table web-data-table pi-table" @row-click="openDetail"><el-table-column prop="inspectionDate" label="日期" width="112" class-name="table-date"/><el-table-column label="类别" width="88" align="center"><template #default="{row}">{{shortType(row.specialty)}}</template></el-table-column><el-table-column prop="location" label="位置" min-width="150"/><el-table-column prop="equipment" label="设备 / 部位" min-width="150"/><el-table-column prop="description" label="问题描述" min-width="240" show-overflow-tooltip/><el-table-column prop="actorName" label="上报人" min-width="100"/><el-table-column prop="photoCount" label="照片" width="64" align="right"/><el-table-column label="" width="74" align="right"><template #default="{row}"><el-button text @click.stop="openDetail(row)">详情</el-button></template></el-table-column></el-table>
-     <div class="pi-stats desktop-record-footer" aria-live="polite">
+     <el-table v-if="!error" v-loading="loading" :empty-text="loading?'正在加载…':'当前范围暂无上报问题，不能据此判断点检是否完成'" :data="rows" stripe class="mr-table web-data-table pi-table" @row-click="openDetail"><el-table-column prop="inspectionDate" label="日期" width="112" class-name="table-date"/><el-table-column label="类别" width="88" align="center"><template #default="{row}">{{shortType(row.specialty)}}</template></el-table-column><el-table-column prop="location" label="位置" min-width="150"/><el-table-column prop="equipment" label="设备 / 部位" min-width="150"/><el-table-column prop="description" label="问题描述" min-width="240" show-overflow-tooltip/><el-table-column prop="actorName" label="上报人" min-width="100"/><el-table-column prop="photoCount" label="照片" width="64" align="right"/><el-table-column label="" width="74" align="right"><template #default="{row}"><el-button text @click.stop="openDetail(row)">详情</el-button></template></el-table-column></el-table>
+     <div v-if="!error&&!loading" class="pi-stats desktop-record-footer" aria-live="polite">
       <span>问题统计</span><span class="desktop-record-total">合计 <strong>{{total}}</strong> 条</span>
       <span v-for="(label,key) in context.specialties" :key="key">{{label}} <strong>{{categoryCount(key)}}</strong> 条</span>
      </div>
@@ -90,7 +92,7 @@
    <template #footer><div class="pi-filter-footer"><el-button @click="resetFilters">重置</el-button><el-button type="primary" native-type="submit" form="pi-record-filters">应用筛选</el-button></div></template>
   </el-drawer>
   <el-dialog v-model="exportOpen" align-center class="mr-overlay-panel mr-padded-overlay" title="导出 Excel" width="min(420px, calc(100vw - 32px))" :close-on-click-modal="false" :close-on-press-escape="!exporting" :show-close="!exporting">
-   <form class="pi-export-form" @submit.prevent="submitExport"><div class="pi-date-pair"><label>开始日期<input v-model="exportFrom" type="date" required :max="exportTo||undefined" :disabled="exporting"/></label><label>结束日期<input v-model="exportTo" type="date" required :min="exportFrom||undefined" :disabled="exporting"/></label></div><p class="pi-export-note">按当前类别、记录范围和关键词导出问题台账及统计。</p><p v-if="exportError" class="pi-error" role="alert">{{exportError}}</p><div class="pi-export-actions"><el-button :disabled="exporting" @click="exportOpen=false">取消</el-button><el-button native-type="submit" type="primary" :loading="exporting">导出</el-button></div></form>
+   <form class="pi-export-form" @submit.prevent="submitExport"><div class="pi-date-pair"><label>开始日期<input v-model="exportFrom" type="date" required :max="exportTo||undefined" :disabled="exporting"/></label><label>结束日期<input v-model="exportTo" type="date" required :min="exportFrom||undefined" :disabled="exporting"/></label></div><p class="pi-export-note">按当前筛选条件导出台账和统计。</p><p v-if="exportError" class="pi-error" role="alert">{{exportError}}</p><div class="pi-export-actions"><el-button :disabled="exporting" @click="exportOpen=false">取消</el-button><el-button native-type="submit" type="primary" :loading="exporting">导出</el-button></div></form>
   </el-dialog>
   <el-dialog v-model="detailVisible" :title="detail?.location || '点检记录'" width="min(640px,calc(100vw - 32px))"
    class="mr-overlay-panel mr-padded-overlay pi-detail-dialog" align-center :close-on-click-modal="false" :before-close="requestCloseDetail" @closed="closeDetail" destroy-on-close>
@@ -121,6 +123,8 @@
  </section>
 </template>
 <script setup>
+import MessageBell from '../components/MessageBell.vue'
+import {prepareFieldPhotos} from '../utils/field-photos.mjs'
 import {ref,reactive,computed,onMounted,onBeforeUnmount} from 'vue'
 import {onBeforeRouteLeave,useRouter} from 'vue-router'
 import {ElMessage,ElMessageBox} from 'element-plus'
@@ -128,17 +132,21 @@ import DesktopRecordToolbar from '../components/maintenance/DesktopRecordToolbar
 import RecordDateBar from '../components/maintenance/RecordDateBar.vue'
 import MaintenanceLocationFields from '../components/maintenance/MaintenanceLocationFields.vue'
 import '../components/maintenance/maintenance-overlays.css'
+import '../components/maintenance/maintenance-records.css'
 import {maintenanceDay,maintenanceWeek as week,shiftMaintenanceWeek,isRepairRecordId,validVehicleNo,isInstalledRecordApp,downloadRecordWorkbook} from '../utils/maintenance-records.mjs'
 import {professionalInspectionApi as api} from '../api-professional-inspection'
 import {getToken} from '../auth'
 import {isAppSurface} from '../app/surface.mjs'
 import {useAppPullRefresh} from '../app/pull-refresh.mjs'
 const app=isAppSurface(),router=useRouter(),token=getToken(),context=ref(null),contextError=ref(''),mode=ref(app?'write':'records'),photos=ref([]),busy=ref(false),preparing=ref(false),formError=ref(''),error=ref(''),loading=ref(false),exporting=ref(false),rows=ref([]),total=ref(0),groups=ref([]),mine=ref(app)
+const descriptionInput=ref(null),photoInput=ref(null),checkedEvidence=ref(false)
 const appExport=isInstalledRecordApp()
 const today=()=>maintenanceDay().from,requestId=()=>crypto.randomUUID()
 const defaultPeriod=()=>app?maintenanceDay():week()
 const recordRange=ref(app?'today':'week')
 const draft=()=>({requestId:requestId(),workshopCode:'qu_making',specialty:'agv',floor:1,vehicleNo:'',station:'',area:'',description:''}),form=reactive(draft()),query=reactive({...defaultPeriod(),workshopCode:'qu_making',specialty:'',q:'',page:1,pageSize:20})
+const descriptionError=computed(()=>checkedEvidence.value&&!form.description.trim())
+const photoError=computed(()=>checkedEvidence.value&&!photos.value.length)
 const filterTypes={all:'全部',agv:'AGV',electrical:'电气'},weekLabel=computed(()=>`${query.from.slice(5).replace('-','.')}—${query.to.slice(5).replace('-','.')}`),isCurrentWeek=computed(()=>query.from===week().from&&query.to===week().to)
 const isToday=computed(()=>recordRange.value==='today')
 const dateRangeLabel=computed(()=>isToday.value?'今天':isCurrentWeek.value?'本周':'所选范围')
@@ -180,7 +188,17 @@ function releaseInputs(){photos.value.forEach(p=>URL.revokeObjectURL(p.url));pho
 function releaseEvidence(){evidence.value.forEach(URL.revokeObjectURL);evidence.value=[]}
 async function bootstrap(){contextError.value='';try{const c=await api.context();if(!active())return;if(!c.workshops.some(w=>w.code==='qu_making'))throw Error('专业点检仅供制曲车间维修人员及指定管理员使用');context.value=c;form.workshopCode='qu_making';query.workshopCode='qu_making';const id=router.currentRoute.value.query.issueId;if(isRepairRecordId(id)){mode.value='records';void openDetail({id})}await load()}catch(e){if(active())contextError.value=e.message}}
 async function load(reset=false){if(!active())return;if(reset===true)query.page=1;const seq=++listSeq;listController?.abort();const c=new AbortController();listController=c;loading.value=true;error.value='';try{const d=await api.list(params(),c.signal);if(!active()||seq!==listSeq)return;rows.value=d.items;total.value=d.total;groups.value=d.groups}catch(e){if(active()&&seq===listSeq&&!c.signal.aborted){error.value=e.message;rows.value=[];groups.value=[];total.value=0}}finally{if(seq===listSeq)loading.value=false}}
-async function addPhoto(event){const files=Array.from(event.target.files||[]);event.target.value='';if(!files.length||busy.value||preparing.value||!active())return;preparing.value=true;formError.value='';try{if(files.length>4-photos.value.length)throw Error('最多上传4张照片，请重新选择剩余数量的照片');const prepared=[];for(const file of files){if(!['image/jpeg','image/png','image/webp'].includes(file.type))throw Error('请使用JPEG、PNG或WebP照片');const image=await createImageBitmap(file);let blob;try{if(image.width*image.height>30000000)throw Error('照片像素过大，请使用3000万像素以内的照片');const scale=Math.min(1,1600/Math.max(image.width,image.height)),canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(image.width*scale));canvas.height=Math.max(1,Math.round(image.height*scale));canvas.getContext('2d').drawImage(image,0,0,canvas.width,canvas.height);blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',0.85))}finally{image.close()}if(!active())return;if(!blob||blob.size>5*1024*1024)throw Error('照片处理失败，请重新拍照');prepared.push(new File([blob],'点检现场-'+(photos.value.length+prepared.length+1)+'.jpg',{type:'image/jpeg'}))}if(photos.value.reduce((n,p)=>n+p.file.size,0)+prepared.reduce((n,p)=>n+p.size,0)>12*1024*1024)throw Error('照片总大小超过12MB');if(!active())return;for(const file of prepared)photos.value.push({file,url:URL.createObjectURL(file)})}catch(e){if(active())formError.value=e.message||'照片处理失败'}finally{preparing.value=false}}
+async function addPhoto(event){
+ const files=Array.from(event.target.files||[])
+ event.target.value=''
+ if(!files.length||busy.value||preparing.value||!active())return
+ preparing.value=true;formError.value=''
+ try{
+  const ready=await prepareFieldPhotos(files,photos.value,'点检现场',active)
+  if(active())photos.value.push(...ready.map(file=>({file,url:URL.createObjectURL(file)})))
+ }catch(e){if(active())formError.value=e.message||'照片处理失败'}
+ finally{preparing.value=false}
+}
 function removePhoto(i){if(busy.value||preparing.value)return;const [p]=photos.value.splice(i,1);if(p)URL.revokeObjectURL(p.url)}
 async function save(){
  if(!active()||busy.value||preparing.value)return
@@ -188,7 +206,13 @@ async function save(){
  if(!context.value.floors.includes(form.floor)){formError.value='请选择楼层';return}
  if(form.specialty==='agv'&&!validVehicleNo(form.vehicleNo)){formError.value='车号只填写1至57之间的数字';return}
  if(form.specialty==='electrical'&&!context.value.stations.some(station=>station.code===form.station)){formError.value='请选择工作站';return}
- if(!form.description.trim()||!photos.value.length){formError.value='请填写问题描述，并至少添加一张问题照片';return}
+ checkedEvidence.value=true
+ if(descriptionError.value||photoError.value){
+  if(descriptionError.value)descriptionInput.value?.focus()
+  else photoInput.value?.focus()
+  return
+ }
+ checkedEvidence.value=false
  busy.value=true
  try{
   const {vehicleNo,station,...input}=form
@@ -256,7 +280,7 @@ onBeforeRouteLeave(confirmLeave);onMounted(()=>{window.addEventListener('beforeu
 :global(body.workbench-android:not(.workbench-android-professional-header) .pi-app-nav .mr-app-back){visibility:hidden}
 .professional-page{--pi-accent:#aa263d;--el-color-primary:#6059ac;max-width:1520px;margin:0 auto;padding:18px 22px 28px;background:#fff;color:#233044;border-radius:8px;box-sizing:border-box}
 .pi-form{max-width:640px;margin:0 auto;--el-color-primary:#aa263d}
-.pi-required{color:#aa263d;font-size:13px}.pi-field-note{margin-left:8px;font-size:12px;font-weight:400;color:#8993a1}
+.pi-required{color:#962339;font-size:12px}.pi-field-note{margin-left:8px;font-size:12px;font-weight:400;color:#59687a}
 .pi-area>label{margin-bottom:0}.pi-area>label span{margin-left:3px;color:#6c788a;font-size:12px;font-weight:400}.pi-area>.el-input{min-width:0}
 .pi-type button:focus-visible,.pi-scope button:focus-visible{outline:2px solid var(--pi-accent,#aa263d);outline-offset:-2px}
 .pi-photo-status{font-size:12px;color:#758093;margin:8px 0}.pi-save{padding-bottom:6px}

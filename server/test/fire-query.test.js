@@ -22,19 +22,17 @@ test('dashboard progress counts individual frozen assets, not points or issue he
  const db = { query: async (sql, args) => {
   if (sql.startsWith('SELECT * FROM fire_cycles')) return [[{ id: 3, name: '本期', status: 'open', inspection_month: '2026-10', created_at: '2026-10-01 00:00:00', deadline: '2026-11-01 00:00:00' }]];
   if (sql.startsWith('SELECT cp.*,r.id')) return [[{ snapshot_json: point(4), completed_asset_ids: [40], open_issue_count: 1, actual_checked_at: '2026-10-27 04:00:00', actor_name: '张三' }, { snapshot_json: point(5), completed_asset_ids: [50, 51], open_issue_count: 0 }]];
-  if (sql.startsWith('SELECT i.area_id')) { assert.match(sql, /i.status<>'closed'/); assert.match(sql, /i.area_id IN/); assert.deepEqual(args, [2]); return [[{ area_id: 2, total: 2 }]]; }
+  if (sql.startsWith('SELECT i.area_id')) { assert.match(sql, /i.cycle_id=\?/); assert.match(sql, /i.area_id IN/); assert.deepEqual(args, [3,2]); return [[{ area_id: 2, total: 2 }]]; }
   throw Error(sql);
  } };
  const out = await Q.dashboard(db, access, { cycleId: 3 }); assert.equal(out.overall.totalAssets, 4); assert.equal(out.overall.checkedAssets, 3); assert.equal(out.overall.pendingAssets, 1); assert.equal(out.overall.progress, 75); assert.equal(out.overall.checkedPoints, 1); assert.equal(out.overall.abnormalPoints, 1); assert.equal(out.overall.openIssues, 2); assert.equal(out.areas[0].lastCheckedBy, '张三'); assert.equal(out.cycle.inspectionMonth, '2026-10');
 });
-test('issues list scopes every parent and batches issue events, evidence and original photos', async () => {
+test('issues list scopes every parent and batches only original inspection photos', async () => {
  const queries = [], db = { query: async (sql, args) => {
   queries.push({ sql, args }); if (sql.startsWith('SELECT COUNT')) return [[{ total: 1 }]];
   if (sql.startsWith('SELECT i.*')) return [[{ id: 5, record_id: 10, point_id: 4, area_id: 2, cycle_id: 3, status: 'resolved', remark: '压力表异常', actor_name: '张三', point_snapshot: { name: '北门' }, items_json: [{ result: 'abnormal', assetSnapshot: { id: 7 } }, { result: 'normal', assetSnapshot: { id: 8 } }] }]];
-  if (sql.startsWith('SELECT * FROM fire_issue_events')) return [[{ id: 20, issue_id: 5, action: 'resolve', actor_id: 8, actor_name: '李四' }]];
-  if (sql.startsWith('SELECT id,issue_id')) return [[{ id: 31, issue_id: 5, issue_event_id: 20, mime: 'image/jpeg' }]];
   if (sql.startsWith('SELECT id,record_id')) return [[{ id: 30, record_id: 10, mime: 'image/jpeg' }]]; throw Error(sql);
  } };
- const out = await Q.issues(db, access, { type: 'extinguisher' }); assert.equal(queries.length, 5); assert.match(queries[0].sql, /i.area_id IN/); assert.match(queries[0].sql, /i.status<>'closed'/); assert.match(queries[0].sql, /'result','missing'/); assert.deepEqual(queries[0].args, [2, 'extinguisher', 'extinguisher']); assert.deepEqual(out.items[0].assets, [{ id: 7 }]); assert.equal(out.items[0].events[0].actorName, '李四'); assert.equal(out.items[0].events[0].photos[0].id, 31); assert.equal(out.items[0].photos.length, 2);
+ const out = await Q.issues(db, access, { type: 'extinguisher' }); assert.equal(queries.length, 3); assert.match(queries[0].sql, /i.area_id IN/); assert.doesNotMatch(queries[0].sql, /i.status<>'closed'/); assert.match(queries[0].sql, /'result','missing'/); assert.deepEqual(queries[0].args, [2, 'extinguisher', 'extinguisher']); assert.deepEqual(out.items[0].assets, [{ id: 7 }]); assert.match(queries[2].sql,/issue_id IS NULL AND issue_event_id IS NULL AND discarded_at IS NULL/); assert.deepEqual(out.items[0].events, []); assert.deepEqual(out.items[0].photos.map(p=>p.id), [30]);
  await assert.rejects(() => Q.issues(db, access, { areaId: 99 }), /没有该消防区域/);
 });

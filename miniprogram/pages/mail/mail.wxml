@@ -1,0 +1,28 @@
+<view class="panel">
+  <text class="title">维修工单提醒</text>
+  <block wx:if="{{status}}">
+    <text class="email">{{status.bound?status.masked:'未绑定 QQ 邮箱'}}</text>
+    <text class="hint" wx:if="{{!status.enabled}}">发件服务暂不可用，请联系管理员。</text>
+    <text class="hint" wx:elif="{{status.bound}}">{{status.primary?'已设为首选通知':status.backup?'已设为备用通知':'已验证。可在工作台维修工单通知设置中选择邮箱。'}}</text>
+    <view wx:if="{{editing}}">
+      <view class="mail-account">
+        <input placeholder="输入 QQ 号或邮箱名" value="{{email}}" maxlength="71" disabled="{{busy}}" bindinput="emailInput"/>
+        <text wx:if="{{!hasDomain}}">@qq.com</text>
+      </view>
+      <view class="row"><input placeholder="6 位验证码" type="number" maxlength="6" value="{{code}}" disabled="{{busy}}" bindinput="codeInput"/>
+        <button class="plain" bindtap="issue" disabled="{{busy || seconds>0}}">{{seconds?seconds+' 秒后重发':'获取验证码'}}</button>
+      </view>
+      <view class="row" wx:if="{{!status.hasPrimary}}"><text>设为工单首选通知</text><switch color="#a61c2b" checked="{{makePrimary}}" bindchange="toggle" disabled="{{busy}}"/></view>
+      <button bindtap="bind" disabled="{{busy || code.length!==6}}">{{status.bound?'确认换绑':'确认绑定'}}</button>
+      <button class="plain" bindtap="cancel" disabled="{{busy}}">取消</button>
+    </view>
+    <block wx:else>
+      <button wx:if="{{status.enabled}}" bindtap="openForm" disabled="{{busy}}">{{status.bound?'更换邮箱':'绑定邮箱'}}</button>
+      <button wx:if="{{status.bound}}" class="plain" bindtap="remove" disabled="{{busy}}">解绑</button>
+    </block>
+  </block>
+  <text wx:if="{{error}}" class="error">{{error}}</text>
+  <button wx:if="{{error && !status}}" bindtap="reload" class="plain">重试</button>
+  <text wx:if="{{notice}}" class="notice">{{notice}}</text>
+  <text wx:if="{{busy}}" class="hint">请稍候…</text>
+</view>

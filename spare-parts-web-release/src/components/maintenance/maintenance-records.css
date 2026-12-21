@@ -41,7 +41,7 @@ body.workbench-mobile #app .app-task-page .page-content[data-page="/maintenance-
   flex: 1;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  margin-right: 40px;
+  margin-right: 0;
 }
 .mr-app-nav [role="tab"] {
   position: relative;
@@ -98,6 +98,10 @@ body.workbench-mobile .mr-mobile .mr-field .el-textarea__inner {
 }
 .mr-mobile .mr-results { gap: 8px; }
 .mr-mobile .mr-results .el-radio-button__inner { padding: 7px 5px; }
+.mr-mobile :is(.mr-type,.mr-list-type) button,
+.mr-mobile .mr-results .el-radio-button__inner,
+.mr-mobile .mr-save > .el-button { min-height: 48px; }
+.mr-mobile .mr-results .el-radio-button__inner { display: grid; place-items: center; }
 .mr-mobile :is(.mr-add-photo,.mr-photo) { width: 78px; height: 68px; }
 .mr-mobile .mr-save { position: static; padding-top: 1px; }
 .mr-mobile .mr-save > .el-button { min-height: 42px; font-weight: 650; background: var(--mr-accent); border-color: var(--mr-accent); }

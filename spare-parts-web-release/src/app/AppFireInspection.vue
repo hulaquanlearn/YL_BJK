@@ -13,7 +13,7 @@
     </div>
     <div class="mobile-section-filter"><FireSectionFilter /></div>
     <template v-if="f.query.cycleId">
-      <div class="mobile-status-tabs" role="group" aria-label="点检设备状态"><button type="button" :class="{active:f.query.status==='pending'}" @click="f.setStatus('pending')">未点检 <span class="pending-text">{{ pendingCount }}</span></button><button type="button" :class="{active:f.query.status==='checked'}" @click="f.setStatus('checked')">已点检 <span class="checked-text">{{ checkedCount }}</span></button><button type="button" :class="{active:f.query.status==='abnormal'}" @click="f.setStatus('abnormal')">异常整改 <span>{{ f.issuesError || f.issuesLoading ? '—' : (f.issueTotal ?? '—') }}</span></button></div>
+      <div class="mobile-status-tabs" role="group" aria-label="点检设备状态"><button type="button" :class="{active:f.query.status==='pending'}" @click="f.setStatus('pending')">未点检 <span class="pending-text">{{ pendingCount }}</span></button><button type="button" :class="{active:f.query.status==='checked'}" @click="f.setStatus('checked')">已点检 <span class="checked-text">{{ checkedCount }}</span></button><button type="button" :class="{active:f.query.status==='abnormal'}" @click="f.setStatus('abnormal')">异常记录 <span>{{ f.issuesError || f.issuesLoading ? '—' : (f.issueTotal ?? '—') }}</span></button></div>
       <form v-if="f.query.status!=='abnormal'" class="mobile-search" @submit.prevent="f.loadPoints"><el-input v-model="f.query.q" placeholder="搜索器材编码或位置" aria-label="查找点检设备" clearable /><el-button native-type="submit">查询</el-button></form>
       <FireExportStatus v-if="canExport && (f.exporting || f.exportError)" @retry="exportRecords" />
       <div v-loading="f.query.status==='abnormal'?f.issuesLoading:f.loading" class="mobile-asset-list">
@@ -44,8 +44,8 @@ const canExport = computed(() => f.query.cycleId && f.query.status === (installe
   globalThis.window?.__wxjs_environment !== 'miniprogram')
 useAppPullRefresh(() => f.reload(), {
   enabled: () => Boolean(f.query.cycleId || f.pageError),
-  blocked: () => Boolean(f.loading || f.dashboardLoading || f.issuesLoading || f.exporting || f.detailVisible || f.issueVisible ||
-    f.busy || f.issueBusy || f.recognitionBusy || f.recognitionSaving || f.hasUnsubmitted)
+  blocked: () => Boolean(f.loading || f.dashboardLoading || f.issuesLoading || f.exporting || f.detailVisible || 
+    f.busy ||  f.recognitionBusy || f.recognitionSaving || f.hasUnsubmitted)
 })
 function exportRecords() {
   if (installedApp) return f.exportRecords({ result: 'abnormal' })

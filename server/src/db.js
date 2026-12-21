@@ -237,6 +237,14 @@ async function ensureSchema() {
     if (await tableExists('inventory') && !(await columnExists('inventory', 'price_override'))) {
       await conn.query(`ALTER TABLE inventory ADD COLUMN price_override DECIMAL(20,4) DEFAULT NULL AFTER max_stock_override`);
     }
+    if (await tableExists('inventory') && !(await columnExists('inventory', 'price_is_explicit'))) {
+      await conn.query(`ALTER TABLE inventory ADD COLUMN price_is_explicit TINYINT(1) NOT NULL DEFAULT 0
+        COMMENT '1=按库存行的单价记录，空值为未维护；0=按旧单价规则'`);
+    }
+    if (await tableExists('stock_movements')) {
+      await require('./stock-movement-void').ensureStockMovementVoidSchema(conn);
+      await require('./stock-record-deletion-schema').ensureStockRecordDeletionSchema(conn);
+    }
 
     await conn.query(`CREATE TABLE IF NOT EXISTS staging_points (
       id INT AUTO_INCREMENT PRIMARY KEY,
