@@ -4,7 +4,7 @@
 
 ## 工作入口
 
-- 网页 `spare-parts-web-release/` 负责台账、权限、结果和进度。API 在 `server/`。App 侧重现场拍照、扫码和操作。`miniprogram/` 保留轻量查询和便捷入口，不重复建设后台或 App 点检流程。
+- 网页 `spare-parts-web-release/` 负责台账、权限、结果和进度。API 在 `server/`。App 侧重现场拍照、扫码和操作。`miniprogram/`（微信小程序）保留现有线上版本继续使用，不再同步功能或上传更新；后续只更新网页和 App。
 - 业务口径按主题查 `docs/PROJECT_DECISIONS.md`，同一事项以最新明确决定为准。版本读根目录 `VERSION`。线上基线用 `output/CURRENT_DEPLOYMENT_<VERSION>.json` 与现场指纹交叉核对，交付包另查 README 和 SHA256SUMS。部署前查对应版本的 DEPLOY、QA、USER_GUIDE。
 - 旧 PLC、Siemens TIA、ABB 分析和制曲履职已移除。保留独立 `/api/robot-program` 机器人备份助手，不恢复旧接口、评分任务或解析代理。
 - 线上登录和界面验收默认使用用户本人的系统管理员账号。涉及其他岗位时按实际权限选择相应角色，区分线上实测和隔离验证。不记录密码或会话凭据。

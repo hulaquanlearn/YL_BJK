@@ -6,6 +6,7 @@ Thumbs.db
 .agents/
 .codebuddy/
 .codex/
+.workbuddy/
 .mcp.json
 node_modules/
 **/node_modules/

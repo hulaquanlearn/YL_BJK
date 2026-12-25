@@ -25,5 +25,6 @@
 | [废弃功能边界](RETIRED_FEATURES_20261018.md) | 防止恢复旧PLC、制曲履职和旧分析实现 |
 | [清理与回收历史](CLEANUP_HISTORY.md) | 区分此前删除、后续回收及恢复证据 |
 | [平台标识来源](branding/PROVIDER_MARKS.md) | 当前实际使用标识的来源与用途 |
+| [西门子 PLC 电气实训样板](../output/electrical-lab/README.md) | 独立离线教学单页（源码位于 `spare-parts-web-release/src/components/electrical/`，不挂入工作台生产路由） |
 
 当前部署、验收和使用说明在 `output/DEPLOY_V1.9.10.md`、`QA_V1.9.10.md`、`USER_GUIDE_V1.9.10.md`。这些最新源码文档不代表2026-10-19归档包已经重打。
