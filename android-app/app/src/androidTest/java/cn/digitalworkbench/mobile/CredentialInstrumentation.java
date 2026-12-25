@@ -213,7 +213,7 @@ public final class CredentialInstrumentation extends Instrumentation {
         awaitUi(()->field(screen,"home")!=null&&!((Boolean)field(screen,"inspecting")));
         NativeHome firstHome=(NativeHome)field(screen,"home");require(firstHome.selectedTab()==4);require(((Integer)field(screen,"activeTab"))==4);
         int request=(Integer)field(screen,"navigationRequest"),generation=(Integer)field(screen,"generation");
-        invoke(screen,"pollNavigation",new Class<?>[]{int.class,int.class,String.class,int.class,boolean.class},request,generation,"工作",0,true);
+        invoke(screen,"pollNavigation",new Class<?>[]{int.class,int.class,String.class,int.class,String.class},request,generation,"工作",0,"/portal");
         awaitUi(()->!((Boolean)field(screen,"navigating"))&&!((Boolean)field(screen,"inspecting")));
         require(field(screen,"home")==firstHome);require(web.getVisibility()==android.view.View.GONE);require("\"/portal\"".equals(evaluate(web,"location.pathname")));
         diagnostic="navigation-cancel-native";
@@ -236,6 +236,28 @@ public final class CredentialInstrumentation extends Instrumentation {
         invoke(screen,"returnToHome",new Class<?>[]{});
         awaitUi(()->!((Boolean)field(screen,"navigating"))&&field(screen,"home")!=null&&!((Boolean)field(screen,"inspecting")));
         require(((NativeHome)field(screen,"home")).selectedTab()==0);require(web.getVisibility()==android.view.View.GONE);
+        diagnostic="navigation-scroll-memory";
+        evaluate(web,"window.__WORKBENCH_MOBILE__.modules=Array.from({length:10},(_,i)=>({id:'m'+i,title:'模块'+i,description:'滚动位置验证',path:'/inventory',links:[{label:'入口A',path:'/inventory'},{label:'入口B',path:'/fire-inspection'}]}));true");
+        invoke(screen,"inspectWorkspace",new Class<?>[]{});
+        awaitUi(()->field(screen,"home")!=null&&!((Boolean)field(screen,"inspecting")));
+        awaitUi(()->{
+            NativeHome h=(NativeHome)field(screen,"home");
+            if(h==null||h.getChildCount()==0||!(h.getChildAt(0) instanceof android.widget.ScrollView))return false;
+            android.widget.ScrollView sv=(android.widget.ScrollView)h.getChildAt(0);
+            return sv.getChildCount()>0&&sv.getChildAt(0).getHeight()>sv.getHeight()+200;
+        });
+        NativeHome scrollHome=(NativeHome)field(screen,"home");
+        runOnMainSync(()->{
+            android.widget.ScrollView sv=(android.widget.ScrollView)scrollHome.getChildAt(0);
+            sv.scrollTo(0,240);
+        });
+        require(scrollHome.currentScroll()>=200);
+        invoke(screen,"navigateTo",new Class<?>[]{String.class,String.class,int.class},"/inventory","库存查询",-1);
+        awaitUi(()->!((Boolean)field(screen,"navigating"))&&field(screen,"home")==null&&!((Boolean)field(screen,"inspecting")));
+        require(((Integer)field(screen,"homeScrollY"))>=200);
+        require((Boolean)field(screen,"restoreHomeScroll"));
+        invoke(screen,"returnToHome",new Class<?>[]{});
+        awaitUi(()->!((Boolean)field(screen,"navigating"))&&field(screen,"home")!=null&&!((Boolean)field(screen,"inspecting"))&&!((Boolean)field(screen,"restoreHomeScroll"))&&((NativeHome)field(screen,"home")).currentScroll()>=200);
         diagnostic="navigation-profile-back-to-mine";
         NativeHome profileHome=(NativeHome)field(screen,"home");
         runOnMainSync(()->profileHome.select(4));

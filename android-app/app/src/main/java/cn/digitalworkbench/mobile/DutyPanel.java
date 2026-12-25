@@ -13,6 +13,8 @@ final class DutyPanel extends LinearLayout {
     private final TextView mail;
     private final LinearLayout mailRow;
     private final View arrow;
+    private final LinearLayout channels;
+    private final View channelRule;
 
     DutyPanel(Context context, RepairDutyService.Status status) {
         super(context);
@@ -44,6 +46,15 @@ final class DutyPanel extends LinearLayout {
         arrow = NativeIcons.view(context,"arrow",NativeHome.MUTED);
         mailRow.addView(arrow,new LayoutParams(dp(18),dp(18)));
         card.addView(mailRow);
+        channelRule = new View(context);
+        channelRule.setBackgroundColor(0xffe1e6ed);
+        card.addView(channelRule,new LayoutParams(line));
+        channels = row("通知渠道",value());
+        channels.setTag("duty-channels");
+        channels.addView(NativeIcons.view(context,"arrow",NativeHome.MUTED),new LayoutParams(dp(18),dp(18)));
+        channels.setBackgroundResource(android.R.drawable.list_selector_background);
+        card.addView(channels);
+        setChannels(null);
         updateMail("查询中",null);
     }
     private int dp(int n) { return Math.round(n * getResources().getDisplayMetrics().density); }
@@ -67,6 +78,14 @@ final class DutyPanel extends LinearLayout {
         row.addView(title,new LayoutParams(0,-2,1));
         row.addView(state,new LayoutParams(0,-2,1.2f));
         return row;
+    }
+    void setChannels(Runnable open) {
+        int visibility = open == null ? GONE : VISIBLE;
+        channelRule.setVisibility(visibility);
+        channels.setVisibility(visibility);
+        channels.setOnClickListener(open == null ? null : v -> open.run());
+        channels.setClickable(open != null);
+        channels.setFocusable(open != null);
     }
     void updateMail(String label, Runnable manage) {
         mail.setText(label);

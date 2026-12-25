@@ -176,8 +176,11 @@ final class StartupChecks {
             ui(() -> tab(navigation, 2).performClick());
             ui(() -> tab(navigation, 0).performClick());
             await(() -> navigation.isShown() && tab(navigation, 0).isSelected() && web.isShown());
-            require("消息".contentEquals(((TextView)field(screen, "pageTitle")).getText()));
-            require(!((View)field(screen, "toolbarMessages")).isShown());
+            require(((View)field(screen, "toolbar")).getVisibility() == View.GONE);
+            ViewGroup toolbar = (ViewGroup)field(screen, "toolbar");
+            require(toolbar.getChildCount() == 3);
+            require(((((TextView)field(screen, "pageTitle")).getGravity()) & android.view.Gravity.HORIZONTAL_GRAVITY_MASK) == android.view.Gravity.CENTER_HORIZONTAL);
+            require(!toolbar.getChildAt(2).isClickable());
             invoke(screen, "returnToHome");
             await(() -> field(screen, "home") != null && tab(navigation, 2).isSelected());
             ui(() -> tab(navigation, 0).performClick());

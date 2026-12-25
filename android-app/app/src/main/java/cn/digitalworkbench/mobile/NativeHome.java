@@ -27,6 +27,7 @@ final class NativeHome extends LinearLayout {
     private final JSONObject snapshot;
     private final NativeFavorites favorites;
     private android.app.AlertDialog favoriteDialog, accessDialog;
+    private ScrollView scroll;
     private int tab;
     NativeHome(Context c,JSONObject data,Actions a){this(c,data,a,new Session(),0);}
     NativeHome(Context c,JSONObject data,Actions a,Session session,int selected){
@@ -75,9 +76,12 @@ final class NativeHome extends LinearLayout {
     void select(int index){
         dutyBadge=null;shownStatus=null;
         tab=index==4?4:index==5?5:0;removeAllViews();actions.tab(tab);
-        ScrollView scroll=new ScrollView(getContext());scroll.setFillViewport(true);scroll.setClipToPadding(false);LinearLayout body=column();body.setPadding(dp(18),dp(22),dp(18),dp(24));scroll.addView(body);addView(scroll,new LayoutParams(-1,-1));
+        scroll=new ScrollView(getContext());scroll.setFillViewport(true);scroll.setClipToPadding(false);LinearLayout body=column();body.setPadding(dp(18),dp(22),dp(18),dp(24));scroll.addView(body);addView(scroll,new LayoutParams(-1,-1));
         if(tab==4)profile(body);else if(tab==5)shortcuts(body);else dashboard(body);
     }
+    /** Workspace scroll position before entering a business page. */
+    int currentScroll(){return scroll!=null?scroll.getScrollY():0;}
+    void restoreScroll(int y){if(scroll!=null&&y>0)scroll.post(()->scroll.scrollTo(0,y));}
     int selectedTab(){return tab;}
     private static boolean validPath(String value){return value.startsWith("/")&&!value.startsWith("//")&&!value.contains("\\")&&!value.contains("\n")&&!value.contains("\r");}
     static List<JSONObject> entries(JSONObject module){
@@ -307,10 +311,17 @@ final class NativeHome extends LinearLayout {
     }
 
     private void shortcuts(LinearLayout body){
-        List<JSONObject> entries=favorites.entries();LinearLayout heading=row();heading.addView(text("常用",22,INK,true),new LayoutParams(0,-2,1));
-        if(entries.size()>1) heading.addView(shortcutAction("排序","调整常用功能顺序",()->sortShortcuts(entries)));
-        if(!entries.isEmpty()){TextView edit=text("管理",14,RED,false);edit.setGravity(Gravity.CENTER);edit.setMinimumHeight(dp(48));edit.setMinWidth(dp(64));edit.setContentDescription("编辑常用功能");touch(edit,Color.TRANSPARENT,12,this::editShortcuts);heading.addView(edit);}body.addView(heading);gap(body,16);
-        if(!entries.isEmpty()){addGrid(body,entries);return;}
+        List<JSONObject> entries=favorites.entries();
+        if(!entries.isEmpty()){
+            LinearLayout actions=row();
+            actions.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);
+            if(entries.size()>1) actions.addView(shortcutAction("排序","调整常用功能顺序",()->sortShortcuts(entries)));
+            actions.addView(shortcutAction("管理","编辑常用功能",this::editShortcuts));
+            body.addView(actions,new LayoutParams(-1,-2));
+            gap(body,8);
+            addGrid(body,entries);
+            return;
+        }
         if(favorites.choices().isEmpty()){
             body.addView(text("当前没有可以添加的功能",14,MUTED,false));
             return;

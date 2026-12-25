@@ -12,7 +12,10 @@ if (-not $JdkPath) {
     if ($taskJdk) { $JdkPath = $taskJdk.FullName }
 }
 if (-not $JdkPath -or -not (Test-Path -LiteralPath (Join-Path $JdkPath 'bin/java.exe'))) { throw 'Specify JDK 17 or 21 with -JdkPath.' }
+$taskPreviousErrorPref = $ErrorActionPreference
+$ErrorActionPreference = 'Continue'
 $taskJavaVersion = (& (Join-Path $JdkPath 'bin/java.exe') -version 2>&1 | Out-String)
+$ErrorActionPreference = $taskPreviousErrorPref
 if ($taskJavaVersion -notmatch 'version "(17|21)\.') { throw 'Use JDK 17 or 21 for Gradle 8.11.1.' }
 if (-not (Test-Path -LiteralPath $SigningSettings)) { throw 'Release signing settings are missing. Do not use the debug key for release.' }
 $taskSigning = Get-Content -LiteralPath $SigningSettings -Raw | ConvertFrom-Json

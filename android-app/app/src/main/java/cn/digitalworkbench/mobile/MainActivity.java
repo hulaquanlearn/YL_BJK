@@ -21,7 +21,7 @@ public class MainActivity extends Activity {
     private FrameLayout content;
     private ProgressBar workspaceLoading;
     private LinearLayout toolbar;
-    private TextView pageTitle, toolbarMessages;
+    private TextView pageTitle;
     private NativeHome home;
     private final ProfileAvatar avatar=new ProfileAvatar(this,()->this.web,()->this.catalog==null||this.leavingSession?"":this.catalog.optString("accountId"),
         image->{if(home!=null)home.displayAvatar(image);});
@@ -101,7 +101,7 @@ public class MainActivity extends Activity {
         rendererRestartRequested=false;
         if (fireTools != null) { fireTools.close(); fireTools = null; }
         generation++; inspecting = false; leavingSession = false; navigating = false; completingLogin = false; workspaceWaiting = false; home = null;
-        navigationRequest++; catalog = null; catalogSignature = ""; navigationSignature = ""; session.clear(); activeTab = 0; pendingTab = -1;
+        navigationRequest++; catalog = null; catalogSignature = ""; navigationSignature = ""; session.clear(); activeTab = 0; pendingTab = -1; homeScrollY = 0; restoreHomeScroll = false;
         if (loginView != null) { loginView.close(); loginView = null; }
         Uri uri = Uri.parse(address);
         origin = uri.getScheme() + "://" + uri.getEncodedAuthority();
@@ -109,10 +109,10 @@ public class MainActivity extends Activity {
         root.removeAllViews();
         toolbar = new LinearLayout(this); toolbar.setGravity(Gravity.CENTER_VERTICAL); toolbar.setPadding(dp(8), 0, dp(8), 0);
         FrameLayout back = new FrameLayout(this); ImageView backIcon=NativeIcons.view(this,"arrow",NativeHome.INK);backIcon.setScaleX(-1);back.addView(backIcon,new FrameLayout.LayoutParams(dp(24),dp(24),Gravity.CENTER));back.setContentDescription("返回");back.setFocusable(true);back.setOnClickListener(v -> onBackPressed());toolbar.addView(back,new LinearLayout.LayoutParams(dp(48),-1));
-        pageTitle = new TextView(this); pageTitle.setText("数字记录工具"); pageTitle.setTextColor(0xff1a2b3c); pageTitle.setTextSize(17); pageTitle.setTypeface(null, Typeface.BOLD); pageTitle.setSingleLine(true); pageTitle.setEllipsize(android.text.TextUtils.TruncateAt.END); toolbar.addView(pageTitle, new LinearLayout.LayoutParams(0, -2, 1));
+        pageTitle = new TextView(this); pageTitle.setText("数字记录工具"); pageTitle.setTextColor(0xff1a2b3c); pageTitle.setTextSize(17); pageTitle.setTypeface(null, Typeface.BOLD); pageTitle.setSingleLine(true); pageTitle.setEllipsize(android.text.TextUtils.TruncateAt.END); pageTitle.setGravity(Gravity.CENTER); toolbar.addView(pageTitle, new LinearLayout.LayoutParams(0, -2, 1));
+        // Mirror the 48 dp back slot so the title is centred in the whole bar, not in the leftover space.
+        toolbar.addView(new View(this), new LinearLayout.LayoutParams(dp(48), -1));
         root.addView(toolbar, new LinearLayout.LayoutParams(-1, dp(52)));
-        toolbarMessages = messageButton();
-        toolbar.addView(toolbarMessages,new LinearLayout.LayoutParams(-2,-1));
         updateNotice=new TextView(this);updateNotice.setTextSize(14);updateNotice.setTextColor(0xff922238);updateNotice.setBackgroundColor(0xffffedf1);updateNotice.setPadding(dp(16),dp(12),dp(16),dp(12));updateNotice.setMinHeight(dp(48));updateNotice.setGravity(Gravity.CENTER);updateNotice.setVisibility(View.GONE);root.addView(updateNotice,new LinearLayout.LayoutParams(-1,-2));
         toolbar.setVisibility(View.GONE);
         content = new FrameLayout(this); root.addView(content, new LinearLayout.LayoutParams(-1, 0, 1));
@@ -307,9 +307,8 @@ public class MainActivity extends Activity {
                         if (pendingTab >= 0) { activeTab = pendingTab; pendingTab = -1; }
                         showHome(data);
                     } else {
-                        showBusiness(); updateBusinessTitle(path); renderNavigation();
+                        showBusiness(path); updateBusinessTitle(path); renderNavigation();
                     }
-                    updateMessageButton();
                     if(openRepairInbox&&!navigating){
                         openRepairInbox=false;
                         if(!onMessages())navigateTo("/messages",NativeHome.TABS[NativeHome.MESSAGES],activeTab);
@@ -319,31 +318,12 @@ public class MainActivity extends Activity {
             } catch (JSONException ignored) { if ("null".equals(value)) clearCatalog(); /* portal may still be loading */ }
         });
     }
-    private TextView messageButton() {
-        TextView button = new TextView(this);
-        button.setTextSize(15);
-        button.setTextColor(0xff98213b);
-        button.setGravity(Gravity.CENTER);
-        button.setPadding(dp(12), 0, dp(12), 0);
-        button.setSingleLine(true);
-        button.setVisibility(View.GONE);
-        button.setOnClickListener(v -> navigateTo("/messages", NativeHome.TABS[NativeHome.MESSAGES], activeTab));
-        return button;
-    }
     private int unreadMessages() {
         JSONObject inbox = catalog.optJSONObject("inbox");
         return inbox == null ? 0 : Math.max(0, inbox.optInt("unread", 0));
     }
     private boolean onMessages() {
         return catalog != null && "/messages".equals(catalog.optString("page"));
-    }
-    private void updateMessageButton() {
-        int unread = unreadMessages();
-        String label = NativeHome.TABS[NativeHome.MESSAGES];
-        String title = label + (unread > 0 ? " " + NativeHome.unreadLabel(unread) : "");
-        if (!title.contentEquals(toolbarMessages.getText())) toolbarMessages.setText(title);
-        toolbarMessages.setContentDescription(unread > 0 ? label + "，" + unread + " 条未读" : label);
-        toolbarMessages.setVisibility(home != null || onMessages() ? View.GONE : View.VISIBLE);
     }
     private void showLogin() {
         if(updater!=null){updater.bindNotice(updateNotice);updater.check(origin,false);}
@@ -391,18 +371,18 @@ public class MainActivity extends Activity {
         completingLogin = false; loginHandoffRequest++;
         if (loginView != null) { NativeLogin source = loginView; loginView = null; content.removeView(source); source.close(); }
     }
-    private void showBusiness() {
+    private void showBusiness(String path) {
+        // Keep the workspace scroll position so returning from an app lands where the user left.
+        if (home != null) { homeScrollY = home.currentScroll(); restoreHomeScroll = true; }
         removeHome(); dismissLogin(); workspaceReady();
         web.setVisibility(View.VISIBLE);
-        // Maintenance and professional inspection provide their own back button and tabs.
-        Uri page = web.getUrl() == null ? null : Uri.parse(web.getUrl());
-        String path = page != null && sameOrigin(page) ? page.getPath() : null;
-        boolean pageHeader = "/maintenance-records".equals(path) || "/professional-inspection".equals(path);
-        toolbar.setVisibility(pageHeader ? View.GONE : View.VISIBLE);
+        // The inbox uses bottom tabs. Maintenance and inspection have their own navigation.
+        boolean hideToolbar = "/messages".equals(path) || "/maintenance-records".equals(path)
+            || "/professional-inspection".equals(path);
+        toolbar.setVisibility(hideToolbar ? View.GONE : View.VISIBLE);
     }
     private void clearCatalog() {
         avatar.clear();
-        if (toolbarMessages != null) toolbarMessages.setVisibility(View.GONE);
         removeHome(); catalog = null; catalogSignature = ""; navigationSignature = ""; session.clear(); activeTab = 0; pendingTab = -1;
         cancelNavigation();
         if (navigation != null) { navigation.removeAllViews(); navigation.setVisibility(View.GONE); }
@@ -455,7 +435,13 @@ public class MainActivity extends Activity {
         String pathname = Uri.parse(path).getPath();
         if(pendingTab>=0){activeTab=pendingTab;pendingTab=-1;}
         JSONArray modules = catalog.optJSONArray("modules");
-        if ("/messages".equals(pathname)) { pageTitle.setText(NativeHome.TABS[NativeHome.MESSAGES]); return; }
+        if ("/messages".equals(pathname)) return;
+        if ("/repair-orders".equals(pathname) && web.getUrl()!=null
+                && "1".equals(Uri.parse(web.getUrl()).getQueryParameter("settings"))) {
+            activeTab=4;
+            pageTitle.setText("通知渠道");
+            return;
+        }
         if ("/account".equals(pathname)) {
             activeTab = 4;
             String tab = web.getUrl() == null ? null : Uri.parse(web.getUrl()).getQueryParameter("tab");
@@ -506,24 +492,24 @@ public class MainActivity extends Activity {
         web.evaluateJavascript(script, result -> {
             if (expected != generation || request != navigationRequest || isFinishing()) return;
             if ("\"legacy\"".equals(result)) {
-                Runnable fallback = () -> { if (expected != generation || request != navigationRequest||web==null) return; navigationFinished(); if (!"/portal".equals(target.getPath())) showBusiness(); pageTitle.setText(title); web.loadUrl(target.toString()); };
+                Runnable fallback = () -> { if (expected != generation || request != navigationRequest||web==null) return; navigationFinished(); if (!"/portal".equals(target.getPath())) showBusiness(target.getPath()); pageTitle.setText(title); web.loadUrl(target.toString()); };
                 if (home == null && loginView == null) new AppDialog.Builder(this).setTitle("离开当前页面")
                     .setMessage("未保存的内容可能丢失。")
                     .setPositiveButton("已保存，继续", (d,w) -> fallback.run())
                     .setNegativeButton("取消", (d,w) -> cancelNavigation())
                     .setOnCancelListener(d -> cancelNavigation()).show();
                 else fallback.run();
-            } else pollNavigation(request, expected, title, 0, "/portal".equals(target.getPath()));
+            } else pollNavigation(request, expected, title, 0, target.getPath());
         });
     }
-    private void pollNavigation(int request, int expected, String title, int count, boolean targetIsPortal) {
+    private void pollNavigation(int request, int expected, String title, int count, String targetPath) {
         if (request != navigationRequest || expected != generation || isFinishing()) return;
         if (web==null||!navigating) return;
         web.evaluateJavascript("(()=>{const s=window.__WORKBENCH_NATIVE_TRANSITION__;return s&&s.id===" + request + "?s.status:'missing'})()", status -> {
             if (request != navigationRequest || expected != generation || isFinishing()) return;
-            if ("\"pending\"".equals(status)) { handler.postDelayed(() -> pollNavigation(request, expected, title, count + 1, targetIsPortal), 250); return; }
+            if ("\"pending\"".equals(status)) { handler.postDelayed(() -> pollNavigation(request, expected, title, count + 1, targetPath), 250); return; }
             navigationFinished();
-            if ("\"done\"".equals(status)) { if (!targetIsPortal) { showBusiness(); pageTitle.setText(title); if(request==mailNavigation)focusMail(); } else web.setVisibility(View.GONE); inspectWorkspace(); }
+            if ("\"done\"".equals(status)) { if (!"/portal".equals(targetPath)) { showBusiness(targetPath); pageTitle.setText(title); if(request==mailNavigation)focusMail(); } else web.setVisibility(View.GONE); inspectWorkspace(); }
             else { pendingTab = -1; if ("\"failed\"".equals(status)) toast("页面暂时无法打开，请重试。"); }
         });
     }
@@ -548,6 +534,7 @@ public class MainActivity extends Activity {
             }
         }, session, activeTab);
         web.setVisibility(View.GONE); toolbar.setVisibility(View.GONE); workspaceLoading.setVisibility(View.GONE); content.addView(home, new FrameLayout.LayoutParams(-1, -1)); renderNavigation();
+        if (restoreHomeScroll) { restoreHomeScroll = false; home.restoreScroll(homeScrollY); }
     }
 
     private void applyMobileStyles() {
@@ -574,6 +561,8 @@ public class MainActivity extends Activity {
     }
     private static final int DUTY_PERMISSION=6194;
     private boolean openRepairInbox, dutyResumeChecked;
+    private int homeScrollY;
+    private boolean restoreHomeScroll;
     private String dutyRequest="";
     private AlertDialog dutyDialog;
     private int mailNavigation=-1;
@@ -602,6 +591,11 @@ public class MainActivity extends Activity {
 
     // Request only a status label. Neither the address nor the login token leaves the WebView.
     private void readMailStatus(AlertDialog dialog,DutyPanel panel,String account){
+        Runnable channels=()->{
+            if(navigating||!dialog.isShowing()||catalog==null||leavingSession||!account.equals(catalog.optString("accountId")))return;
+            dialog.dismiss();
+            navigateTo("/repair-orders?settings=1","通知渠道",4);
+        };
         Runnable manage=()->{
             if(navigating||!dialog.isShowing()||catalog==null||leavingSession||!account.equals(catalog.optString("accountId")))return;
             dialog.dismiss();
@@ -637,6 +631,7 @@ public class MainActivity extends Activity {
                     default -> "暂时无法查询";
                 };
                 panel.updateMail(label,"readonly".equals(code)?null:manage);
+                if(!"readonly".equals(code)&&!"error".equals(code))panel.setChannels(channels);
             }
         });
         handler.postDelayed(timeout,9000);

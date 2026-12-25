@@ -30,7 +30,7 @@ final class DialogChecks {
     int run() throws Exception {
         MainActivity screen=(MainActivity)inst.startActivitySync(new Intent(inst.getTargetContext(),MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         AtomicReference<AlertDialog> dialog=new AtomicReference<>();
-        AtomicBoolean clicked=new AtomicBoolean(false);
+        AtomicBoolean clicked=new AtomicBoolean(false),channelClick=new AtomicBoolean(false);
         try {
             java.lang.reflect.Field field=MainActivity.class.getDeclaredField("handler");
             field.setAccessible(true);
@@ -43,6 +43,8 @@ final class DialogChecks {
                 screen.setContentView(background);
                 DutyPanel panel=new DutyPanel(screen,RepairDutyService.Status.OFF);
                 check(!panel.findViewWithTag("duty-mail").isClickable());
+                check(!panel.findViewWithTag("duty-channels").isClickable());
+                panel.setChannels(()->channelClick.set(true));
                 panel.updateMail("未绑定",()->clicked.set(true));
                 dialog.set(new AppDialog.Builder(screen).setTitle("工单通知").setView(panel)
                     .setNegativeButton("取消",null).setPositiveButton("开启后台提醒",null).show());
@@ -56,6 +58,8 @@ final class DialogChecks {
                 check(yes.getLayout().getEllipsisCount(0)==0);
                 root.findViewWithTag("duty-mail").performClick();
                 check(clicked.get());
+                root.findViewWithTag("duty-channels").performClick();
+                check(channelClick.get());
                 box.getButton(AlertDialog.BUTTON_NEGATIVE).performClick();
                 check(!box.isShowing());
                 dialog.set(new AppDialog.Builder(screen).setTitle("退出当前账号？")

@@ -1,3 +1,23 @@
+## 2026-12-23 Android .45 顶栏居中与工作台滚动记忆
+
+应用内各业务页的原生标题栏居中并保留左右对称占位；从应用返回工作台保留原滚动位置；维修记录内联表单按返回键关闭表单，不再回首页。维修管理行式字段、专业点检顶栏与类别选中态、故障上报未选车间时显示全部字段属共享网页改动，已随服务器更新，无需重装。
+
+[项目下载页](https://czsdsg.cn/app-download) · [安装包](https://czsdsg.cn/app-updates/android/digital-workbench-1.9.10-android.45.apk) · [校验](releases/1.9.10-android.45/SHA256SUMS.txt)
+
+从「我的 → 检查更新」安装 .45；.44 安装包保留。正式签名与 .44 一致，APK 版本 45 / 1.9.10-android.45，Lint 0 错误、5 项警告。API 35 只读模拟器 .44 覆盖升级 .45 及全套仪器测试已通过（443 项断言）；未做真机与线上真实账号验收。
+
+## 2026-12-23 Android .44 工单通知和车间选择
+
+维修管理不再显示通知设置按钮。安卓 .44 从「我的 → 工单通知 → 通知渠道」设置首选、备用和测试通知。.43 可从「我的 → 个人资料 → 工单通知」进入。电脑端保留原入口。
+
+[安装包](https://czsdsg.cn/app-updates/android/digital-workbench-1.9.10-android.44.apk) · [校验](releases/1.9.10-android.44/SHA256SUMS.txt) · [工单通知](../docs/validation/20261223/app44-duty.png)
+
+## 2026-12-23 Android .43 消息入口与常用页
+
+[项目下载页](https://czsdsg.cn/app-download) · [安装包](https://czsdsg.cn/app-updates/android/digital-workbench-1.9.10-android.43.apk) · [校验](releases/1.9.10-android.43/SHA256SUMS.txt)
+
+消息入口集中在底栏，保留未读角标和系统返回。业务页不再提供右上角消息按钮。消息和常用页去掉同名标题，常用排序与管理保留。
+
 ## 2026-12-20 Android .42 常用页
 
 [项目下载页](https://czsdsg.cn/app-download) · [安装包](https://czsdsg.cn/app-updates/android/digital-workbench-1.9.10-android.42.apk) · [校验](releases/1.9.10-android.42/SHA256SUMS.txt) · [常用页截图](../docs/validation/20261220/favorites-empty.png)

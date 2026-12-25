@@ -1,3 +1,9 @@
+## 2026-12-25 Android .45（补验通过）
+
+[验收范围](../output/QA_V1.9.10.md)
+
+在 API 35 只读模拟器（`workbench-audit-api35`）上从 `.44` 覆盖升级至已发布 `.45`（仅重编 `:app:assembleReleaseAndroidTest`，未覆盖 `.45` APK）。更新 `StartupChecks.java` 校验三子节点居中顶栏并授予 `POST_NOTIFICATIONS` 后，`write`(3)、`readAndClear`(4)、`startup`(78)、`repair-alerts`(31)、`dialogs`(11)、`favorites`(39)、`navigation`(50)、`filing`(144)、`updates`(44)、`stability`(33)、`login-layout`(6) 共 443 项断言全部通过；随后在 `CredentialInstrumentation.java` 新增 `navigation-scroll-memory` 断言（验证 10 模块工作台进入业务页并返回保留滚动位置），复测 `navigation`(53) 与 `startup`(78) 全部通过（合计 **446 项断言**）。真机与线上真实账号未测试。
+
 ## 2026-12-20 Android .42
 
 [验收范围](../output/QA_V1.9.10.md) · [模拟器空白页](../docs/validation/20261220/favorites-empty.png)
