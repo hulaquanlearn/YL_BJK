@@ -1,13 +1,5 @@
 <template>
   <form id="new-ticket" class="report-fields" @submit.prevent="$emit('submit')">
-    <label v-if="context.workshops.length > 1" class="report-row">
-      车间
-      <select v-model="form.workshopCode" :disabled="busy" aria-label="车间" @change="$emit('workshop')">
-        <option disabled value="">请选择车间</option>
-        <option v-for="w in context.workshops" :key="w.code" :value="w.code">{{ w.name }}</option>
-      </select>
-    </label>
-    <template v-if="form.workshopCode">
       <div class="report-row">
         <label for="order-location">所在区域</label>
         <select v-if="structured" v-model="form.floor" aria-label="维修楼层" :disabled="busy" class="report-floor">
@@ -15,13 +7,6 @@
         </select>
         <input id="order-location" v-model="form.location" :disabled="busy" :maxlength="structured?100:120"
           :placeholder="structured?'具体区域（选填）':'填写所在区域'"/>
-      </div>
-      <div class="report-row">
-        维修类别
-        <div class="report-types" role="group" aria-label="维修类别">
-          <button v-for="(label,kind) in types" :key="kind" type="button" :disabled="busy"
-            :aria-pressed="form.kind===kind" @click="$emit('kind',kind)">{{ label }}</button>
-        </div>
       </div>
       <label v-if="structured && form.kind==='agv'" class="report-row">
         车号
@@ -82,7 +67,6 @@
         </button>
         <p v-if="!recipients.length" class="report-warning">暂无接单人，请联系管理员配置。</p>
       </section>
-    </template>
   </form>
   <el-drawer v-model="picking" title="选择接单人" direction="btt" size="75%" append-to-body class="report-picker">
     <el-input v-model="query" clearable placeholder="搜索姓名或岗位" aria-label="搜索接单人"/>
@@ -101,10 +85,10 @@
 import {computed,ref} from 'vue'
 
 const props=defineProps({
-  form:Object, context:Object, types:Object, priorities:Object, recipients:Array,
+  form:Object, context:Object, priorities:Object, recipients:Array,
   personLabel:Function, photos:Array, busy:Boolean
 })
-defineEmits(['workshop','kind','submit','add','remove'])
+defineEmits(['submit','add','remove'])
 const structured=computed(()=>props.form.workshopCode==='qu_making' && ['agv','electrical'].includes(props.form.kind))
 const vehicle=computed(()=>props.context.vehicles?.find(v=>v.number===Number(props.form.vehicleNo)))
 function setVehicle(event){

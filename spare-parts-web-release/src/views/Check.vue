@@ -98,7 +98,7 @@
         <el-button v-if="filteredDetailItems.length>detailItemLimit" class="icm-show-more" @click="detailItemLimit+=60">继续显示（剩余 {{ filteredDetailItems.length-detailItemLimit }} 项）</el-button>
       </template>
       <template #footer>
-        <el-button v-if="quDetail && detailCount.rows.length" :loading="exporting==='order'" :disabled="exporting==='month'" @click="exportDetail"><el-icon><Download /></el-icon>导出 Excel</el-button>
+        <el-button v-if="quDetail && detailCount.rows.length" :loading="exporting==='order'" :disabled="exporting==='month'" class="app-export-action" aria-label="导出盘点明细 Excel" @click="exportDetail"><el-icon v-if="exporting!=='order'"><Download /></el-icon>{{compact?'导出':'导出 Excel'}}</el-button>
         <el-button @click="detailVisible=false">关闭</el-button>
       </template>
     </el-dialog>

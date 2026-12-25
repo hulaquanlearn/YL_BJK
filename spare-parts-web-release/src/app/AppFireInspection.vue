@@ -6,8 +6,8 @@
     <div class="mobile-list-heading">
       <h3 :title="f.selectedCycle?.name">{{ inspectionTitle }}</h3>
       <div v-if="canExport" class="mobile-list-actions">
-        <el-button text :loading="f.exporting" :aria-label="exportLabel + '（Excel）'" @click="exportRecords">
-          <el-icon><Download /></el-icon>导出
+        <el-button class="app-export-action" text :loading="f.exporting" :aria-label="exportLabel + '（Excel）'" @click="exportRecords">
+          <el-icon v-if="!f.exporting"><Download /></el-icon>导出
         </el-button>
       </div>
     </div>

@@ -2,12 +2,12 @@
  <section class="maintenance-page professional-page" :class="{'mr-mobile':app,'professional-app':app,'desktop-record-panel':!app}">
   <nav v-if="app" class="mr-app-nav pi-app-nav" aria-label="专业点检导航">
    <router-link to="/portal" class="mr-app-back" aria-label="返回工作台"><el-icon><ArrowLeft/></el-icon></router-link>
-   <div role="tablist" aria-label="专业点检页面">
-    <button type="button" role="tab" :aria-selected="mode==='write'" :disabled="!context||busy||preparing" @click="mode='write'">点检上报</button>
-    <button type="button" role="tab" :aria-selected="mode==='records'" :disabled="!context||busy||preparing" @click="showRecords">我的记录</button>
-   </div>
-   <MessageBell />
+   <strong class="repair-heading">专业点检</strong>
   </nav>
+  <div v-if="app" class="pi-app-tabs" role="tablist" aria-label="专业点检页面">
+   <button type="button" role="tab" :aria-selected="mode==='write'" :disabled="!context||busy||preparing" @click="mode='write'">点检上报</button>
+   <button type="button" role="tab" :aria-selected="mode==='records'" :disabled="!context||busy||preparing" @click="showRecords">我的记录</button>
+  </div>
   <el-alert v-if="contextError" :title="contextError" type="error" :closable="false"><el-button text @click="bootstrap">重试</el-button></el-alert>
   <template v-if="context">
    <form v-if="app&&mode==='write'" class="mr-form pi-form" @submit.prevent="save">
@@ -66,10 +66,10 @@
     </DesktopRecordToolbar>
     <template v-else>
      <RecordDateBar :today-selected="isToday" :week-selected="isCurrentWeek" :date-visible="!isToday"
-      :date-label="weekLabel" :from="query.from" :exportable="appExport" :exporting="exporting"
+      :date-label="weekLabel" :exportable="appExport" :exporting="exporting"
       @today="selectToday" @week="selectWeek(today())" @date="selectWeek" @shift="shiftWeek" @export="openExport"/>
      <div class="mr-list-type pi-list-type" role="group" aria-label="筛选点检类别"><button v-for="(label,key) in filterTypes" :key="key" type="button" :class="{active:query.specialty===(key==='all'?'':key)}" :aria-pressed="query.specialty===(key==='all'?'':key)" @click="selectType(key)">{{label}}</button></div>
-     <div class="mr-list-summary pi-list-summary"><span class="mr-summary-text" aria-live="polite">{{mine?'本人上报':'制曲全部'}}<i>·</i>{{dateRangeLabel}} <strong>{{total}}</strong> 条</span><button type="button" aria-controls="pi-record-filters" :aria-expanded="filtersOpen" @click="openFilters"><el-icon><Filter/></el-icon>筛选<span v-if="filtersActive" class="pi-filter-dot"/></button></div>
+     <div class="mr-list-summary pi-list-summary"><span class="mr-summary-text" aria-live="polite">{{mine?'本人上报':'制曲全部'}} <strong>{{total}}</strong> 条</span><button type="button" aria-controls="pi-record-filters" :aria-expanded="filtersOpen" @click="openFilters"><el-icon><Filter/></el-icon>筛选<span v-if="filtersActive" class="pi-filter-dot"/></button></div>
     </template>
     <el-alert v-if="error" :title="error" type="error" :closable="false"/>
     <div v-if="app" v-loading="loading" class="mr-record-list pi-records"><button v-for="r in rows" :key="r.id" type="button" class="mr-record-row pi-record-row" :aria-label="'查看'+r.location+'点检问题'" @click="openDetail(r)"><div class="mr-record-title"><strong>{{r.description}}</strong><span class="pi-record-type">{{shortType(r.specialty)}}</span></div><div class="mr-record-meta"><span>{{r.location}}{{r.equipment?' · '+r.equipment:''}} · {{r.actorName}} · {{r.photoCount}}张</span><time>{{r.inspectionDate.slice(5)}}</time></div><el-icon><ArrowRight/></el-icon></button><p v-if="!loading&&!rows.length&&!error" class="mr-empty">{{dateRangeLabel}}暂无上报问题，不能据此判断点检是否完成</p></div>
@@ -123,7 +123,6 @@
  </section>
 </template>
 <script setup>
-import MessageBell from '../components/MessageBell.vue'
 import {prepareFieldPhotos} from '../utils/field-photos.mjs'
 import {ref,reactive,computed,onMounted,onBeforeUnmount} from 'vue'
 import {onBeforeRouteLeave,useRouter} from 'vue-router'
@@ -278,6 +277,11 @@ onBeforeRouteLeave(confirmLeave);onMounted(()=>{window.addEventListener('beforeu
 </script>
 <style scoped>
 :global(body.workbench-android:not(.workbench-android-professional-header) .pi-app-nav .mr-app-back){visibility:hidden}
+.pi-app-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin:0 -16px 10px;border-bottom:1px solid #e6eaf0}
+.pi-app-tabs button{position:relative;min-height:44px;border:0;background:none;color:#526176;font:500 15px/1.4 var(--repair-font,system-ui,sans-serif);opacity:.85;cursor:pointer}
+.pi-app-tabs button[aria-selected=true]{color:var(--pi-accent,#aa263d);font-weight:700;opacity:1}
+.pi-app-tabs button[aria-selected=true]::after{content:"";position:absolute;bottom:-1px;left:25%;width:50%;height:3px;border-radius:3px;background:var(--pi-accent,#aa263d)}
+.pi-app-tabs button:disabled{opacity:.5;cursor:default}
 .professional-page{--pi-accent:#aa263d;--el-color-primary:#6059ac;max-width:1520px;margin:0 auto;padding:18px 22px 28px;background:#fff;color:#233044;border-radius:8px;box-sizing:border-box}
 .pi-form{max-width:640px;margin:0 auto;--el-color-primary:#aa263d}
 .pi-required{color:#962339;font-size:12px}.pi-field-note{margin-left:8px;font-size:12px;font-weight:400;color:#59687a}
@@ -299,7 +303,11 @@ onBeforeRouteLeave(confirmLeave);onMounted(()=>{window.addEventListener('beforeu
 .pi-filter-form{max-width:640px;margin:0 auto;display:grid;gap:18px;color:#334257;font-size:14px}.pi-filter-form fieldset{border:0;padding:0;margin:0;min-width:0}.pi-filter-form legend{padding:0;margin-bottom:10px;font-weight:600}.pi-scope{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pi-scope button{height:38px;border:1px solid #e1e5ec;border-radius:6px;background:#f6f7f9;color:#657184;font:inherit;cursor:pointer}.pi-scope button[aria-pressed=true]{background:#fbf0f2;border-color:#e1acb6;color:#aa263d;font-weight:600}
 .pi-date-pair{display:flex;flex-wrap:wrap;gap:12px}.pi-date-pair label{display:grid;flex:1;gap:7px;min-width:120px;font-size:14px}.pi-date-pair input{box-sizing:border-box;width:100%;min-width:0;height:36px;padding:0 8px;font:inherit;color:#334257;border:1px solid #dce2e9;border-radius:6px;background:#fff}.pi-filter-search{display:grid;gap:8px;font-weight:600}.pi-filter-search .el-input{font-weight:400}.pi-filter-footer{display:flex;gap:10px;max-width:640px;margin:auto}.pi-filter-footer .el-button{flex:1;margin:0}.pi-filter-footer .el-button--primary{--el-color-primary:#aa263d;--el-color-primary-light-3:#bf6171;--el-color-primary-dark-2:#8c2032}
 .pi-export-note{font-size:12px;line-height:1.6;color:#8993a1;margin:14px 0 0}.pi-export-actions{display:flex;justify-content:flex-end;margin-top:20px}.pi-error{margin:0;color:#ad3146;font-size:13px;line-height:1.5}
-.professional-app{--el-color-primary:#aa263d;--mr-accent:#aa263d;--mr-gutter:16px;width:100%;padding:0 16px 16px;border-radius:0;font-size:14px}.professional-app .pi-app-nav{margin:0 -16px 14px;background:#aa263d}.professional-app .pi-type{margin-bottom:14px}.professional-app .pi-type button{font-size:14px;min-height:38px}.professional-app .pi-form .mr-field{margin-bottom:16px}.professional-app .pi-form :deep(.el-input__wrapper){min-height:36px}.professional-app .pi-form :deep(.el-textarea__inner){padding:9px 11px;line-height:1.6}.professional-app .pi-save .el-button{width:100%;height:40px;font-size:15px}
+.professional-app{--el-color-primary:#aa263d;--mr-accent:#aa263d;--mr-gutter:16px;width:100%;padding:0 16px 16px;border-radius:0;font-size:14px}.professional-app .pi-app-nav{margin:0 -16px 0;background:#fff;color:#1a2b3c}
+/* Category choices use the same evenly spaced button row as the repair form. */
+.professional-app .pi-type{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0 0 14px;max-width:none;background:none;border:0;border-radius:0;overflow:visible}
+.professional-app .pi-type button{min-height:44px;padding:0 6px;border:1px solid #dce2ea;border-radius:9px;background:#fff;color:#526176;font:500 14px/1.4 var(--repair-font,system-ui,sans-serif);box-shadow:none}
+.professional-app .pi-type button.active{border-color:#aa263d;background:#fcf1f3;color:#aa263d;font-weight:650;box-shadow:inset 0 0 0 1px #aa263d}.professional-app .pi-form .mr-field{margin-bottom:16px}.professional-app .pi-form :deep(.el-input__wrapper){min-height:36px}.professional-app .pi-form :deep(.el-textarea__inner){padding:9px 11px;line-height:1.6}.professional-app .pi-save .el-button{width:100%;height:40px;font-size:15px}
 .professional-app .pi-photos{display:flex;flex-wrap:wrap;gap:10px}.professional-app .pi-photos .mr-photo,.professional-app .pi-photos .mr-add-photo{width:72px;height:72px;box-sizing:border-box;flex:none}.professional-app .pi-photos .mr-photo{position:relative}.professional-app .pi-photos .mr-photo :deep(.el-image){width:100%;height:100%;border-radius:6px}.professional-app .pi-photos .mr-photo>button{position:absolute;top:-5px;right:-5px;display:grid;place-items:center;width:20px;height:20px;padding:0;border:0;border-radius:50%;background:#aa263d;color:#fff}.professional-app .pi-photos .mr-add-photo{position:relative;display:flex;flex-direction:column;gap:4px;align-items:center;justify-content:center;overflow:hidden;border:1px dashed #d7dce4;border-radius:6px;background:#fafbfc;color:#758093;font-size:11px}.professional-app .pi-photos .mr-add-photo>.el-icon{font-size:22px}.professional-app .pi-photos input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
 .professional-app .pi-list-type{max-width:none}.professional-app .pi-list-summary{min-height:38px}.professional-app .pi-record-row{padding-top:12px;padding-bottom:12px}.professional-app .pi-record-row .mr-record-title{gap:8px}.professional-app .pi-record-row .mr-record-title strong{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:14px}.professional-app .pi-record-type{flex:none;color:#aa263d;font-size:11px;background:#fbf0f2;padding:2px 6px;border-radius:4px}.professional-app .pi-record-row .mr-record-meta{gap:10px}.professional-app .pi-record-row .mr-record-meta>span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;min-width:0}.professional-app .pi-record-row .mr-record-meta time{flex:none;font-size:11px;color:#8993a1}.professional-app .pi-pagination{justify-content:center}
 :global(body.workbench-mobile #app .app-task-page .page-content[data-page="/professional-inspection"]){min-height:100vh;min-height:100dvh;padding:0;background:#fff}

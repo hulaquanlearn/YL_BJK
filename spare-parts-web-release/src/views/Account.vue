@@ -9,9 +9,9 @@
    <el-tab-pane label="个人资料" name="profile">
     <section v-if="tab==='profile'" class="profile-card" aria-label="个人资料">
      <header class="profile-head">
-      <ProfileAvatar :user="user" editable />
+      <ProfileAvatar :user="user" editable :compact="appSurface" />
       <div class="profile-heading">
-       <h2>{{user.displayName || user.username}}</h2>
+       <h2 v-if="!appSurface">{{user.displayName || user.username}}</h2>
        <span>登录账号&ensp;{{user.username}}</span>
       </div>
      </header>

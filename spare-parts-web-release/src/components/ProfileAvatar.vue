@@ -4,7 +4,7 @@
    <img v-if="image" :src="prefix+image" alt=""><span v-else>{{initial}}</span>
    <span class="avatar-camera" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h4l2-3h4l2 3h4a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Z"/><circle cx="12" cy="13" r="4"/></svg></span>
   </button>
-  <button class="avatar-change" type="button" @click="open=true">更换头像</button>
+  <button v-if="!compact" class="avatar-change" type="button" @click="open=true">更换头像</button>
   <el-dialog v-model="open" title="更换头像" width="min(400px, 92vw)" align-center append-to-body destroy-on-close :close-on-click-modal="false" :show-close="!busy" :close-on-press-escape="!busy" @close="resetDraft">
    <div class="avatar-edit">
     <img v-if="draft||image" :src="prefix+(draft||image)" alt="头像预览"><span v-else>{{initial}}</span>
@@ -30,7 +30,7 @@ import {computed, ref, watch, onBeforeUnmount} from 'vue'
 import {ElMessage, ElMessageBox} from 'element-plus'
 import {getToken, getUser} from '../auth'
 
-const props=defineProps({user:Object,editable:Boolean})
+const props=defineProps({user:Object,editable:Boolean,compact:Boolean})
 const prefix='data:image/jpeg;base64,'
 const initial=computed(()=>Array.from(props.user?.displayName||props.user?.username||'用')[0])
 const owner=computed(()=>String(props.user?.id??props.user?._id??''))

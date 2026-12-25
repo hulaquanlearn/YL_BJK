@@ -19,9 +19,9 @@
         </section>
         <section v-if="current" class="control-details" :aria-label="`${current.id}号电脑登录资料`">
           <header class="control-detail-head">
-            <span class="control-device-number">{{String(current.id).padStart(2,'0')}}</span>
+            <span v-if="!appSurface" class="control-device-number">{{String(current.id).padStart(2,'0')}}</span>
             <div class="control-detail-title">
-              <h2>{{current.name}}</h2>
+              <h2 v-if="!appSurface">{{current.name}}</h2>
               <p class="computer-location">{{location}}<span class="control-state" :class="current.configured?'is-ok':'is-pending'">{{current.configured?'已录入':'待录入'}}</span></p>
             </div>
           </header>

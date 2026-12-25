@@ -80,7 +80,7 @@ import AppShell from './app/AppShell.vue'
 import ServiceStatus from './components/ServiceStatus.vue'
 import { repairManagementPath, canReadFeature, engineeringHomePath, isFeatureEntryVisible, preferredWorkPath, showWorkbenchFeature, staffPositionLabel } from './utils/feature-access.mjs'
 import { androidWorkbenchSupportsLockedLinks, inventoryDetailBack, isKnowledgeAssistantPage, returnFromKnowledgeAssistant, mobileModules, mobileSnapshot, navigateMobile, mobileWorkspaceEnabled } from './utils/mobile-workspace.mjs'
-import { closeMobileOverlay } from './utils/mobile-overlay.mjs'
+import { closeMobileOverlay, closeMobileInlineForm } from './utils/mobile-overlay.mjs'
 
 const route = useRoute()
 const embeddedWork=computed(()=>route.query.mini==='1'&&['/warehouse-3d'].includes(route.path))
@@ -178,6 +178,7 @@ onMounted(async () => {
   window.__WORKBENCH_NAVIGATE__=path=>navigateMobile(router,getToken()?getUser():null,path,{nativeAndroid,appSurface:mobileMode.value})
   window.__WORKBENCH_BACK__=()=>{
     if(closeMobileOverlay())return true
+    if(closeMobileInlineForm())return true
     if(mobileMode.value&&returnFromKnowledgeAssistant(router))return true
     if(!inventoryDetailBack(router.currentRoute.value,router.options.history.state))return false
     router.back()

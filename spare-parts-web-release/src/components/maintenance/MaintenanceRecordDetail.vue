@@ -20,7 +20,7 @@
      <el-button v-if="r.inspectionId" link type="primary"
       @click="$router.push({path:'/professional-inspection',query:{issueId:r.inspectionId}})">查看来源点检</el-button>
     </header>
-    <p v-if="!r.sourceOrderId&&!r.hasInspectionSource" class="mr-detail-meta">手动补录</p>
+    <p v-if="!r.sourceOrderId&&!r.hasInspectionSource" class="mr-detail-meta">手动添加</p>
     <section v-if="cloneOpen" class="mr-followup is-editing">
      <h3 ref="cloneHeading" tabindex="-1">照此新建</h3>
      <p>选中要带入的内容。请重新选择本次位置、结果和共同维修人。</p>
@@ -29,7 +29,7 @@
      </div>
      <div class="mr-record-actions">
       <el-button @click="cloneOpen=false">取消</el-button>
-      <el-button type="primary" @click="f.cloneRecord(cloneFields)">补录维修</el-button>
+      <el-button type="primary" @click="f.cloneRecord(cloneFields)">添加维修记录</el-button>
      </div>
     </section>
     <form v-if="f.correction" class="mr-followup is-editing" aria-label="更正本条" @submit.prevent="f.submitCorrection">

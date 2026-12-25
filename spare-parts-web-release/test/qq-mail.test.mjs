@@ -14,15 +14,16 @@ test('mail management keeps the section name outside the dialog and groups addre
  assert.match(row,/state\.masked/)
  assert.match(row,/工单首选.*工单备用.*已验证/)
 })
-function form(retryAfter=60){
+function form(retryAfter=60,build=0){
  const calls=[]
  const context={
   ref,computed,canReadFeature,featurePermissionLevel,
+  isAppSurface:()=>Boolean(build),navigator:{userAgent:'DigitalWorkbenchAndroid/1.9.10-android.'+build},
   defineProps:()=>({user:{id:1,role:'admin'}}),watch(){},onBeforeUnmount(){},setInterval(){},clearInterval(){},
   request:async(path,data)=>{calls.push([path,data]);return {retryAfter}}
  }
  const script=view.match(/<script setup>([\s\S]*?)<\/script>/)[1].replace(/^import .*$/gm,'')
- vm.runInNewContext(script+'\nthis.fields={email,code,issue,bind,error,seconds}',context)
+ vm.runInNewContext(script+'\nthis.fields={email,code,issue,bind,error,seconds,profileChannels}',context)
  return {...context.fields,calls}
 }
 test('an expired resend delay leaves the code button ready',async()=>{
@@ -54,4 +55,10 @@ test('invalid QQ addresses never trigger a code or binding request',async()=>{
   assert.ok(f.error.value)
   assert.equal(f.calls.length,0)
  }
+})
+
+test('profile offers channel settings only on clients without the native entry',()=>{
+ assert.equal(form(60,43).profileChannels,true)
+ assert.equal(form(60,44).profileChannels,false)
+ assert.equal(form().profileChannels,false)
 })

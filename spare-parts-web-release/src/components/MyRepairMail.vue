@@ -6,6 +6,11 @@
    <button v-if="state" class="mail-open" type="button" @click="showMail">{{state.bound?'管理':state.enabled?'绑定':'查看'}}</button>
    <button v-else-if="error" class="mail-open" type="button" @click="load">重试</button>
   </div>
+  <div v-if="profileChannels" class="mail-summary">
+   <span>工单通知</span>
+   <strong>通知渠道</strong>
+   <router-link class="mail-open" to="/repair-orders?settings=1" aria-label="设置工单通知渠道">设置</router-link>
+  </div>
   <el-dialog v-model="visible" :title="state?.bound?'管理邮箱':'绑定邮箱'" append-to-body destroy-on-close align-center width="min(440px, 92vw)" :close-on-click-modal="false" :close-on-press-escape="!busy" :show-close="!busy" @close="cancel">
   <div class="my-mail">
   <div v-if="state?.bound" class="mail-heading">
@@ -14,7 +19,7 @@
   </div>
   <p v-if="state&&!state.enabled">发件服务暂不可用，请联系管理员。</p>
   <p v-else-if="state&&!state.bound">绑定 QQ 邮箱，接收维修工单提醒。</p>
-  <p v-else-if="state&&!state.primary&&!state.backup">可在维修工单的「通知设置」中选择 QQ 邮箱。</p>
+  <p v-else-if="state&&!state.primary&&!state.backup">{{channelHint}}</p>
   <p v-else-if="!state&&!error">正在读取绑定状态…</p>
   <div v-if="state&&!editing&&!confirming" class="mail-actions">
    <button v-if="state.enabled" type="button" :disabled="busy" @click="begin">{{state.bound?'更换邮箱':'绑定邮箱'}}</button>
@@ -52,9 +57,13 @@
 </template>
 <script setup>
 import {computed,ref,watch,onBeforeUnmount} from 'vue'
+import {isAppSurface} from '../app/surface.mjs'
 import {request} from '../api-repair-orders'
 import {canReadFeature,featurePermissionLevel} from '../utils/feature-access.mjs'
 const props=defineProps({user:{type:Object,required:true}})
+const app=isAppSurface()
+const profileChannels=app&&!(Number(navigator.userAgent.match(/DigitalWorkbenchAndroid\/[^\s]*android\.(\d+)/)?.[1])>=44)
+const channelHint=!app?'可在维修工单的「通知设置」中选择 QQ 邮箱。':profileChannels?'可在个人资料的「工单通知」中选择 QQ 邮箱。':'可在「我的 → 工单通知 → 通知渠道」中选择 QQ 邮箱。'
 const allowed=computed(()=>{
  const u=props.user
  return canReadFeature(u,'/repair-orders')&&featurePermissionLevel(u,'/repair-orders')!=='read'

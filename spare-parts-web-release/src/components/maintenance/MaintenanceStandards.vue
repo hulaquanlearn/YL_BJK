@@ -19,7 +19,7 @@
      <small>{{[workshop(item.workshopCode),item.code,item.operation].filter(Boolean).join(' · ')}}</small>
     </button>
     <el-button link type="primary" :disabled="busy" @click="open(item)">{{item.canEdit?'编辑':'查看'}}</el-button>
-    <el-button link :disabled="busy" @click="download(item)">导出</el-button>
+    <el-button link class="app-export-action" :disabled="busy" @click="download(item)"><el-icon class="std-export-icon"><Download/></el-icon>导出</el-button>
    </div>
    <div v-if="offset||more" class="std-actions">
     <el-button :disabled="!offset||busy" @click="search(offset-20)">上一页</el-button>

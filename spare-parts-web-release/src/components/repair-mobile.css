@@ -1,0 +1,155 @@
+/* All three repair tabs share a full-width navigation row and a separate toolbar. */
+body.workbench-mobile #app .app-task-page .page-content[data-page="/repair-orders"]:has(.working-desk) {
+  padding-inline:0;
+}
+body.workbench-mobile #app :is(.order-desk.working-desk,.maintenance-page.mr-mobile) {
+  --repair-gap:clamp(12px,4.4vw,16px);
+  --mr-gutter:var(--repair-gap);
+  --repair-line:#e6eaf0;
+  --repair-ink:#24364b;
+  --repair-wine:#aa263d;
+  box-sizing:border-box;
+  padding-inline:var(--repair-gap);
+  font:14px/1.5 var(--repair-font);
+  color:var(--repair-ink);
+}
+:is(.working-desk.order-desk,.maintenance-page.mr-mobile) .repair-hub {
+  display:block;padding:0;margin:0;border:0;--hub-accent:var(--repair-wine);
+}
+:is(.working-desk,.mr-mobile) .repair-hub nav {
+  display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);
+  gap:0;border-bottom:1px solid var(--repair-line);
+}
+:is(.working-desk,.mr-mobile) .repair-hub nav a {
+  height:46px;padding:0;font:500 15px/1.4 var(--repair-font);color:#526176;
+}
+:is(.working-desk,.mr-mobile) .repair-hub nav a.selected {
+  color:var(--repair-wine);font-weight:650;background:transparent;
+}
+:is(.working-desk,.mr-mobile) .repair-hub nav a.selected::after {
+  content:"";position:absolute;bottom:-1px;width:28px;height:3px;border-radius:3px;background:currentColor;
+}
+/* Android shows the native 52 dp toolbar on /repair-orders only. */
+.working-desk .working-nav {margin-inline:calc(-1 * var(--repair-gap))}
+.working-desk .working-nav h1 {font:600 16px/48px var(--repair-font)}
+body.workbench-android .maintenance-page.mr-mobile .mr-app-nav {
+  min-height:52px;background:#fff;color:#1a2b3c;
+}
+body.workbench-android .mr-mobile .mr-app-nav::after {display:block;flex:0 0 48px}
+body.workbench-android .mr-mobile .mr-app-nav .repair-heading {
+  font:700 17px/1.4 system-ui,sans-serif;margin:auto;text-align:center;
+}
+body.workbench-android .mr-mobile .mr-app-nav .mr-app-back {
+  color:inherit;width:48px;padding:0;font-size:20px;
+}
+body.workbench-android .mr-mobile .mr-app-nav .mr-app-back:focus-visible {outline-color:var(--repair-wine)}
+body.workbench-android .mr-mobile .mr-app-back .el-icon {display:none}
+body.workbench-android .mr-mobile .mr-app-back::before {
+  content:"";width:9px;height:9px;border:solid currentColor;border-width:0 0 2px 2px;
+  border-radius:1px;transform:translateX(2px) rotate(45deg);
+}
+body.workbench-mobile :is(.working-desk .order-tools,.maintenance-page.mr-mobile .record-date-bar) {
+  display:flex;align-items:center;gap:8px;min-height:44px;padding:0;margin:10px 0;
+}
+body.workbench-mobile :is(.working-desk,.maintenance-page.mr-mobile) select.repair-workshop {
+  flex:0 0 72px;width:72px;max-width:none;min-width:0;height:44px;box-sizing:border-box;
+  border:1px solid #dce2ea;border-radius:9px;padding:0 24px 0 10px;appearance:none;
+  font:500 14px/1.4 var(--repair-font);color:#35475c;text-overflow:ellipsis;cursor:pointer;
+  background:white url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%2364758b' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") right 7px center / 16px no-repeat;
+}
+.repair-fixed-workshop {flex:none;font-weight:500;color:#35475c}
+.mr-mobile .mr-app-nav:has(+.mr-form) {margin-bottom:0}
+/* 车间与故障类型与「所在区域 / 设备或部位」共用行式字段：标签在左，选项在同一行。 */
+:is(.mr-mobile,.working-desk) .repair-choice-row {
+  display:flex;align-items:center;gap:10px;min-height:60px;width:100%;box-sizing:border-box;
+  padding:6px 0;border-bottom:1px solid var(--repair-line,#e6eaf0);color:var(--repair-ink);
+  font:500 14px/1.5 var(--repair-font);transition:background .15s,box-shadow .15s;
+}
+:is(.mr-mobile,.working-desk) .repair-choice-row>label {flex:0 0 76px;white-space:nowrap;font-weight:500}
+:is(.mr-mobile,.working-desk) .repair-choice-values {
+  flex:1;min-width:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;
+}
+:is(.mr-mobile,.working-desk) .repair-choice-values:has(>button:nth-of-type(2):last-of-type) {
+  grid-template-columns:repeat(2,minmax(0,1fr));
+}
+:is(.mr-mobile,.working-desk) .repair-choice-values button {
+  min-width:0;min-height:44px;padding:0 6px;white-space:nowrap;cursor:pointer;
+  border:1px solid #dce2ea;border-radius:9px;background:#fff;color:#536277;
+  font:500 15px/1.4 var(--repair-font);
+}
+:is(.mr-mobile,.working-desk) .repair-choice-values button.chosen {
+  border-color:var(--repair-wine);background:#fcf1f3;color:var(--repair-wine);font-weight:650;
+}
+:is(.mr-mobile,.working-desk) .repair-choice-values button:disabled {opacity:.6;cursor:default}
+:is(.mr-mobile,.working-desk) .repair-choice-values button:focus-visible {outline:2px solid var(--repair-wine);outline-offset:1px}
+body.workbench-mobile .working-desk.report-desk .order-tools,
+.mr-mobile .repair-form-tools {
+  display:flex;flex-direction:column;align-items:stretch;gap:0;min-height:0;margin:10px 0 8px;padding:0;
+}
+.working-desk.report-desk .report-fault {flex:0 0 auto}
+body.workbench-mobile .mr-mobile .record-date-trigger,
+body.workbench-mobile .working-desk .order-tools .el-input__wrapper {
+  height:44px;box-sizing:border-box;border:0;box-shadow:0 0 0 1px #dce2ea inset;border-radius:9px;
+}
+body.workbench-mobile .working-desk .order-tools .el-input__wrapper.is-focus {box-shadow:0 0 0 1px var(--repair-wine) inset}
+.working-desk.channel-page .order-form {padding-block:16px;gap:18px}
+.working-desk.channel-page h2 {font:600 17px/44px var(--repair-font);margin:0}
+.working-desk.channel-page .order-form .el-button {min-height:44px}
+.working-desk.channel-page .order-form a {min-height:44px;justify-content:space-between;border-bottom:1px solid var(--repair-line)}
+.my-mail .mail-summary a.mail-open {display:flex;align-items:center;text-decoration:none}
+@media(max-width:360px){
+  body.workbench-mobile :is(.working-desk .order-tools,.maintenance-page.mr-mobile .record-date-bar){gap:4px}
+  body.workbench-mobile :is(.working-desk,.maintenance-page.mr-mobile) select.repair-workshop {
+    flex-basis:64px;width:64px;padding:0 20px 0 8px;font-size:14px;background-position:right 4px center;
+  }
+}
+body.workbench-mobile :is(.working-desk .repair-options,.maintenance-page.mr-mobile .repair-options,.maintenance-page.mr-mobile .mr-list-type) {
+  display:flex;gap:3px;max-width:none;margin:0 0 8px;padding:3px;border:0;border-radius:9px;background:#f2f4f7;
+}
+body.workbench-mobile :is(.working-desk .repair-options,.maintenance-page.mr-mobile .repair-options,.maintenance-page.mr-mobile .mr-list-type) button {
+  flex:1;min-width:0;min-height:38px;padding:0;border:0;background:none;border-radius:7px;
+  color:#536277;font:500 14px/1.4 var(--repair-font);white-space:nowrap;
+}
+body.workbench-mobile :is(.working-desk .repair-options,.maintenance-page.mr-mobile .repair-options,.maintenance-page.mr-mobile .mr-list-type) button:is([aria-pressed=true],.active) {
+  color:var(--repair-wine);background:#fff;font-weight:650;box-shadow:0 1px 4px #112a431a;
+}
+body.workbench-mobile :is(.working-desk.report-desk .order-tools,.maintenance-page.mr-mobile .repair-form-tools) .repair-options {
+  flex:1;min-width:0;margin:0;
+}
+body.workbench-mobile :is(.mr-mobile,.working-desk) .repair-options button {position:relative}
+body.workbench-mobile :is(.mr-mobile,.working-desk) .repair-options button::before {
+  content:"";position:absolute;inset:-3px 0;
+}
+body.workbench-mobile .working-desk.report-desk .order-tools {gap:10px;margin-bottom:0}
+.maintenance-page.mr-mobile .mr-list-type button.active::after {display:none}
+.working-desk.report-desk .report-fields {
+  --inset:0px;--row:52px;--line:var(--repair-line);
+  margin:0;width:100%;color:var(--repair-ink);font-size:14px;
+}
+.working-desk.report-desk .report-fields section {border:0}
+.working-desk.report-desk .report-fields h3 {font-size:16px;font-weight:600;min-height:48px;border:0}
+.working-desk.report-desk .report-fields h3 .el-icon {font-size:18px}
+.working-desk.report-desk .report-fault textarea {margin-top:0;flex:0 0 clamp(108px,calc(100dvh - 640px),160px)}
+.working-desk.report-desk .report-fields .report-camera {border-bottom:1px solid var(--repair-line)}
+.working-desk.report-desk .report-submit {padding-inline:0}
+.working-desk.report-desk .report-submit .el-button.el-button--primary {font-size:16px}
+.working-desk.order-desk .order-list {border:0}
+body.workbench-mobile :is(.working-desk .working-ticket,.maintenance-page.mr-mobile .mr-record-row) {
+  padding:14px 22px 14px 0;border-bottom:1px solid var(--repair-line);color:var(--repair-ink);
+  font:14px/1.5 var(--repair-font);gap:5px;
+}
+.working-desk.order-desk button.working-ticket.urgent {padding-left:10px}
+.working-desk .working-ticket .working-title strong,.maintenance-page.mr-mobile .mr-record-title strong {
+  font-size:16px;font-weight:600;color:var(--repair-ink);line-height:1.45;
+}
+.working-desk .working-ticket .working-title .el-icon,.maintenance-page.mr-mobile .mr-record-row>.el-icon {
+  position:absolute;right:0;top:calc(50% - 7px);font-size:14px;color:#68778b;
+}
+.working-desk .working-ticket .working-description {color:#405168;order:1}
+.working-desk .working-ticket :is(.working-location,.working-meta,.working-meta time),.maintenance-page.mr-mobile .mr-record-meta {
+  color:#68778b;font-size:13px;order:2;
+}
+.working-desk .working-ticket .working-location .el-icon {font-size:14px;color:inherit}
+body.workbench-mobile :is(.working-desk .no-orders,.maintenance-page.mr-mobile .mr-empty) {
+  display:block;text-align:center;margin:0;padding:36px 0;color:#68778b;font:14px/1.5 var(--repair-font);
+}

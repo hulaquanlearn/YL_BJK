@@ -87,8 +87,7 @@ body.workbench-mobile #app .inventory-page .table-toolbar {display:grid;grid-tem
 body.workbench-mobile #app .inventory-page .table-toolbar>div:first-child {grid-area:1/1;align-self:center;min-width:0;}
 body.workbench-mobile #app .inventory-page .table-toolbar>.table-actions {display:contents;}
 body.workbench-mobile #app .inventory-page .table-actions>.el-button {grid-column:1/-1;justify-self:start;width:auto;margin:0;}
-body.workbench-mobile #app .inventory-page .table-actions>.el-button:last-child {grid-area:1/2;justify-self:end;min-height:36px;height:36px;padding:0 12px;font-size:12px;border-radius:8px;white-space:nowrap;}
-body.workbench-mobile #app .inventory-page .table-actions>.el-button:last-child:not(.is-disabled) {background:#fff;border-color:#e3d8dc;}
+body.workbench-mobile #app .inventory-page .table-actions>.el-button:last-child {grid-area:1/2;justify-self:end;}
 body.workbench-mobile #app .inventory-page .table-toolbar .result-count {white-space:nowrap;}
 body.workbench-mobile .page-content .el-table {max-width:100%;--el-table-row-hover-bg-color:#f7f9fc;font-size:12px;}
 body.workbench-mobile .page-content .el-table .cell {line-height:21px;}

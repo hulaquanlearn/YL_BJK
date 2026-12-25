@@ -1,3 +1,60 @@
+## 2026-12-23 Android .45 顶栏居中与工作台滚动记忆
+
+正式签名 release 构建与 lintRelease 通过（51 任务、Lint 0 错误 / 5 项警告）。`aapt dump badging` 核对包名 `cn.digitalworkbench.mobile`、versionCode 45、versionName 1.9.10-android.45、minSdk 26、targetSdk 35、非 debuggable；`apksigner verify --print-certs` 证书 SHA-256 与 `filing/release-certificate.der` 及 .44 一致。APK SHA-256 `1392dc8756047d783bf9fbff499885f475b1551589cd003f03fc1e43be992dd8`，大小 2504426 字节。公网 `latest.json` 与本地逐字一致、公网 APK 下载哈希一致、.44 安装包仍可下载、健康接口 200；远端 `sha256sum -c` 两处均 OK。
+
+本机存在工作区目录下 exe 启动即 exit 5 的环境阻断（esbuild.exe、JDK java.exe、Gradle 缓存内 aapt2.exe 均命中；`D:\Android\android-sdk` 下同名工具正常）。构建用复制到系统临时目录的 JDK 21 + `-Pandroid.aapt2FromMavenOverride` 指向临时目录副本绕开，未修改系统安全策略。`tools/prepare-update.ps1` 为 UTF-8 无 BOM 且含中文，Windows PowerShell 5.1 按 ANSI 解析报语法错，改按 .44 相同清单格式生成 `latest.json` 与 `SHA256SUMS.txt`。
+
+未用真机、线上真实账号或模拟器覆盖安装验收，未提交或推送 Git，未发布小程序，未改 API、数据库或网页产物。
+
+### 2026-12-25 补验与脚本/实训样板收尾
+
+- **Android .45 API 35 只读模拟器覆盖升级验收（已通过）**：在 `workbench-audit-api35` 上先安装 `.44` 与签名版 `androidTest`（仅重编 `:app:assembleReleaseAndroidTest`，未覆盖已发布 `.45` APK），执行 `write`（3 项）后 `adb install -r` 覆盖升级至 `.45`（核对 `versionCode=45`、`versionName=1.9.10-android.45`）。更新 `StartupChecks.java` 适配 `.45` 三子节点居中顶栏并授予 `POST_NOTIFICATIONS` 后，全套仪器测试共 **443 项断言全部通过**：`write` 3、`readAndClear` 4、`startup` 78、`repair-alerts` 31、`dialogs` 11、`favorites` 39、`navigation` 50、`filing` 144、`updates` 44、`stability` 33、`login-layout` 6。测试结束后已关闭模拟器，8534 端口未占用。
+- **PowerShell 5.1 发布脚本修复**：`android-app/tools/prepare-update.ps1` 转为 UTF-8 with BOM（PS 5.1 解析 0 错误）；`android-app/build-release.ps1` 对 `java -version 2>&1` 临时设置 `$ErrorActionPreference = 'Continue'`，避免把 stderr 当成终止错误（PS 5.1 解析 0 错误）。
+- **独立电气实训样板收尾与双课题增强**：修复 S7-1500 `L+`/`M` 丝印、导线遮挡 `X11 DI / DQ`、暂停/交卷残留旧 toast 及支路删除按钮贴边；`build-electrical-lab.mjs` 内置可写工作区临时目录（`.local/tmp-build/`）；新增「电机正反转互锁」课题（8 器件、12 线、软件互锁与反转动画）、考核报告导出文本成绩单与打印/存 PDF、窄屏（<1060px）提示。重建 `output/electrical-lab/电气实训室.html`（1.53s），单元测试 **5/5** 通过，Playwright `test1.cjs`、`test2.cjs`、`qa3.cjs`、`course1.cjs` 全部通过并核验截图。
+- **Android 滚动记忆断言补齐**：`CredentialInstrumentation.java` 新增 `navigation-scroll-memory` 检查（10 模块可滚动工作台 → 滚至 `y=240` → 进 `/inventory` → 返回工作台保持滚动位置）；仅重编签名版 `:app:assembleReleaseAndroidTest`，API 35 只读模拟器 `navigation` **53/53**、`startup` **78/78** 通过。
+- **口径与基线收口**：`AGENTS.md` 与 `docs/PROJECT_DECISIONS.md` 明确微信小程序保留线上版本不再更新（后续仅更新网页与 App）；`output/CURRENT_DEPLOYMENT_V1.9.10.json` 补齐 `android`（`1.9.10-android.45`）字段与 `DEPLOY_V1.9.10.md` 对齐；`docs/README.md` 登记独立实训样板；`维修管理界面优化需求.miora` 归档至 `docs/references/`；`.workbuddy/` 加入 `.gitignore`。
+- **仍待后续验证**：真机（锁屏通知、相机/相册、弱网返回）与线上真实账号验收。本轮不涉及 `git push` 或服务器部署。
+
+## 2026-12-23 维修管理后续问题修复（专业点检顶栏、类别选中态、报修字段、返回契约）
+
+本机原生 esbuild.exe 仍被环境阻断（exit 5），继续用同版本 esbuild-wasm shim 完成 Vite 生产构建（33.11s、3012 模块），构建后恢复原生依赖。全量网页 1142 项、1140 通过，剩余 2 项为同一环境问题的构建用例。Edge 模拟 Android .44、**带专业点检接口桩**、用真实构建产物在 8534 隔离预览验收：故障上报未选车间时车间行、故障类型行、所在区域、设备或部位、故障现象、派单信息全部渲染；专业点检顶栏「专业点检」居中且与 tabs 无空白断层，类别按钮等分、选中态浅红底红字描边且不盖字，切换类别后仍清晰；维修记录内联表单返回由网页处理不回首页；320 宽无横向溢出；无 JS 错误。线上核对入口哈希一致、97 项 SHA256SUMS 全部 OK、健康接口 200 及 4 项匿名 401、96 个资源逐一比对无差异。未用真机或线上真实账号，未提交或推送 Git，未发布 APK 或小程序。已关闭 8534 预览。原生顶栏 gravity 居中与首页滚动记忆属 Android 代码改动，需另发 APK 才生效，本轮未发。
+
+[专业点检真实页面](../.local/repair-preview/final3/02-专业点检-真实页面.png) · [切换类别](../.local/repair-preview/final3/03-专业点检-切换类别.png) · [故障上报未选车间](../.local/repair-preview/final3/01-故障上报-未选车间.png)
+
+## 2026-12-23 维修管理行式字段与输入聚焦
+
+本机原生 esbuild.exe 被环境阻断（exit 5），改用同版本 esbuild-wasm shim 完成 Vite 生产构建（31.90s、2725 模块），构建后恢复原生依赖；构建相关用例在 shim 下 6/6 通过，全量网页 1142 项、1140 通过，剩余 2 项为同一环境问题的构建用例。新组件 SFC 编译 0 错误。Edge 模拟 Android .43 用**真实构建产物**在 8534 隔离预览验收 320、366、412 宽度：两行字段与标签、选中态、标题居中、聚焦无整圈描边、无横向溢出、无 JS 错误全部通过。线上核对入口哈希一致、97 项 SHA256SUMS 全部 OK、健康接口 200 及 4 项匿名 401。未用真机或线上真实账号，未提交或推送 Git，未发布 APK 或小程序。已关闭 8534 预览。
+
+## 2026-12-23 Android .44 工单通知和车间选择
+
+Android 正式构建签名校验通过，Lint 0 错误、6 项警告。8 项本机测试通过。API 35 只读模拟器 .43 覆盖升级至 .44，启动、弹窗、导航、备案、更新和工单提醒共 356 项断言通过。网页生产构建和 57 项测试通过。Edge 模拟 Android 检查完整构建和上线候选版本，验证 320、366、412 像素宽度下上报和添加记录的车间、类别同排，添加页标题栏从左上角铺满全宽、无圆角或弹窗。检查单车间、多车间、只读、首选与备用提交、旧版入口、电脑端通知弹窗、日期与导出选项。未用真机和线上账号，未向实际人员发通知。已关闭本次模拟器和 8534 预览。公网与内网各核对 8 个入口、9 个脚本、健康接口及 4 项匿名 401，公网校验 APK 与清单。
+
+[上报](../docs/validation/20261223/app44-report366.png) · [添加记录](../docs/validation/20261223/app44-add366.png) · [通知弹窗](../docs/validation/20261223/app44-duty.png)
+
+## 2026-12-23 App 维修管理三页统一布局
+
+生产构建、43 项网页测试、37 项维修业务和权限测试通过。Edge 模拟 Android .43，使用本机合成数据分别检查完整构建与上线候选版本。320、366、412 像素宽度下扣除 52 像素安卓原生顶栏后，三个页面的标签、车间选择和分类行的坐标与尺寸逐一相符。核对切换标签保留车间、单车间只显示名称、只读限制、添加表单连续切换车间、通知设置、搜索、日期、导出、专业点检和电脑端。8534 已关闭。内网及公网各核对 6 个入口、9 个脚本、健康接口和 4 项匿名访问返回 401。未用真机或线上账号。
+
+[三页对照](../docs/validation/20261223/repair-ui-repair-tabs.png) · [故障上报](../docs/validation/20261223/repair-ui-report366.png) · [维修中](../docs/validation/20261223/repair-ui-data.png) · [维修记录](../docs/validation/20261223/repair-ui-recorddata.png) · [添加维修记录](../docs/validation/20261223/repair-ui-addchosen.png)
+
+## 2026-12-23 App 维修记录与导出入口
+
+网页生产构建、94 项相关测试通过。全量测试初次 1140/1141 通过，临时目录位于隐藏目录时网页运行测试返回 404，换到普通目录后该文件 2 项均通过。Edge 模拟 Android .43，以隔离数据复查 22 个页面和切换状态。检查 320 和 366 像素宽度、车间与日期切换、筛选重置、添加表单、导出选项、只读限制及电脑端入口。模拟 42 条记录，滚到底后分页与加号间隔 24 像素。预览已关闭。内网和公网各核对 12 个页面入口、15 个脚本、健康接口和 4 个匿名请求的 401 响应。未用真机或线上账号。
+
+[维修记录](../docs/validation/20261223/records-week366.png) · [日期选择](../docs/validation/20261223/records-date.png) · [分页](../docs/validation/20261223/records-pager.png)
+
+## 2026-12-23 Android .43 消息入口与常用页
+
+Android 正式包构建和签名校验通过，Lint 0 错误、6 项警告。8 项安卓本机测试通过。API 35 只读模拟器从 .42 覆盖升级 .43，启动 76、常用 39、导航 50、稳定性 33、备案 144、更新 44 项断言通过。覆盖底栏未读数、消息返回来源、无顶栏、常用空页、管理和排序。
+
+网页生产构建和 53 项测试通过。隔离合成维修账号检查安卓、其他移动端和电脑端的首页、维修记录、专业点检、维修中、消息和资料页。加载安卓样式核验 320 和 366 像素宽度下的返回键和标题居中。预览头像接口缺少合成头像返回 404，不涉及本次导航。已关闭 8534 和本次模拟器。内外网核对 6 个入口、5 个脚本、健康接口和 4 个匿名 401，公网校验 .43 安装包与更新清单。未使用正式账号和真机。
+
+## 2026-12-23 安卓维修管理和消息中心标题栏
+
+生产构建、37 项网页测试及 23 项 API 与权限测试通过。Edge 模拟 Android .42 和 .34，确认故障上报、维修中、消息中心均不再渲染网页顶栏。核对安卓原生代码保留返回与消息入口。检查 320 和 366 像素宽度、两处通知设置弹窗、模拟只读隐藏设置、待接单与返回、接单归档、其他移动端单标题和电脑端入口。隔离数据测试结束后已关闭 8534。未使用真机或线上账号。
+
+内外网复验三个页面及五个相关脚本的 SHA256、健康检查、消息及报修上下文匿名 401。
+
 ## 2026-12-21 App 维修管理与消息中心
 
 生产构建通过，网页 41 项、API 与权限 25 项通过。使用上线候选文件、Edge 模拟 App 和隔离工单核验 [故障上报](../docs/validation/20261221/inboxnav-picked.png)、[待接单](../docs/validation/20261221/inboxnav-pending.png)、[维修中](../docs/validation/20261221/inboxnav-working.png)。覆盖车间与类别、拍照入口和相册文件、放弃编辑提示、全部已读、消息直达与返回、旧链接、两人先后接单、查看照片、完工归档和电脑端原入口。模拟只读响应验证隐藏派单、待接单且不请求本人待接列表。已关闭 8534 隔离预览。

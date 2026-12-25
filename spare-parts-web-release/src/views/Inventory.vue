@@ -93,7 +93,7 @@
             <el-button v-if="$showControl(canEditAny)" v-write="canEditAny" :disabled="!canEditAny" size="small" @click="openImport">导入备件</el-button>
             <el-button v-if="$showControl(canEditAny)" v-write="canEditAny" type="primary" size="small" @click="openCreate"><el-icon><Plus /></el-icon>新增备件</el-button>
           </template>
-          <el-button v-if="$showControl(canExportAny)" :disabled="!canExportAny || !total || loading || !!loadError || exporting" :loading="exporting" size="small" @click="exportCurrent">导出备件</el-button>
+          <el-button v-if="$showControl(canExportAny)" :disabled="!canExportAny || !total || loading || !!loadError || exporting" :loading="exporting" size="small" class="app-export-action" aria-label="导出备件" @click="exportCurrent"><el-icon v-if="nativeAndroid&&!exporting"><Download /></el-icon>{{nativeAndroid?'导出':'导出备件'}}</el-button>
         </div>
       </div>
 

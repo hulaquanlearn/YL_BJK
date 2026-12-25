@@ -16,7 +16,8 @@ function subject(overrides = {}) {
 }
 test('export button is shared with App while import and create remain desktop-only',()=>{
   const toolbar=source.slice(source.indexOf('<div class="table-actions">'),source.indexOf('<div v-if="selectedRows.length"'))
-  assert.match(toolbar,/<\/template>\s*<el-button v-if="\$showControl\(canExportAny\)"[^>]+@click="exportCurrent">导出备件/)
+  assert.match(toolbar,/<\/template>\s*<el-button v-if="\$showControl\(canExportAny\)"[^>]+aria-label="导出备件" @click="exportCurrent">/)
+  assert.match(toolbar,/nativeAndroid\?'导出':'导出备件'/)
   assert.match(toolbar,/:disabled="!canExportAny \|\| !total \|\| loading \|\| !!loadError \|\| exporting"/)
   assert.match(source,/import \{ downloadRecordWorkbook \} from/)
   assert.match(source,/const canExportAny = canEditAnyWorkshop\(\)/)

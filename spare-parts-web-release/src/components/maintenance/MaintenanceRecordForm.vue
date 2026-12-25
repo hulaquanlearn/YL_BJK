@@ -1,14 +1,20 @@
 <template>
  <form class="mr-form" @submit.prevent="$emit('save')">
   <div v-if="model.inspectionId" class="mr-inspection-source">来源点检 · {{model.inspectionLocation}}</div>
-  <div v-if="context.workshops?.length>1&&!model.inspectionId" class="mr-field">
+  <template v-if="mobile&&!model.inspectionId">
+   <div class="repair-form-tools">
+    <RepairWorkshop :workshops="context.workshops" :scope="model.workshopCode" required :disabled="busy"
+     :types="formTypes" :kind="model.type" @kind="changeType" @scope="model.workshopCode=$event;changeWorkshop()"/>
+   </div>
+  </template>
+  <div v-else-if="context.workshops?.length>1&&!model.inspectionId" class="mr-field">
    <label for="mr-workshop">车间</label>
    <el-select id="mr-workshop" placeholder="请先选择车间" v-model="model.workshopCode" :disabled="busy" @change="changeWorkshop">
     <el-option v-for="w in context.workshops" :key="w.code" :label="w.name" :value="w.code"/>
    </el-select>
   </div>
   <template v-if="model.workshopCode">
-  <div class="mr-type" role="group" aria-label="维修类别"><button v-for="(label,key) in formTypes" :key="key" type="button" :class="{active:model.type===key}" :disabled="busy||Boolean(model.inspectionId)" @click="changeType(key)">{{label}}</button></div>
+  <div v-if="!mobile||model.inspectionId" class="mr-type" role="group" aria-label="维修类别"><button v-for="(label,key) in formTypes" :key="key" type="button" :class="{active:model.type===key}" :disabled="busy||Boolean(model.inspectionId)" @click="changeType(key)">{{label}}</button></div>
   <RepairSiteFields :key="model.workshopCode+model.type" :model="model" :kind="model.type" :context="context" :disabled="busy" prefix="mr"/>
   <div v-for="field in fields" :key="field.key" class="mr-field"><div class="mr-reference-field-head">
     <label :for="'mr-'+field.key">{{field.label}}<span class="mr-required" aria-hidden="true">*</span></label>
@@ -60,6 +66,7 @@
 </template>
 <script setup>
 import {computed,ref,watch} from 'vue'
+import RepairWorkshop from '../RepairWorkshop.vue'
 import RepairSiteFields from './RepairSiteFields.vue'
 import MaintenanceReferencePicker from './MaintenanceReferencePicker.vue'
 import {Picture} from '@element-plus/icons-vue'

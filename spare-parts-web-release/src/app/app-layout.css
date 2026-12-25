@@ -40,3 +40,25 @@ html.workbench-app-pull,html.workbench-app-pull body{overscroll-behavior-y:none}
 .app-pull-status{display:flex;align-items:center;justify-content:center;overflow:hidden;pointer-events:none;color:#687a8b;font-size:12px}
 .app-pull-status.is-refreshing{transition:height .18s ease}
 .app-pull-status>span{display:flex;align-items:center;gap:7px;white-space:nowrap}
+
+/* Match the compact month export in the inventory orders toolbar. */
+body:not(.workbench-mobile) .std-file .std-export-icon{display:none}
+body.workbench-mobile :is(#app,.el-overlay,.el-popper) .app-export-action,
+body.workbench-mobile .el-button.app-export-action {
+ display:inline-flex;align-items:center;justify-content:center;position:relative;flex:none;
+ min-height:44px;height:44px;width:auto;min-width:62px;padding:0 4px 0 12px;margin:0;
+ color:#96314a;background:transparent;border:0;box-shadow:none;
+ font:650 13px/1.4 system-ui,sans-serif;white-space:nowrap;
+}
+body.workbench-mobile .app-export-action::before{
+ content:"";position:absolute;left:0;top:50%;transform:translateY(-50%);
+ width:1px;height:16px;background:#d8e0e8;
+}
+body.workbench-mobile .app-export-action .el-icon{font-size:14px;margin:0 5px 0 0}
+body.workbench-mobile .app-export-action:is(:disabled,.is-disabled){opacity:.55}
+body.workbench-mobile .app-export-action:focus-visible{outline:2px solid #96314a;outline-offset:1px}
+@media(max-width:760px){
+ body.workbench-mobile #app .inventory-page .table-toolbar{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;padding:0;gap:4px}
+ body.workbench-mobile #app .inventory-page .table-toolbar>.table-actions{display:contents}
+ body.workbench-mobile #app .inventory-page .table-actions>.app-export-action{grid-area:1/2;justify-self:end}
+}

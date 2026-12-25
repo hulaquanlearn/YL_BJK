@@ -1,31 +1,37 @@
 <template>
- <section class="order-desk" :class="{'working-desk':mobile,'report-desk':reportPage}" aria-label="维修管理">
-  <header v-if="mobile" class="working-nav">
-   <router-link to="/portal" aria-label="返回工作台"><el-icon><ArrowLeft/></el-icon></router-link>
-   <h1>维修管理</h1>
-   <button v-if="context.canWrite" type="button" aria-label="通知设置" @click="openSettings"><el-icon><Setting/></el-icon></button>
+ <section class="order-desk" :class="{'working-desk':mobile,'report-desk':reportPage,'channel-page':channelPage}" :aria-label="channelPage?'通知渠道':'维修管理'">
+  <header v-if="mobile&&!android" class="working-nav">
+   <router-link :to="channelPage?'/account?tab=profile':'/portal'" :aria-label="channelPage?'返回个人资料':'返回工作台'"><el-icon><ArrowLeft/></el-icon></router-link>
+   <h1>{{channelPage?'通知渠道':'维修管理'}}</h1>
   </header>
-  <RepairManagementBar :active="stage" :workshops="context.workshops" :scope="reportPage?form.workshopCode:scope" @scope="selectScope" :can-write="context.canWrite" @create="createOpen=true"/>
+  <template v-if="!channelPage">
+  <RepairManagementBar :active="stage" :workshops="mobile?undefined:context.workshops" :scope="reportPage?form.workshopCode:scope" @scope="selectScope" :can-write="context.canWrite" @create="createOpen=true"/>
   <el-alert v-if="error" :title="error" type="error" :closable="false"><el-button text @click="init">重试</el-button></el-alert>
+  <div v-if="!reportPage||context.canWrite" class="order-tools">
+   <RepairWorkshop v-if="mobile" :workshops="context.workshops" :scope="reportPage?form.workshopCode:scope"
+    :required="reportPage" :disabled="reportPage&&busy" :types="reportPage?currentTypes:null" :kind="form.kind"
+    @scope="chooseWorkshop" @kind="changeKind"/>
+   <select v-if="!mobile" v-model="filter" class="hub-scope" aria-label="工单范围" @change="load(true)">
+    <option v-for="(label,key) in filters" :key="key" :value="key">{{label}}{{key==='mine'&&pending?' ('+pending+')':''}}</option>
+   </select>
+   <form v-if="!reportPage" role="search" @submit.prevent="load(true)">
+    <el-input v-model="search" clearable maxlength="100" :placeholder="mobile?'搜索工单':'单号、设备、位置、故障'" aria-label="搜索工单" @clear="load(true)">
+     <template #suffix><button class="icon-action" type="submit" aria-label="查询"><el-icon><Search/></el-icon></button></template>
+    </el-input>
+   </form>
+   <button v-if="!mobile&&context.canWrite" class="icon-action pref" type="button" title="通知设置" aria-label="通知设置" @click="openSettings"><el-icon><Setting/></el-icon></button>
+  </div>
   <template v-if="reportPage">
-   <AppRepairReport v-if="context.canWrite" :form="form" :context="context" :types="currentTypes" :priorities="priorities"
+   <AppRepairReport v-if="context.canWrite" :form="form" :context="context" :priorities="priorities"
     :recipients="recipients" :person-label="personLabel" :photos="photos" :busy="busy"
-    @workshop="changeWorkshop" @kind="changeKind" @add="add" @remove="remove" @submit="submit"/>
+    @add="add" @remove="remove" @submit="submit"/>
    <footer v-if="context.canWrite&&form.workshopCode" class="report-submit">
     <el-button type="primary" native-type="submit" form="new-ticket" :loading="busy">确认派单</el-button>
    </footer>
   </template>
   <template v-else>
-  <div class="order-tools">
-   <select v-model="filter" class="hub-scope" aria-label="工单范围" @change="load(true)">
-    <option v-for="(label,key) in filters" :key="key" :value="key">{{label}}{{key==='mine'&&pending?' ('+pending+')':''}}</option>
-   </select>
-   <form role="search" @submit.prevent="load(true)">
-    <el-input v-model="search" clearable maxlength="100" :placeholder="mobile?'搜索工单':'单号、设备、位置、故障'" aria-label="搜索工单" @clear="load(true)">
-     <template #suffix><button class="icon-action" type="submit" aria-label="查询"><el-icon><Search/></el-icon></button></template>
-    </el-input>
-   </form>
-   <button v-if="context.canWrite&&!mobile" class="icon-action pref" type="button" title="通知设置" aria-label="通知设置" @click="openSettings"><el-icon><Setting/></el-icon></button>
+  <div v-if="mobile" class="repair-options" role="group" aria-label="工单范围">
+   <button v-for="(label,key) in filters" :key="key" type="button" :aria-pressed="filter===key" @click="filter=key;load(true)">{{label}}</button>
   </div>
   <div v-loading="loading" class="order-list">
    <div v-if="items.length&&!workingList" class="columns-head" aria-hidden="true">
@@ -40,7 +46,7 @@
       <span v-else-if="filter==='submitted'" :class="row.closed_at?'working-taken':'working-await'">{{status(row)}}</span>
       <el-icon><ArrowRight/></el-icon>
      </span>
-     <span class="working-location"><el-icon><Location/></el-icon><span>{{context.workshops?.length>1&&!scope?row.workshopName+' · ':''}}{{row.location}}</span></span>
+     <span class="working-location"><el-icon><Location/></el-icon><span>{{context.workshops?.length>1&&!scope?row.workshopName?.replace(/车间$/,'')+' · ':''}}{{row.location}}</span></span>
      <span class="working-description">{{row.description}}</span>
      <span class="working-meta"><span>{{row.state==='pending'?'指派给　'+row.targets.map(t=>t.person).join('、'):'维修人　'+repairers(row)}}</span><time :title="date(row.created_at,true)">{{workTime(row.created_at)}}</time></span>
     </template>
@@ -48,13 +54,13 @@
     <span class="serial">#{{row.id}}<em v-if="row.priority==='urgent'">紧急</em></span>
     <strong>{{row.equipment}}</strong>
     <span class="fault">{{row.description}}</span>
-    <span class="where">{{context.workshops?.length>1&&!scope?row.workshopName+' · ':''}}{{row.location}}</span>
+    <span class="where">{{context.workshops?.length>1&&!scope?(mobile?row.workshopName?.replace(/车间$/,''):row.workshopName)+' · ':''}}{{row.location}}</span>
     <span class="who">{{row.targets.map(t=>t.person).join('、')}}</span>
     <time>{{date(row.created_at)}}</time>
     <span :class="['ticket-state',needsMe(row)?'pending':row.state]">{{status(row)}}</span>
     </template>
    </button>
-   <div v-if="!error&&!loading&&!items.length" class="no-orders"><el-icon><DocumentChecked/></el-icon>{{search?'未找到匹配的工单':stage==='working'?'暂无维修中的工单':stage==='done'?'暂无已完成工单':'暂无待接工单'}}</div>
+   <div v-if="!error&&!loading&&!items.length" class="no-orders"><el-icon v-if="!mobile"><DocumentChecked/></el-icon>{{search?'未找到匹配的工单':stage==='working'?'暂无维修中的工单':stage==='done'?'暂无已完成工单':'暂无待接工单'}}</div>
   </div>
   <el-pagination v-if="total>30" :total="total" :current-page="page" :page-size="30" :pager-count="5" layout="prev,pager,next" @current-change="p=>{page=p;load()}"/>
   </template>
@@ -131,7 +137,15 @@
    </template>
   </el-dialog>
 
-  <el-dialog v-model="settings" title="通知设置" class="order-modal" append-to-body>
+  </template>
+  <template v-if="channelPage">
+   <h2 v-if="android&&!nativeChannelTitle">通知渠道</h2>
+   <el-alert v-if="error" :title="error" type="error" :closable="false"><el-button text @click="openSettings">重试</el-button></el-alert>
+   <p v-else-if="context.canWrite===false" class="muted">当前账号仅可查看工单。</p>
+   <p v-else-if="!settings" class="muted">正在读取通知设置…</p>
+  </template>
+  <component v-if="!channelPage||settings" :is="channelPage?'div':'el-dialog'" v-model="settings"
+   v-bind="channelPage?{}:{title:'通知设置',class:'order-modal',appendToBody:true}">
    <div class="order-form">
     <a v-if="android&&context.native?.includes('hms')" href="workbench-repair://enable">开启华为通知</a>
     <router-link to="/account?tab=profile">管理 QQ 邮箱 <el-icon><ArrowRight /></el-icon></router-link>
@@ -145,10 +159,11 @@
     <p v-if="context.test" class="muted">上次测试 · {{delivery(context.test.channel,context.test.state)}}</p>
     <el-button v-if="context.available?.some(c=>['hms','harmony'].includes(c))" text @click="unbind">解绑本机</el-button>
    </div>
-  </el-dialog>
+  </component>
  </section>
 </template>
 <script setup>
+import RepairWorkshop from '../components/RepairWorkshop.vue'
 import AppRepairReport from '../app/AppRepairReport.vue'
 import AppWorkingDetail from '../app/AppWorkingDetail.vue'
 import {needsMe,repairers,workTime} from '../app/working-orders.mjs'
@@ -166,12 +181,14 @@ const router=useRouter(),route=useRoute()
 const priorities={normal:'普通',urgent:'紧急'}
 import {prepareFieldPhotos} from '../utils/field-photos.mjs'
 import {isAppSurface} from '../app/surface.mjs'
-const mobile=isAppSurface(),android=/DigitalWorkbenchAndroid/.test(navigator.userAgent)
+const mobile=isAppSurface(),android=/DigitalWorkbenchAndroid\//.test(navigator.userAgent)
+const channelPage=computed(()=>mobile&&route.query.settings==='1')
+const nativeChannelTitle=Number(navigator.userAgent.match(/DigitalWorkbenchAndroid\/[^\s]*android\.(\d+)/)?.[1])>=44
 const user=getUser()
 const records=canReadFeature(user,'/maintenance-records')&&isFeatureEntryVisible(user,'/maintenance-records')
 const stage=computed(()=>route.query.tab==='done'&&!records?'done':
  route.query.tab==='working'||(mobile&&context.value.canWrite===false)?'working':'pending')
-const reportPage=computed(()=>mobile&&stage.value==='pending')
+const reportPage=computed(()=>mobile&&!channelPage.value&&stage.value==='pending')
 const workingList=computed(()=>mobile&&stage.value==='working')
 const filters=computed(()=>stage.value==='pending'?{all:'全部工单',mine:'待我接单',submitted:'我发起的'}:{all:'全部工单',accepted:'我接单的',submitted:'我发起的'})
 const labels={wechat:'微信公众号',mini:'小程序订阅',mail:'QQ 邮箱',hms:'华为 Android',harmony:'原生鸿蒙'}
@@ -199,6 +216,11 @@ function changeWorkshop(){
  Object.assign(form.value,{kind:'',recipients:[],floor:1,location:''})
  changeKind(Object.keys(currentTypes.value)[0])
 }
+function chooseWorkshop(code){
+ if(!reportPage.value)return selectScope(code)
+ form.value.workshopCode=code
+ changeWorkshop()
+}
 function selectScope(code){
  scope.value=code;filter.value='all';search.value=''
  resetForm();load(true)
@@ -215,10 +237,11 @@ function delivery(channel,state){
 }
 let seq=0,active=true,timer,photoSeq=0
 watch(stage,(_,previous)=>{
+ if(channelPage.value)return
  filter.value='all';search.value='';items.value=[];total.value=0
  if(mobile){
   const code=route.query.workshopCode
-  if(context.value.workshops?.some(w=>w.code===code))scope.value=code
+  scope.value=context.value.workshops?.some(w=>w.code===code)?code:''
   if(previous==='pending'||reportPage.value)resetForm()
  }
  load(true)
@@ -245,6 +268,7 @@ async function load(reset=false,silent=false){
  finally{if(n===seq)loading.value=false}
 }
 async function init(){
+ if(channelPage.value)return openSettings()
  try{
   error.value=''
   if(mobile&&route.query.filter==='mine'&&!route.query.order){
@@ -290,7 +314,7 @@ async function confirmExit(){
 onBeforeRouteLeave(confirmExit)
 // A tab switch changes the query on the same route, so the leave guard won't run.
 const stopTabGuard=router.beforeEach((to,from)=>{
- if(to.path===from.path&&reportPage.value&&to.query.tab!==from.query.tab&&(reportDirty()||busy.value&&!detailOpen.value))return confirmExit()
+ if(to.path===from.path&&reportPage.value&&(to.query.tab!==from.query.tab||to.query.settings!==from.query.settings)&&(reportDirty()||busy.value&&!detailOpen.value))return confirmExit()
 })
 async function closeDetail(close){
  if(!await confirmExit())return
@@ -367,23 +391,28 @@ function act(op){run(async()=>{
 })}
 async function openSettings(){
  try{
-  const c=await request('/context');context.value=c
+  if(channelPage.value)error.value=''
+  const c=await request('/context')
+  if(!active)return
+  context.value=c
+  if(!c.canWrite){settings.value=false;return}
   first.value=c.available.includes(c.first)?c.first:''
   backup.value=first.value&&c.available.includes(c.backup)?c.backup:''
   settings.value=true
- }catch(e){ElMessage.error(e.message)}
+ }catch(e){if(channelPage.value)error.value=e.message;else ElMessage.error(e.message)}
 }
-function savePref(){run(async()=>{await request('/preferences',{first:first.value,backup:backup.value});settings.value=false;ElMessage.success('通知设置已保存')})}
+function savePref(){run(async()=>{await request('/preferences',{first:first.value,backup:backup.value});if(!channelPage.value)settings.value=false;ElMessage.success('通知设置已保存')})}
 function test(){run(async()=>{await request('/test',{channel:first.value});ElMessage.success('请锁屏，约 30 秒后发送测试通知');await openSettings()})}
 function unbind(){run(async()=>{await request('/device',{remove:true});await openSettings()})}
 function refresh(){
- if(!document.hidden&&!busy.value&&!createOpen.value&&!loading.value)load(false,true)
+ if(!channelPage.value&&!document.hidden&&!busy.value&&!createOpen.value&&!loading.value)load(false,true)
 }
-useAppPullRefresh(()=>load(),{blocked:()=>reportPage.value||busy.value||createOpen.value||detailOpen.value||settings.value})
+watch(channelPage,()=>{settings.value=false;error.value='';init()})
+useAppPullRefresh(()=>load(),{blocked:()=>channelPage.value||reportPage.value||busy.value||createOpen.value||detailOpen.value||settings.value})
 onMounted(()=>{
  window.addEventListener('workbench-repair-refresh',refresh)
  if(!mobile&&new URLSearchParams(location.search).get('filter')==='mine')filter.value='mine'
- window.repairDeviceReady=(platform,token)=>run(async()=>{
+ window.repairDeviceReady=(platform,token)=>channelPage.value&&context.value.canWrite&&run(async()=>{
   await request('/device',{platform,token});await openSettings()
   first.value=platform;if(backup.value===platform)backup.value=''
   ElMessage.success('已绑定本机，请保存首选渠道并测试锁屏通知')

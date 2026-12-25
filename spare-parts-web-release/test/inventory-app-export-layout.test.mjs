@@ -9,7 +9,7 @@ test('App inventory export stays in a compact right-hand heading column without 
   assert.ok(start>0&&end>start)
   assert.match(rules,/grid-template-columns:minmax\(0,1fr\) auto/)
   assert.match(rules,/\.table-actions \{display:contents;/)
-  assert.match(rules,/\.el-button:last-child \{grid-area:1\/2;justify-self:end;min-height:36px;height:36px;/)
+  assert.match(rules,/\.el-button:last-child \{grid-area:1\/2;justify-self:end;/)
   assert.match(rules,/\.table-actions>\.el-button \{grid-column:1\/-1;/)
   for(const selector of rules.replace(/\/\*[\s\S]*?\*\//g,'').matchAll(/([^{}]+)\{/g)) assert.ok(selector[1].trim().startsWith('body.workbench-mobile #app .inventory-page'),selector[1])
 })

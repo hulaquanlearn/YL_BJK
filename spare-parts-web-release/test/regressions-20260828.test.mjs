@@ -59,7 +59,7 @@ test('inventory supports scoped part creation, editable xlsx import and filtered
   assert.match(inventory, /v-write="canEditAny"[^>]*@click="openImport">导入备件</)
   assert.match(api, /export const createPart/)
   assert.match(api, /export const importParts/)
-  assert.match(inventory, /@click="exportCurrent">导出备件</)
+  assert.match(inventory, /aria-label="导出备件" @click="exportCurrent">/)
   assert.match(inventory, /class="inventory-action-heading"[\s\S]*?aria-label="自定义列"[^>]*@click="columnConfigVisible=true"/)
   assert.doesNotMatch(inventory, /库存更多操作/)
   assert.match(api, /export const exportParts/)

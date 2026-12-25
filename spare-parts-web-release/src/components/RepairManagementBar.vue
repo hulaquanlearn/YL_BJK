@@ -8,12 +8,13 @@
    </template>
    <router-link v-if="records" :to="target('/maintenance-records')" :class="{selected:active==='records'}">维修记录</router-link>
   </nav>
-  <select v-if="workshops?.length>1&&(!app||active!=='pending')" class="hub-scope" aria-label="筛选车间" :value="scope||''" @change="$emit('scope',$event.target.value)">
+  <slot/>
+  <select v-if="!mobileRecords&&workshops?.length>1&&(!app||active!=='pending')" class="hub-scope" aria-label="筛选车间" :value="scope||''" @change="$emit('scope',$event.target.value)">
    <option value="">全部车间</option><option v-for="w in workshops" :key="w.code" :value="w.code">{{w.name}}</option>
   </select>
-  <div v-if="app ? active==='records'&&supplement : report||supplement" class="repair-hub-actions">
+  <div v-if="!mobileRecords&&(app ? active==='records'&&supplement : report||supplement)" class="repair-hub-actions">
    <button v-if="!app&&report" type="button" class="new-order" @click="inOrders?$emit('create'):router.push(target('/repair-orders?report=1'))"><el-icon><Plus/></el-icon>故障报修</button>
-   <button v-if="supplement" type="button" @click="inOrders?router.push(target('/maintenance-records?new=1')):$emit('create')"><el-icon><Plus/></el-icon>补录维修</button>
+   <button v-if="supplement" type="button" @click="inOrders?router.push(target('/maintenance-records?new=1')):$emit('create')"><el-icon><Plus/></el-icon>添加维修记录</button>
   </div>
  </div>
 </template>
@@ -23,7 +24,7 @@ import { useRouter } from 'vue-router'
 import { getUser } from '../auth'
 import { isAppSurface } from '../app/surface.mjs'
 import { canReadFeature, isFeatureEntryVisible, featurePermissionLevel } from '../utils/feature-access.mjs'
-const props=defineProps({active:{type:String,required:true},canWrite:Boolean,workshops:Array,scope:String})
+const props=defineProps({active:{type:String,required:true},canWrite:Boolean,mobileRecords:Boolean,workshops:Array,scope:String})
 defineEmits(['create','scope'])
 const user=getUser(),router=useRouter()
 const app=isAppSurface()
@@ -82,7 +83,7 @@ const supplement=computed(()=>records&&(!inOrders.value?props.canWrite:featurePe
  .repair-site .site-pair>label{font-size:13px}
 }
 
-/* 工单与补录共享文字层级、控件和间距。 */
+/* 工单与维修记录共享文字层级、控件和间距。 */
 :is(.order-desk,.order-form,.maintenance-page,.mr-overlay-panel,.order-modal,.repair-hub){
  --repair-font:"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",system-ui,sans-serif;
  font-family:var(--repair-font);font-variant-numeric:tabular-nums
@@ -118,7 +119,7 @@ const supplement=computed(()=>records&&(!inOrders.value?props.canWrite:featurePe
  .order-desk,.order-modal .order-form{--accent:#5b55a5}
 }
 @media(max-width:760px){
- body.workbench-mobile #app .app-task-page .page-content[data-page="/repair-orders"]{background:white;min-height:100vh;min-height:100dvh;padding:0 12px 16px}
+ body.workbench-mobile #app .app-task-page .page-content[data-page="/repair-orders"]{background:white;min-height:100vh;min-height:100dvh;padding:0 0 16px}
  body:has(.mr-mobile .mr-form)>.message-live{top:0;bottom:auto!important;right:50%!important;transform:translateX(50%);white-space:nowrap}
  .repair-hub nav{padding:0;gap:0;background:transparent;border-bottom:1px solid #e6eaf0;border-radius:0}
  .repair-hub nav a{height:44px;font-size:15px}
@@ -136,3 +137,4 @@ const supplement=computed(()=>records&&(!inOrders.value?props.canWrite:featurePe
  .order-desk .no-orders{color:#64748b;gap:12px}
 }
 </style>
+<style src="./repair-mobile.css"></style>

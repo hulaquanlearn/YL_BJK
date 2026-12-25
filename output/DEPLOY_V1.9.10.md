@@ -1,3 +1,35 @@
+## 2026-12-23 Android .45 发布
+
+19:07 +08:00 在项目更新渠道发布 Android .45（APK `1392dc875604`），沿用正式签名与 .44 相同。核对线上清单仍为 .44 后备份 `before/latest.json`，`check/` 保留 APK、清单与 SHA256SUMS 副本；先传新 APK（无覆盖），再用临时文件原子替换 `latest.json` 并更新 `SHA256SUMS.txt`。仅操作 `/opt/spare-parts/app-updates/android/`，保留全部历史安装包，未改网页 dist、API、私有配置、数据库或重启服务。回滚资料 `/opt/spare-parts/rollback/android-20261223-45-1392dc875604/`（android45.tgz、before、check、RESTORE.txt、time.txt）；回滚前先核对后续版本与 `.web-deploy.lock`，按 RESTORE.txt 恢复 .44 清单，已装 .45 的客户端不降级。公网清单与本地一致、APK 下载哈希一致、.44 仍可下载。本地发布副本与校验在 `android-app/releases/1.9.10-android.45/`。
+
+## 2026-12-23 维修管理后续修复增量同步
+
+18:37 +08:00 从 repair-ui-20261223-df1d074b 更新至 repair-ui-20261223-66c5e82c。仅同步 `/opt/spare-parts/web/dist/index.html` 与 `assets/`：覆盖入口与同名资源、新增资源，无删除；线上原有 5379 个 assets 全部保留。旧入口备份在 `/opt/spare-parts/rollback/repair-ui-20261223-66c5e82c/`（含 RESTORE.txt 与 SHA256SUMS），回滚只需恢复 index.html。API、私有配置、业务数据库和其他项目未动，未重启服务。公网入口哈希与本地一致、97 项 SHA256SUMS 全部 OK、健康接口 200、4 项匿名 401、96 个资源逐一比对无差异。交付说明与校验文件见 `.local/repair-preview/delivery3/DELIVERY.md` 与 `SHA256SUMS`。
+
+## 2026-12-23 维修管理界面增量同步
+
+16:12 +08:00 从 notify-20261223-6a06a707b7ee 更新至 repair-ui-20261223-df1d074b。仅同步 `/opt/spare-parts/web/dist/index.html` 与 `assets/`：覆盖入口与 23 个同名资源、新增 73 个资源，无删除；线上原有 5306 个 assets 全部保留。旧入口备份在 `/opt/spare-parts/rollback/repair-ui-20261223-df1d074b/`（含 RESTORE.txt 与 SHA256SUMS），回滚只需恢复 index.html。API、私有配置、业务数据库和其他项目未动，未重启服务。公网入口哈希与本地一致、97 项 SHA256SUMS 全部 OK、健康接口 200、4 项匿名 401。交付说明与校验文件见 `.local/repair-preview/delivery/DELIVERY.md` 与 `SHA256SUMS`。
+
+## 2026-12-23 Android .44 工单通知和车间选择
+
+11:17:53 +08:00 从 repairui-20261223-69de894e42a8 更新至 notify-20261223-6a06a707b7ee。核对进程、端口、104 个原网页文件和 API 包配置。保留现场其他差异，备份入口，新增 56 个脚本并原子切换网页入口。11:18:24 +08:00 在项目更新渠道发布 Android .44，保留 .43 安装包，备份并更新清单与校验文件。未更改 API、数据库或重启服务。回滚前核对后续版本，分别按 /opt/spare-parts/rollback/notify-20261223-6a06a707b7ee/RESTORE.txt 和 /opt/spare-parts/rollback/android-20261223-44-077eb8ecc083/RESTORE.txt 执行。
+
+## 2026-12-23 App 维修管理三页统一布局
+
+11:05:57 +08:00 从 records-20261223-77c5ddbdf909 更新至 repairui-20261223-69de894e42a8。核对网页、API 进程及端口、104 个原文件和 API 包配置。保留现场其他差异，备份原入口，保留旧脚本，新增 56 个脚本并原子替换入口。未更改 API、数据库或 Android 安装包。回滚前核对后续版本，按 /opt/spare-parts/rollback/repairui-20261223-69de894e42a8/RESTORE.txt 执行。
+
+## 2026-12-23 App 维修记录与导出入口
+
+10:49:59 +08:00 从 nav-20261223-3d46fd6bf0f0 更新至 records-20261223-77c5ddbdf909。核对 API、网页进程及端口、104 个线上文件和 API 包配置。以现场脚本为基础合入已验证的界面改动，保留其他差异。备份入口，保留原脚本，新增 56 个脚本并原子切换入口。未重启服务，未改 API、数据库或 Android 安装包。回滚前核对后续变更，按 /opt/spare-parts/rollback/records-20261223-77c5ddbdf909/RESTORE.txt 执行。
+
+## 2026-12-23 Android .43 消息入口与常用页
+
+09:17:54 +08:00 从 singleheader-20261223-d303512fa858 更新至 nav-20261223-3d46fd6bf0f0。核对 104 个原文件，备份网页入口并保留旧脚本，安装 55 个脚本并原子切换入口。09:18:30 +08:00 在项目更新渠道发布同签名 Android .43。核验 .42，备份清单和校验文件，先核验 .43 公网下载，再切换 SHA256SUMS.txt 和 latest.json。未重启服务，未改 API 或业务数据。回滚前核对后续版本，分别按 /opt/spare-parts/rollback/nav-20261223-3d46fd6bf0f0/RESTORE.txt 和 /opt/spare-parts/rollback/android-20261223-43-ad1b9603d855/RESTORE.txt 执行，保留新旧 APK。
+
+## 2026-12-23 安卓维修管理和消息中心标题栏
+
+09:07:46 +08:00 基于 inboxnav-20261221-071260133f8c 发布 singleheader-20261223-d303512fa858。核对 104 个原文件并备份入口，保留全部旧资源。安装 55 个新脚本后原子切换入口。只更新网页，不重启服务，未改 API、数据库或 APK。回滚前核对后续变更，按 /opt/spare-parts/rollback/singleheader-20261223-d303512fa858/RESTORE.txt 加锁恢复和复验。
+
 ## 2026-12-21 App 维修管理与消息中心
 
 14:00:32 +08:00 在 workbar-20261221-e9a820b724b7 上发布 inboxnav-20261221-071260133f8c。核对 104 个原文件，保留原脚本及入口备份，安装 56 个新脚本后原子切换入口。含维修管理、消息中心、共享工单模块和依赖引用。未修改 API、业务数据或安装包，未重启服务。回滚前核对后续版本并按 /opt/spare-parts/rollback/inboxnav-20261221-071260133f8c/RESTORE.txt 加锁恢复和复验。

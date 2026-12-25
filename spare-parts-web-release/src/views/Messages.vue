@@ -1,6 +1,6 @@
 <template>
   <section class="inbox-panel" :class="{'repair-inbox':mobile}" aria-label="消息中心">
-    <header v-if="mobile" class="working-nav">
+    <header v-if="mobile&&!android" class="working-nav">
       <router-link to="/portal" aria-label="返回工作台"><el-icon><ArrowLeft/></el-icon></router-link>
       <h1>消息中心</h1>
     </header>
@@ -56,7 +56,7 @@ import {getToken} from '../auth'
 import {useAppPullRefresh} from '../app/pull-refresh.mjs'
 
 const router=useRouter()
-const mobile=isAppSurface()
+const mobile=isAppSurface(),android=/DigitalWorkbenchAndroid\//.test(navigator.userAgent)
 const canAccept=ref(false),pendingRows=ref([]),pendingCount=ref(0),pendingLoading=ref(false),pendingError=ref('')
 let pendingSeq=0,pendingPage=0,returnToPending=mobile&&history.state?.repairPending
 function clearPending(){

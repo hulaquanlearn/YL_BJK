@@ -1,3 +1,11 @@
+// Inline forms (no dialog shell) own a back button in the app nav. Native Back
+// must use it so the form's own leave guard runs instead of bouncing to home.
+export function closeMobileInlineForm(documentObject=globalThis.document) {
+ const back=documentObject.querySelector?.('.mr-app-nav button.mr-app-back')
+ if(back&&back.getClientRects().length&&!back.disabled){back.click();return true}
+ return false
+}
+
 // Native Back closes the visible layer before attempting guarded route navigation.
 export function closeMobileOverlay(documentObject=globalThis.document,styleFor=globalThis.getComputedStyle) {
  if(!documentObject?.querySelectorAll)return false

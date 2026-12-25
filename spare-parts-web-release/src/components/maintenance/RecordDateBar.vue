@@ -1,38 +1,55 @@
 <template>
- <div class="mr-query-top mr-app-date-bar" :class="{'mr-app-date-range':dateVisible}">
-  <div class="mr-mobile-range" role="group" aria-label="记录日期范围">
-   <button type="button" :aria-pressed="todaySelected" @click="$emit('today')">今天</button>
-   <button type="button" :aria-pressed="weekSelected" @click="$emit('week')">本周</button>
-  </div>
-  <div v-if="dateVisible" class="mr-week-control">
-   <el-button text aria-label="上一周" @click="$emit('shift',-7)"><el-icon><ArrowLeft/></el-icon></el-button>
-   <label class="mr-week-label">
-    <span>{{dateLabel}}</span><el-icon><Calendar/></el-icon>
-    <input type="date" aria-label="选择统计周" :value="from" @change="$emit('date',$event.target.value)">
-   </label>
-   <el-button text aria-label="下一周" @click="$emit('shift',7)"><el-icon><ArrowRight/></el-icon></el-button>
-  </div>
-  <el-button v-if="exportable" class="mr-export" :aria-label="exportLabel" :loading="exporting" @click="$emit('export')">
-   <el-icon><Download/></el-icon><span class="mr-export-label">导出</span>
+ <div class="record-date-bar">
+  <RepairWorkshop v-if="workshops" :workshops="workshops" :scope="scope" @scope="$emit('scope',$event)"/>
+  <button type="button" class="record-date-trigger" aria-haspopup="dialog" :aria-expanded="open" @click="open=true">
+   <el-icon><Calendar/></el-icon>{{todaySelected?'今天':dateLabel}}<el-icon><ArrowDown/></el-icon>
+  </button>
+  <el-button v-if="exportable" class="app-export-action" :aria-label="exportLabel" :loading="exporting" @click="$emit('export')">
+   <el-icon v-if="!exporting"><Download/></el-icon><span class="mr-export-label">导出</span>
   </el-button>
+  <el-drawer v-model="open" title="选择日期" direction="btt" size="auto" append-to-body destroy-on-close class="mr-overlay-panel mr-filter-drawer">
+   <div class="record-date-options">
+    <button type="button" :aria-pressed="todaySelected" @click="choose('today')">今天</button>
+    <button type="button" :aria-pressed="weekSelected" @click="choose('week')">本周</button>
+    <template v-if="dateVisible">
+     <button type="button" @click="choose('shift',-7)">上一周</button>
+     <button type="button" @click="choose('shift',7)">下一周</button>
+    </template>
+    <label>选择其他周<input type="date" aria-label="选择统计周" @change="choose('date',$event.target.value)"></label>
+   </div>
+  </el-drawer>
  </div>
 </template>
-
 <script setup>
-defineProps({exportLabel:{type:String,default:'导出Excel'},todaySelected:Boolean,weekSelected:Boolean,dateVisible:Boolean,dateLabel:String,from:String,exportable:Boolean,exporting:Boolean})
-defineEmits(['today','week','date','shift','export'])
+import RepairWorkshop from '../RepairWorkshop.vue'
+import {ref} from 'vue'
+defineProps({exportLabel:{type:String,default:'导出Excel'},todaySelected:Boolean,weekSelected:Boolean,dateVisible:Boolean,dateLabel:String,workshops:Array,scope:String,exportable:Boolean,exporting:Boolean})
+const emit=defineEmits(['today','week','date','shift','export','scope'])
+const open=ref(false)
+function choose(event,value){
+ if(event==='date'&&!value)return
+ open.value=false
+ emit(event,value)
+}
 </script>
-
 <style>
-.mr-mobile .mr-app-date-bar{gap:6px;flex-wrap:nowrap}
-.mr-app-date-bar .mr-mobile-range{flex:none}
-.mr-app-date-range .mr-mobile-range button{padding-inline:8px}
-.mr-mobile .mr-app-date-range .mr-week-control{flex:0 1 auto;min-width:0;margin-inline:auto}
-.mr-mobile .mr-app-date-range .mr-week-control>.el-button{width:26px;min-width:26px;height:36px;padding:0}
-.mr-mobile .mr-app-date-range .mr-week-label{min-width:0;padding-inline:1px;font-size:12px}
-.mr-app-date-bar .mr-export{flex:none;height:38px;min-width:38px;margin:0 0 0 auto;padding:0 10px;gap:5px}
-@media(max-width:365px){
- .mr-app-date-range .mr-week-label>.el-icon{display:none}
- .mr-app-date-range .mr-export-label{display:none}
+.record-date-bar{display:flex;align-items:center;gap:8px;margin:12px 0}
+.record-date-bar .record-date-trigger,.record-date-options button,.record-date-options label{
+ box-sizing:border-box;height:42px;border:1px solid #dce2ea;background:white;border-radius:8px;
+ padding:0 10px;font:500 14px/1.4 system-ui,sans-serif;color:#35475c;white-space:nowrap;cursor:pointer
+}
+.record-date-bar .record-date-trigger,.record-date-options label{display:flex;align-items:center;justify-content:center;gap:6px}
+.record-date-bar .record-date-trigger{flex:1;min-width:0;font-variant-numeric:tabular-nums;padding-inline:4px}
+.record-date-bar .record-date-trigger .el-icon:last-child{color:#64748b;font-size:12px}
+.record-date-options{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.record-date-options button[aria-pressed=true]{color:#aa263d;border-color:#aa263d;background:#fcf4f6}
+.record-date-options label{grid-column:1/-1;position:relative}
+.record-date-options input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+.record-date-options input::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0}
+.record-date-options label:focus-within{outline:2px solid #aa263d}
+@media(max-width:360px){
+ .record-date-bar{gap:4px}
+ .record-date-bar :is(.repair-workshop,.repair-fixed-workshop)~.record-date-trigger .el-icon:first-child{display:none}
+ .record-date-bar :is(.repair-workshop,.repair-fixed-workshop)~.record-date-trigger{font-size:13px;gap:3px}
 }
 </style>
